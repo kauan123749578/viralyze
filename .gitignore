@@ -10,12 +10,15 @@ venv/
 *.db
 *.sqlite*
 session.json
+sessions/
+*_session.json
 scripts/web_signup/web_signup_capture.json
 scripts/web_signup/web_signup_state.json
 scripts/web_signup/web_signup_cookies.json
 scripts/web_signup/pending/
 scripts/web_signup/accounts/
 scripts/web_signup/signup_gmail_imap.json
+scripts/mobile_signup/fivesim.json
 scripts/web_signup/chrome_profiles/
 scripts/web_signup/chrome_signup_selectors.json
 scripts/*_body.txt
@@ -29,8 +32,38 @@ tmp/
 Thumbs.db
 *.lnk
 
+# Lixo local / experimentos (não versionar)
+melhorias/
+regacc2-success/
+.venv-test2-req.txt
+scripts/_transcript_confirm_snip.txt
+scripts/_extract_transcript_docid.py
+scripts/_find_confirm_docid.py
+scripts/_find_fv_docid.py
+
 # Arquivo solto não relacionado ao projeto
 /index.html
+
+# Pastas locais / outros projetos (não vão pro viralyze)
+.local_run/
+@oi.*/
+Agendar-Twitter/
+creator-ig-desktop/
+criador_gmail_amigo/
+entrega-templates/
+instablackkk/
+packaged_creatorig/
+packaged_creatorig_v*/
+celerybeat-schedule.*
+app.db-shm
+app.db-wal
+_cleanup_*.log
+_cleanup_*.ps1
+LIMPAR_RESTO_ASAR.bat
+MONTAR_ENTREGA.bat
+RODAR_LOCAL.bat
+montar_entrega_cliente.ps1
+PROJETO_PLATAFORMA_BOT_VENDAS_TELEGRAM.md
 
 # Mídia local
 *.jpg

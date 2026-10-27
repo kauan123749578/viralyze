@@ -1,4 +1,4 @@
-"""Dashboard premium instablack."""
+"""Dashboard premium viralyze."""
 from __future__ import annotations
 
 import datetime as dt
@@ -27,7 +27,7 @@ router = APIRouter(tags=["dashboard"])
 log = logging.getLogger(__name__)
 BRT = ZoneInfo("America/Sao_Paulo")
 WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
-ALLOWED_CHART_DAYS = {7, 15, 30}
+ALLOWED_CHART_DAYS = {1, 7, 15, 30}
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
 _AUTOMATION_DASH_COLS = (
     Automation.id,
@@ -574,6 +574,10 @@ def _dashboard_shell_context(chart_days: int) -> dict:
         "recent_activity": [],
         "recent_failures": [],
         "latest_log_id": 0,
+        "accounts_data": [],
+        "official": {"meta_accounts_count": 0, "account_rows": [], "reel_views_days": chart_days},
+        "next_publications": [],
+        "automation_account_counts": {},
     }
 
 
@@ -966,11 +970,16 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
         chart_performance
     )
 
+    automation_account_counts = {
+        a.id: len(a.accounts or []) for a in next_publications
+    }
+
     return {
         "chart_days": chart_days,
         "accounts_data": accounts_data,
         "automations": automations,
         "next_publications": next_publications,
+        "automation_account_counts": automation_account_counts,
         "recent_activity": recent_activity,
         "recent_failures": recent_failures,
         "latest_log_id": latest_log_id,

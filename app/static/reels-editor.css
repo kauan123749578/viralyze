@@ -1,4 +1,4 @@
-/* Reels Editor — dual preview + painel sem scroll feio */
+﻿/* Reels Editor — dual preview + painel sem scroll feio */
 
 .main-wrap:has(.reels-editor-app) .topbar {
   display: none;
@@ -46,7 +46,7 @@
   transform: translate(-50%, -50%);
   width: min(90vw, 900px);
   height: min(85vh, 780px);
-  background: radial-gradient(ellipse at center, rgba(201, 162, 39, 0.1), transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.1), transparent 70%);
   pointer-events: none;
 }
 
@@ -84,15 +84,15 @@
 
 .reels-phone-wrap.is-active .reels-phone {
   box-shadow:
-    0 0 0 2px rgba(201, 162, 39, 0.55),
+    0 0 0 2px rgba(255, 255, 255, 0.55),
     0 24px 60px rgba(0, 0, 0, 0.55),
-    0 0 40px rgba(201, 162, 39, 0.12);
+    0 0 40px rgba(255, 255, 255, 0.12);
 }
 
 .reels-phone-wrap.is-dragover .reels-phone {
   box-shadow:
-    0 0 0 2px rgba(201, 162, 39, 0.8),
-    0 0 24px rgba(201, 162, 39, 0.25);
+    0 0 0 2px rgba(255, 255, 255, 0.8),
+    0 0 24px rgba(255, 255, 255, 0.25);
 }
 
 .reels-slot-badge {
@@ -106,9 +106,9 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #e8d48b;
+  color: #FFFFFF;
   background: rgba(10, 10, 12, 0.92);
-  border: 1px solid rgba(201, 162, 39, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .reels-editor-app .phone-shell,
@@ -123,7 +123,7 @@
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.07),
     0 24px 60px rgba(0, 0, 0, 0.55),
-    0 0 40px rgba(201, 162, 39, 0.08);
+    0 0 40px rgba(255, 255, 255, 0.08);
   box-sizing: border-box;
 }
 
@@ -162,8 +162,8 @@
   height: 40px;
   margin: 0 auto 8px;
   border-radius: 50%;
-  border: 1px dashed rgba(201, 162, 39, 0.45);
-  color: #c9a227;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  color: #E8E8E8;
   font-size: 20px;
 }
 
@@ -258,10 +258,10 @@
 }
 
 .reels-editor-app .studio-tab.active {
-  color: #e8d48b;
+  color: #FFFFFF;
   background: transparent;
   box-shadow: none;
-  border-bottom-color: #c9a227;
+  border-bottom-color: #E8E8E8;
 }
 
 .reels-editor-app .studio-tab-panel {
@@ -312,7 +312,7 @@
 .reels-editor-app .studio-editor input:focus,
 .reels-editor-app .studio-editor select:focus,
 .reels-editor-app .studio-editor textarea:focus {
-  border-color: rgba(201, 162, 39, 0.5);
+  border-color: rgba(255, 255, 255, 0.5);
   outline: none;
 }
 
@@ -341,7 +341,7 @@
   color: #aaa;
 }
 
-.reels-drop svg { width: 20px; height: 20px; color: #c9a227; }
+.reels-drop svg { width: 20px; height: 20px; color: #E8E8E8; }
 .reels-drop strong { font-size: 13px; color: #eee; font-weight: 600; }
 .reels-drop small { font-size: 11px; color: #666; }
 .reels-drop-sm { padding: 14px 10px; }
@@ -363,8 +363,8 @@
 }
 
 .reels-swatches button.is-on {
-  border-color: #e8d48b;
-  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.35);
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
 }
 
 .reels-mini-btn {
@@ -379,7 +379,7 @@
   cursor: pointer;
 }
 
-.reels-mini-btn:hover { border-color: rgba(201, 162, 39, 0.4); color: #e8d48b; }
+.reels-mini-btn:hover { border-color: rgba(255, 255, 255, 0.4); color: #FFFFFF; }
 
 #reelVideo0,
 #reelVideo1,
@@ -419,7 +419,7 @@
 }
 
 .reels-text-layer.selected {
-  outline: 1px dashed rgba(201, 162, 39, 0.6);
+  outline: 1px dashed rgba(255, 255, 255, 0.6);
   outline-offset: 3px;
 }
 
@@ -442,7 +442,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #c9a227;
+  background: #E8E8E8;
   border: 2px solid #000;
   cursor: nwse-resize;
 }
@@ -460,12 +460,12 @@
   font-weight: 600;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  border: 1px dashed rgba(201, 162, 39, 0.4);
+  border: 1px dashed rgba(255, 255, 255, 0.4);
   border-radius: 4px;
 }
 
 .reels-watermark-layer.selected {
-  border-color: rgba(201, 162, 39, 0.8);
+  border-color: rgba(255, 255, 255, 0.8);
 }
 
 .reels-emoji-row {
@@ -560,8 +560,8 @@
 }
 
 .reels-phrase-card.active {
-  border-color: rgba(201, 162, 39, 0.45);
-  background: rgba(201, 162, 39, 0.06);
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .reels-phrase-card pre {
@@ -627,7 +627,7 @@
 
 .reels-btn-gold {
   color: #1a1408;
-  background: linear-gradient(135deg, #f0dc78, #c9a227);
+  background: linear-gradient(135deg, #ffffff, #E8E8E8);
 }
 
 .reels-editor-app .studio-publish .status {

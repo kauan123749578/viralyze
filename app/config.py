@@ -107,6 +107,12 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:kauawqii@gmail.com"
 
+    # Google OAuth (login / criar conta). Console: https://console.cloud.google.com/apis/credentials
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Opcional. Se vazio, usa PUBLIC_BASE_URL + /auth/google/callback (ou host do request).
+    google_redirect_uri: str = ""
+
     @field_validator("database_url", "database_unpooled_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
@@ -196,6 +202,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
 
 
 @lru_cache

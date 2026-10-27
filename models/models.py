@@ -38,6 +38,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    email: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True, index=True)
+    google_sub: Mapped[Optional[str]] = mapped_column(String(64), unique=True, nullable=True, index=True)
     display_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     avatar_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)

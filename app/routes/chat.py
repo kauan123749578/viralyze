@@ -32,7 +32,7 @@ async def chat_page(
     user: User = Depends(get_auth_user),
     db: Session = Depends(get_db),
 ):
-    """Shell Instablack + Backspace (iframe ou redirect)."""
+    """Shell viralyze + Backspace (iframe ou redirect)."""
     _require_chat_user(user)
     if not backspace_enabled():
         return templates.TemplateResponse(

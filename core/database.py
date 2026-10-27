@@ -366,6 +366,12 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN is_demo BOOLEAN DEFAULT 0"))
             if "backspace_password_enc" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN backspace_password_enc TEXT"))
+            if "extension_token_hash" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN extension_token_hash VARCHAR(64)"))
+            if "email" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(255)"))
+            if "google_sub" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN google_sub VARCHAR(64)"))
             conn.execute(text("UPDATE users SET is_admin = 1 WHERE username = 'admin'"))
         if "instagram_accounts" in insp.get_table_names():
             acols = {c["name"] for c in insp.get_columns("instagram_accounts")}
@@ -385,6 +391,8 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN proxy_geo VARCHAR(64)"))
             if "encrypted_web_cookies" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN encrypted_web_cookies TEXT"))
+            if "encrypted_web_browser" not in acols:
+                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN encrypted_web_browser TEXT"))
             if "user_meta_app_id" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN user_meta_app_id INTEGER"))
             if "followers_count" not in acols:
@@ -492,6 +500,36 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN ends_at DATETIME"))
             if "comments_json" not in wcols:
                 conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN comments_json TEXT DEFAULT '[]'"))
+
+    # Catch-up: qualquer coluna do modelo que ainda não exista no SQLite local.
+    try:
+        from models.models import Base as _ModelBase
+    except Exception:
+        return
+    insp2 = inspect(db_engine)
+    with db_engine.begin() as conn:
+        for table in _ModelBase.metadata.sorted_tables:
+            if table.name not in insp2.get_table_names():
+                continue
+            existing = {c["name"] for c in insp2.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in existing:
+                    continue
+                coltype = str(col.type).upper()
+                if coltype.startswith("VARCHAR"):
+                    sqltype = coltype
+                elif "BOOL" in coltype:
+                    sqltype = "BOOLEAN"
+                elif "INT" in coltype:
+                    sqltype = "INTEGER"
+                elif "FLOAT" in coltype or "REAL" in coltype or "NUMERIC" in coltype:
+                    sqltype = "REAL"
+                elif "DATE" in coltype or "TIME" in coltype:
+                    sqltype = "DATETIME"
+                else:
+                    sqltype = "TEXT"
+                conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {col.name} {sqltype}"))
+                log.info("sqlite migrate: +%s.%s", table.name, col.name)
 
 
 def _postgres_migrate(bind=None) -> None:
@@ -658,6 +696,8 @@ def _postgres_migrate(bind=None) -> None:
                 ("allow_voice_room", "BOOLEAN DEFAULT FALSE"),
                 ("is_demo", "BOOLEAN DEFAULT FALSE"),
                 ("backspace_password_enc", "TEXT"),
+                ("email", "VARCHAR(255)"),
+                ("google_sub", "VARCHAR(64)"),
             ],
         )
         if _table_exists(conn, "users"):
@@ -666,6 +706,15 @@ def _postgres_migrate(bind=None) -> None:
                     "UPDATE users SET is_admin = TRUE "
                     "WHERE username = 'admin' AND is_admin IS NOT TRUE"
                 )
+            )
+            _create_indexes_safe(
+                conn,
+                [
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users (email) "
+                    "WHERE email IS NOT NULL",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub) "
+                    "WHERE google_sub IS NOT NULL",
+                ],
             )
 
         if _table_exists(conn, "users") and not _table_exists(conn, "account_folders"):

@@ -78,7 +78,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="instablack",
+        title="viralyze",
         version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.app_env == "development" else None,
@@ -205,13 +205,13 @@ def create_app() -> FastAPI:
                       body{{font-family:system-ui,sans-serif;background:#0b0d12;color:#e8eaed;
                       display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}}
                       .box{{max-width:420px;background:#141824;border:1px solid #2a3142;border-radius:12px;padding:24px}}
-                      a{{color:#E8D48B}}
+                      a{{color:#FFFFFF}}
                     </style></head><body><div class="box">
                     <h1 style="font-size:1.2rem;margin:0 0 8px">Somente leitura</h1>
                     <p>{msg}</p>
                     <p><form action="/admin/stop-view-as" method="post" style="display:inline">
                     <input type="hidden" name="csrf_token" value="{csrf}">
-                    <button type="submit" style="background:none;border:none;color:#E8D48B;cursor:pointer;text-decoration:underline;font:inherit;padding:0">Sair da visão</button>
+                    <button type="submit" style="background:none;border:none;color:#FFFFFF;cursor:pointer;text-decoration:underline;font:inherit;padding:0">Sair da visão</button>
                     </form> · <a href="/">Voltar</a></p>
                     </div></body></html>""",
                     status_code=403,
@@ -248,12 +248,12 @@ def create_app() -> FastAPI:
         accept = _request.headers.get("accept", "")
         if "text/html" in accept:
             return HTMLResponse(
-                "<!doctype html><title>Instablack</title>"
+                "<!doctype html><title>viralyze</title>"
                 "<body style='font-family:system-ui;background:#050505;color:#eee;"
                 "display:grid;place-items:center;min-height:100vh'>"
                 "<div><h1>Painel ocupado</h1>"
                 "<p>Banco temporariamente sem conexão. Atualize em alguns segundos.</p>"
-                "<p><a href='/' style='color:#E8D48B'>Tentar de novo</a></p></div>"
+                "<p><a href='/' style='color:#FFFFFF'>Tentar de novo</a></p></div>"
                 "</body>",
                 status_code=503,
                 headers={"Retry-After": "2"},
@@ -271,12 +271,12 @@ def create_app() -> FastAPI:
         accept = _request.headers.get("accept", "")
         if "text/html" in accept:
             return HTMLResponse(
-                "<!doctype html><title>Instablack</title>"
+                "<!doctype html><title>viralyze</title>"
                 "<body style='font-family:system-ui;background:#050505;color:#eee;"
                 "display:grid;place-items:center;min-height:100vh'>"
                 "<div><h1>Banco reiniciando</h1>"
                 "<p>Conexão com o Postgres caiu. Atualize em 2–3 segundos.</p>"
-                "<p><a href='/login' style='color:#E8D48B'>Voltar ao login</a></p></div>"
+                "<p><a href='/login' style='color:#FFFFFF'>Voltar ao login</a></p></div>"
                 "</body>",
                 status_code=503,
                 headers={"Retry-After": "2"},
@@ -343,14 +343,14 @@ def create_app() -> FastAPI:
     def web_manifest():
         return JSONResponse(
             {
-                "name": "instablack",
-                "short_name": "instablack",
+                "name": "viralyze",
+                "short_name": "viralyze",
                 "description": "Painel de automação Instagram",
                 "start_url": "/",
                 "scope": "/",
                 "display": "standalone",
                 "background_color": "#030308",
-                "theme_color": "#C9A227",
+                "theme_color": "#FFFFFF",
                 "orientation": "portrait-primary",
                 "icons": [
                     {

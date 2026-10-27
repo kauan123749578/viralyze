@@ -3,22 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{% block title %}instablack{% endblock %}</title>
-  <link rel="icon" href="/static/favicon-32.png?v=5" type="image/png" sizes="32x32" />
-  <link rel="icon" href="/static/favicon.png?v=5" type="image/png" sizes="64x64" />
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=5" />
+  <title>{% block title %}viralyze{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg?v=6" type="image/svg+xml" />
+  <link rel="icon" href="/static/favicon-32.png?v=6" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/static/favicon.png?v=6" type="image/png" sizes="64x64" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#C9A227" />
+  <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="135" />
+  <meta name="ib-app-v" content="137" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=68" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=56" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=75" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=60" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -42,10 +43,10 @@
       <div class="sidebar-top">
         <div class="sidebar-brand">
           <div class="brand-mark">
-            <span class="brand-icon brand-icon--ghost" aria-hidden="true">
-              <img src="/static/logo-ghost.png" alt="" class="brand-logo" width="34" height="34">
+            <span class="brand-icon brand-icon--star" aria-hidden="true">
+              <img src="/static/logo-star.svg?v=1" alt="" class="brand-logo" width="30" height="30">
             </span>
-            <span class="brand-text">insta<span class="brand-accent">black</span></span>
+            <span class="brand-text">viralyze</span>
           </div>
         </div>
 
@@ -94,24 +95,6 @@
             <i data-lucide="puzzle" class="nav-icon"></i>
             <span class="nav-text">Extensão Chrome</span>
           </a>
-          {% if not request.state.view_as_active or (request.state.auth_user and request.state.auth_user.is_owner) %}
-          <a href="/authenticator/page" class="nav-link" data-nav="/authenticator/page">
-            <i data-lucide="key-round" class="nav-icon"></i>
-            <span class="nav-text">Cofre</span>
-          </a>
-          <a href="/accounts/notes" class="nav-link" data-nav="/accounts/notes">
-            <i data-lucide="notebook-text" class="nav-icon"></i>
-            <span class="nav-text">Bloco de notas</span>
-          </a>
-          <a href="/accounts/comments" class="nav-link" data-nav="/accounts/comments">
-            <i data-lucide="message-circle" class="nav-icon"></i>
-            <span class="nav-text">Responder comentários</span>
-          </a>
-          <a href="/accounts/profile-edit" class="nav-link" data-nav="/accounts/profile-edit">
-            <i data-lucide="user-pen" class="nav-icon"></i>
-            <span class="nav-text">Editar perfil</span>
-          </a>
-          {% endif %}
           {% if not request.state.view_as_active %}
           <a href="/accounts/meta-apps" class="nav-link" data-nav="/accounts/meta-apps">
             <i data-lucide="boxes" class="nav-icon"></i>
@@ -125,22 +108,6 @@
           <a href="/automations/media-library" class="nav-link" data-nav="/automations/media-library">
             <i data-lucide="image" class="nav-icon"></i>
             <span class="nav-text">Biblioteca de Mídia</span>
-          </a>
-          <a href="/automations/story-studio" class="nav-link" data-nav="/automations/story-studio">
-            <i data-lucide="link-2" class="nav-icon"></i>
-            <span class="nav-text">Story Link Studio</span>
-          </a>
-          <a href="/reels-editor" class="nav-link" data-nav="/reels-editor">
-            <i data-lucide="clapperboard" class="nav-icon"></i>
-            <span class="nav-text">Editor de Reels</span>
-          </a>
-          <a href="/aquecimento" class="nav-link" data-nav="/aquecimento">
-            <i data-lucide="flame" class="nav-icon"></i>
-            <span class="nav-text">Aquecimento Meta</span>
-          </a>
-          <a href="/warmup" class="nav-link" data-nav="/warmup">
-            <i data-lucide="users" class="nav-icon"></i>
-            <span class="nav-text">Aquecer contas</span>
           </a>
           <a href="/camuflagem" class="nav-link" data-nav="/camuflagem">
             <i data-lucide="shield" class="nav-icon"></i>
@@ -247,7 +214,7 @@
             {% endif %}
           </p>
           <p style="margin:10px 0 0;font-size:13px">
-            <a href="/accounts" data-nav="/accounts" style="color:#E8D48B;font-weight:600">Conectar via Meta ou cookies web</a>
+            <a href="/accounts" data-nav="/accounts" style="color:#FFFFFF;font-weight:600">Conectar via Meta ou cookies web</a>
           </p>
         </div>
         {% endif %}
@@ -287,12 +254,6 @@
         <a href="/" data-nav="/"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
         <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas conectadas</span></a>
         <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar conta</span></a>
-        {% if not request.state.view_as_active or (request.state.auth_user and request.state.auth_user.is_owner) %}
-        <a href="/authenticator/page" data-nav="/authenticator/page"><i data-lucide="key-round"></i><span>Autenticador</span></a>
-        <a href="/accounts/notes" data-nav="/accounts/notes"><i data-lucide="notebook-text"></i><span>Bloco de notas</span></a>
-        <a href="/accounts/comments" data-nav="/accounts/comments"><i data-lucide="message-circle"></i><span>Responder comentários</span></a>
-        <a href="/accounts/profile-edit" data-nav="/accounts/profile-edit"><i data-lucide="user-pen"></i><span>Editar perfil</span></a>
-        {% endif %}
         {% if not request.state.view_as_active %}
         <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
         {% endif %}
@@ -300,11 +261,7 @@
         <div class="drawer-section-label">Ferramentas</div>
         <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
         <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
-        <a href="/automations/story-studio" data-nav="/automations/story-studio"><i data-lucide="link-2"></i><span>Story Link Studio</span></a>
-        <a href="/reels-editor" data-nav="/reels-editor"><i data-lucide="clapperboard"></i><span>Editor de Reels</span></a>
         <a href="/automations/new/story"><i data-lucide="circle-dot"></i><span>Agendar Story</span></a>
-        <a href="/aquecimento" data-nav="/aquecimento"><i data-lucide="flame"></i><span>Aquecimento Meta</span></a>
-        <a href="/warmup" data-nav="/warmup"><i data-lucide="users"></i><span>Aquecer contas (instagrapi)</span></a>
         <a href="/camuflagem" data-nav="/camuflagem"><i data-lucide="shield"></i><span>Camuflagem</span></a>
 
         <div class="drawer-section-label">Relatórios</div>
@@ -359,7 +316,7 @@
       </div>
       <h2 id="billing-lock-title">Painel bloqueado</h2>
       <p>
-        Sua mensalidade está pendente. O acesso ao Instablack foi pausado.
+        Sua mensalidade está pendente. O acesso ao viralyze foi pausado.
       </p>
       <p class="billing-lock-hint">
         Fale com o <strong>suporte</strong> para pagar e liberar o painel de novo.
@@ -377,7 +334,8 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=135"></script>
+  <script src="/static/dash-globe.js?v=29"></script>
+  <script src="/static/app.js?v=158"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

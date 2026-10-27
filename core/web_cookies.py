@@ -130,6 +130,60 @@ def cookies_to_storage_json(cookies: dict[str, str]) -> str:
     return json.dumps(ordered, ensure_ascii=False, separators=(",", ":"))
 
 
+# Cookies HttpOnly no browser (export Cookie-Editor).
+_COOKIE_HTTP_ONLY = frozenset(
+    {"sessionid", "datr", "rur", "ps_l", "ps_n", "ig_did"}
+)
+
+
+def cookies_to_cookie_editor_list(cookies: dict[str, str]) -> list[dict[str, Any]]:
+    """Lista JSON para import no Cookie-Editor (extensao Chrome)."""
+    import time
+
+    exp = int(time.time()) + 365 * 24 * 3600
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+
+    def _append(name: str, value: str) -> None:
+        if not name or not value or name in seen:
+            return
+        seen.add(name)
+        http_only = name in _COOKIE_HTTP_ONLY
+        items.append(
+            {
+                "domain": ".instagram.com",
+                "expirationDate": exp,
+                "hostOnly": False,
+                "httpOnly": http_only,
+                "name": name,
+                "path": "/",
+                "sameSite": "no_restriction",
+                "secure": True,
+                "session": False,
+                "storeId": "0",
+                "value": _clean_cookie_value(value),
+            }
+        )
+
+    for name in PREFERRED_COOKIE_NAMES:
+        if cookies.get(name):
+            _append(name, str(cookies[name]))
+    for name, value in cookies.items():
+        _append(str(name), str(value))
+    return items
+
+
+def cookies_to_cookie_editor_json(
+    cookies: dict[str, str],
+    *,
+    indent: int | None = 2,
+) -> str:
+    payload = cookies_to_cookie_editor_list(cookies)
+    if indent is None:
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(payload, ensure_ascii=False, indent=indent)
+
+
 def encrypt_web_cookies(cookies: dict[str, str]) -> str:
     return encrypt_secret(cookies_to_storage_json(cookies))
 

@@ -164,6 +164,8 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-10-27 | ux | Dashboard bottom: restaurado grid **Log · Insights · Top do Dia · Contas · Falhas** (`og-bottom-grid` 3 cols). Rank neutro (sem dourado forçado no card). |
+| 2026-10-26 | ux | Contorno do globo = **1 linha fina**; card atividade com SSE `/api/logs/stream` + fallback poll, animação, pausa, “N novas”, thumbs; `/logs` busca+paginação. **Não** reescrever o feed inteiro no poll. |
 | 2026-07-30 | `9a14772` | Fix `started_at` str no Meta async → PublishLog volta a gravar |
 | 2026-07-30 | `d7ff7b4` | Fix bucket BRT KPI + gráfico; não usar double timezone Postgres |
 | 2026-07-30 | este arquivo | Criado `AGENT_MEMORY.md` a pedido do usuário para não repetir cagada |
@@ -171,6 +173,9 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 | 2026-07-31 | local | BadPassword em `@deborateixei091` com proxy ok = rejeição IG (`invalid_credentials`). Cookie browser expira rápido; sessão durável = `login(senha)` **uma vez** + `dump_settings`. Script alinhado a `core.instagram.login_with_credentials`. |
 | 2026-08-03 | feature | Cofre virou aba `/accounts/vault` no sidebar (cards por conta). Botão na tabela não abria por modal fora do `#app-content`. |
 | 2026-08-03 | fix | Cofre: UI Autenticador (código azul + anel), `/vault/codes` batch, salva chave de verdade; rejeita colar código 6 dígitos no lugar da secret. |
+| 2026-08-28 | local (editor) | Anti-repost real: `audio_shift` (muda o tom via `asetrate`+`atempo` inverso, duração intacta) e `zoom` (scale+crop na janela). Metadado/nome de arquivo **não** afetam a detecção do IG — ele compara áudio e imagem. |
+| 2026-08-28 | local (música) | `core/music.py`: `search_music` + `clip_upload_with_music` (instagrapi 2.18.18, testado ok). **Armadilha:** música do catálogo só existe na API mobile; escolher faixa força `clip_upload` e abandona o caminho web que entrega views. `to_json` precisa de `default=str` (instagrapi devolve `HttpUrl`). |
+| 2026-08-28 | local (desktop) | Banner "postando" travado ≠ bug: `configure_reel_web` faz polling de "Transcode not finished" (até 120×5s). O IG publica o Reel no perfil **antes** de responder, por isso a dash atrasa. Agora `publish_reel_web`/`configure_reel_web` aceitam `on_status` e o painel mostra "Instagram processando o vídeo (Ns)…". Removido o texto "igual Railway" do banner (era só rótulo, confundia com a versão web). |
 | 2026-08-05 | `c280915` | Segurança Fase 1: SECRET_KEY fail-closed, rate limit auth, CSRF, headers, session_version, senha atual, logout POST. |
 | 2026-08-05 | Fase 2 | `/media` assinado + ownership; View As bloqueia vault/TOTP/cookies/meta-apps; Celery `CERT_REQUIRED`; `validate_proxy_url`. Ver §6. |
 | 2026-08-05 | deps | `pip-audit` limpo: FastAPI 0.141.1 + Starlette ≥1.3.1, Jinja2 3.1.6, multipart 0.0.31, dotenv 1.2.2. |
@@ -223,11 +228,60 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 | 2026-08-22 | fix | Call: lista salas com poll na voz; screen-host na sala certa; tela inline no PC; mic via `createLocalAudioTrack`. call v**19**, app-v **131**. |
 | 2026-08-25 | fix | Auto-reply de comentários ignorava automações `completed`/`paused` (só `active`) — playlist terminava e parava de responder. Poll com round-robin + logs. Redeploy **beat + worker-misc**. |
 | 2026-08-25 | feat | Demo: upload de foto de perfil (Top do Dia). Edit automação: save sem reexigir vídeos ao add contas. Redeploy **web**. |
-| 2026-08-25 | feat | Demo: teto **5000** posts/dia; crescimento automático a cada 5 min (rank muda). Remove Chat da sidebar. Redeploy **web + beat + worker-misc**. |
+| 2026-09-16 | local | Instablack Local: 2FA loop — 2ª volta usa `_login_with_bloks_two_factor` (não LoginFlow/CAA). Ver §3.5. |
+| 2026-09-16 | local | Manual connect: `auto_totp=False` (não queima challenge); painel 2FA fixo no form (não popup). Lote continua auto. |
+| 2026-09-16 | local | 2FA: context Bloks vem na **exception** CAA (`two_step_verification_context`), não no last_json. Capturar da exc; fallback same-request se pending sem ctx. |
+
 | 2026-08-23 | fix | 2FA: retomar Bloks com context Redis (sem CAA restart) + abort UI 95s. Aprovar no celular ≠ sessão no painel. app-v **135**. Redeploy **web**. |
 | 2026-08-23 | fix | Samsung `set_device` sem `bloks_versioning_id` → CAA empty hash + modal 2FA preso. Incluir hash + JSON no fetch auth error. app-v **134**. Redeploy **web**. |
 | 2026-08-22 | fix | Call: join timeout 28s, `room` só após connect, mic getUserMedia→LocalAudioTrack, CSS conn `[hidden]`, contagem live. call v**20**, app-v **132**. |
+| 2026-08-28 | fix | **Local:** criar/excluir automação levava >10 min. `notify.log_event` escrevia no SQLite de dentro de `session_scope()` aberto → `busy_timeout` 120s × 6 tentativas. Log virou fila em thread (busy_timeout 3s) + chamadas fora da transação. Medido: 0,02s criar / 0,04s ativar / 0,05s excluir. Ver §7. |
+
+### 7) Local (desktop) — `notify.log_event` dentro de transação = app travado 10 min
+
+**Sintoma:** criar automação com 7 vídeos demorava >10 min. Excluir também pendurava.
+
+**Causa:** `core/notify.py::log_event` abria a **própria** conexão (`SessionLocal`) e
+commitava **na hora**. Quando alguém logava de dentro de um `session_scope()` ainda
+aberto (`create_automation`, `activate_automation`, `pause_automation`, vários pontos
+de `service.py`), a transação de fora segurava o write lock do SQLite. A conexão do log
+esperava `busy_timeout=120000` (2 min), o `except` via "locked" e **tentava de novo até
+6 vezes** → ~12 minutos de espera antes de a função de fora sequer commitar.
+
+Não era o `_build_jobs` nem o cascade do ORM: medido, insert + fila de 35 jobs leva
+0,02s / 0,04s.
+
+**Fix:**
+- `log_event` agora **enfileira** (`queue.Queue` + thread daemon `event-log`) e retorna
+  na hora. O writer usa `PRAGMA busy_timeout=3000` — melhor perder uma linha de log do
+  que travar o app. `flush_events()` para esvaziar ao fechar.
+- Chamadas quentes movidas para **fora** do `session_scope` em `core/automations.py`.
+
+**Regra:** no desktop, **nunca** escrever no SQLite de dentro de um `session_scope()`
+aberto. Com `NullPool` cada sessão é uma conexão nova e o SQLite só aceita **um**
+escritor — a segunda espera o `busy_timeout` inteiro.
+
+**Armadilha ao medir:** processo de teste com janela CTk que não encerra fica segurando
+conexão e falseia o benchmark (vi 93s numa medição suja e 0,02s depois de limpar).
+
+---
 
 ### 3.4) Call / LiveKit — removido (2026-08-24)
 
 O módulo `/call` (LiveKit Cloud in-app) foi **removido**. Chat fica em `/chat` (Backspace no VPS). Flag `allow_voice_room` no admin libera **Chat**, não Call. Envs `LIVEKIT_*` do Instablack não são mais usados.
+
+### 3.5) Instablack Local (`postagemIG/instagramm`) — 2FA em loop
+
+**Sintoma:** digita o código TOTP e o modal pede de novo.
+
+**Causa:** 2ª volta usava Phantom `LoginFlow._handle_two_factor` / `cl.login(..., verification_code=)` → reiniciava CAA senha → novo challenge → popup infinito.
+
+**Fix (igual §3.3 web):**
+1. 1ª volta: salvar `two_step_verification_context` + slim `last_json` em `pending_2fa` (meta `_two_step_verification_context` / `_two_factor_login_json` nos settings).
+2. 2ª volta: **só** `Client._login_with_bloks_two_factor` (`complete_two_factor`). Nunca LoginFlow Phantom nem CAA senha de novo.
+3. `build_client` faz strip da meta antes de `set_settings`.
+4. Código errado: manter o **mesmo** pending (não gerar challenge novo).
+
+Arquivos: `postagemIG/instagramm/core/instagram.py`, `service.py`.
+
+---

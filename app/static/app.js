@@ -133,9 +133,8 @@
   const drawerBackdrop = document.getElementById("drawer-backdrop");
   const sidebar = document.getElementById("sidebar");
   const sidebarPinBtn = document.getElementById("sidebar-pin-btn");
-  const SIDEBAR_PIN_KEY = "instablack_sidebar_pinned";
+  const SIDEBAR_PIN_KEY = "viralyze_sidebar_pinned";
   let notifPollTimer = null;
-  let dashActivityPollTimer = null;
 
   function applySidebarPin(pinned) {
     if (!sidebar) return;
@@ -239,10 +238,6 @@
     }, 12000);
 
     appContent.classList.add("content-loading");
-    if (dashActivityPollTimer) {
-      clearInterval(dashActivityPollTimer);
-      dashActivityPollTimer = null;
-    }
     const run = (async () => {
       try {
         const resp = await fetch(url, {
@@ -529,16 +524,16 @@
       if (reg && "showNotification" in reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/static/favicon.png?v=4",
-          badge: "/static/favicon.png?v=4",
-          tag: "instablack-local",
+          icon: "/static/favicon.png?v=6",
+          badge: "/static/favicon.png?v=6",
+          tag: "viralyze-local",
           data: { url: url || "/perfil" },
         });
         return;
       }
     } catch (_) {}
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification(title, { body, icon: "/static/favicon.png?v=4" });
+      new Notification(title, { body, icon: "/static/favicon.png?v=6" });
     }
   }
 
@@ -639,7 +634,7 @@
           throw new Error(data.message || data.error || "Falha no teste");
         }
         await showLocalNotification(
-          "instablack — teste OK",
+          "viralyze — teste OK",
           "Notificações no celular funcionando!",
           "/perfil"
         );
@@ -713,80 +708,6 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-  }
-
-  function initDashActivityPoll() {
-    const panel = document.getElementById("dash-activity-panel");
-    const list = document.getElementById("dash-activity-list");
-    if (!panel || !list || panel.dataset.pollBound === "1") return;
-    if (dashActivityPollTimer) {
-      clearInterval(dashActivityPollTimer);
-      dashActivityPollTimer = null;
-    }
-    panel.dataset.pollBound = "1";
-    let latest = Number(panel.dataset.latestId || 0);
-
-    const iconFor = (s) => {
-      if (s === "success") return "check";
-      if (s === "failed") return "x";
-      return "minus";
-    };
-    const labelFor = (s) => ({ success: "Sucesso", failed: "Erro", skipped: "Ignorada" }[s] || s);
-    const badgeFor = (s) => {
-      if (s === "success") return "badge-green";
-      if (s === "failed") return "badge-red";
-      return "badge-yellow";
-    };
-
-    async function poll() {
-      if (document.hidden) return;
-      try {
-        // Lista vazia: busca as últimas (since_id=0). Depois só deltas.
-        const bootstrapping = list.children.length === 0;
-        const res = await fetch(
-          "/api/logs/latest?since_id=" + (bootstrapping ? 0 : latest)
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.items || !data.items.length) {
-          if (typeof data.latest_id === "number" && data.latest_id > latest) {
-            latest = data.latest_id;
-            panel.dataset.latestId = String(latest);
-          }
-          return;
-        }
-        const empty = document.getElementById("dash-activity-empty");
-        if (empty) empty.hidden = true;
-        list.hidden = false;
-        for (const item of data.items.reverse()) {
-          if (list.querySelector('[data-log-id="' + item.id + '"]')) continue;
-          const when = item.created_at
-            ? new Date(item.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-            : "";
-          const li = document.createElement("li");
-          li.className = "og-timeline-item";
-          li.dataset.logId = String(item.id);
-          li.innerHTML =
-            '<span class="og-timeline-icon og-timeline-icon--' + item.status + '"><i data-lucide="' + iconFor(item.status) + '"></i></span>' +
-            '<div class="og-timeline-body"><strong><span class="ig-handle">@' + escapeHtml(item.username || "?") +
-            "</span>" +
-            (item.automation ? " · " + escapeHtml(item.automation) : "") +
-            "</strong><span>" + when + "</span></div>" +
-            '<span class="og-badge og-timeline-badge ' + badgeFor(item.status) + '">' + labelFor(item.status) + "</span>";
-          list.prepend(li);
-          latest = Math.max(latest, item.id);
-          panel.dataset.latestId = String(latest);
-          while (list.children.length > 12) list.removeChild(list.lastElementChild);
-        }
-        try { if (window.lucide) lucide.createIcons(); } catch (_) {}
-        if (!bootstrapping) {
-          try { loadNotifications(); } catch (_) {}
-        }
-      } catch (_) {}
-    }
-
-    window.setTimeout(poll, 2000);
-    dashActivityPollTimer = setInterval(poll, 15000);
   }
 
   function initLogsClearForm() {
@@ -2591,6 +2512,175 @@
     }
   }
 
+  let dashActivityCleanup = null;
+
+  function initDashActivityFeed() {
+    if (typeof dashActivityCleanup === "function") {
+      try { dashActivityCleanup(); } catch (_) {}
+      dashActivityCleanup = null;
+    }
+    const card = document.getElementById("dashActivityCard");
+    const feed = document.getElementById("dashActivityFeed");
+    if (!card || !feed) return;
+    if (card.dataset.demo === "1") return;
+    if (card.dataset.bound === "1") return;
+    card.dataset.bound = "1";
+
+    const emptyEl = document.getElementById("dashActivityEmpty");
+    const MAX_ITEMS = 12;
+    let latest = Number(card.dataset.latestId || 0) || 0;
+    let es = null;
+    let pollTimer = null;
+    let destroyed = false;
+
+    const statusLabel = (s) =>
+      ({ success: "Sucesso", failed: "Erro", skipped: "Ignorada" }[s] || s);
+    const statusIcon = (s) =>
+      ({ success: "check", failed: "x", skipped: "minus" }[s] || "minus");
+    const badgeClass = (s) =>
+      ({ success: "badge-green", failed: "badge-red", skipped: "badge-yellow" }[s] || "badge-yellow");
+
+    function trimFeed() {
+      while (feed.children.length > MAX_ITEMS) {
+        feed.removeChild(feed.lastElementChild);
+      }
+    }
+
+    function buildItem(item) {
+      const li = document.createElement("li");
+      li.className = "og-timeline-item log-row-new";
+      li.dataset.logId = String(item.id);
+      const when = item.created_at
+        ? new Date(item.created_at).toLocaleString("pt-BR", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          }).replace(",", "")
+        : "";
+      const err =
+        item.status === "failed" && item.error
+          ? " — " + escapeHtml(String(item.error).slice(0, 72))
+          : "";
+      const st = item.status || "skipped";
+      li.innerHTML =
+        '<span class="og-timeline-icon og-timeline-icon--' +
+        escapeHtml(st) +
+        '"><i data-lucide="' +
+        statusIcon(st) +
+        '"></i></span>' +
+        '<div class="og-timeline-body"><strong>' +
+        '<span class="ig-handle">@' +
+        escapeHtml(item.username || "?") +
+        "</span>" +
+        (item.automation ? " · " + escapeHtml(item.automation) : "") +
+        "</strong><span>" +
+        escapeHtml(when) +
+        err +
+        "</span></div>" +
+        '<span class="og-badge og-timeline-badge ' +
+        badgeClass(st) +
+        '">' +
+        statusLabel(st) +
+        "</span>";
+      return li;
+    }
+
+    function prependItems(items) {
+      if (!items.length) return;
+      if (emptyEl) {
+        emptyEl.hidden = true;
+        emptyEl.remove();
+      }
+      feed.hidden = false;
+      const ordered = items.slice().sort((a, b) => a.id - b.id);
+      for (const item of ordered) {
+        if (feed.querySelector('[data-log-id="' + item.id + '"]')) continue;
+        feed.prepend(buildItem(item));
+        latest = Math.max(latest, item.id);
+      }
+      card.dataset.latestId = String(latest);
+      trimFeed();
+      try {
+        if (window.lucide) lucide.createIcons({ nodes: [feed] });
+      } catch (_) {}
+    }
+
+    function ingest(items) {
+      if (!items || !items.length) return;
+      const fresh = items.filter(
+        (it) => it && it.id && !feed.querySelector('[data-log-id="' + it.id + '"]')
+      );
+      if (!fresh.length) return;
+      prependItems(fresh);
+    }
+
+    async function pollOnce() {
+      if (destroyed) return;
+      try {
+        const res = await fetch("/api/logs/latest?since_id=" + latest, {
+          headers: { "X-Requested-With": "fetch" },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        ingest(data.items || []);
+        if (data.latest_id) latest = Math.max(latest, Number(data.latest_id) || 0);
+      } catch (_) {}
+    }
+
+    function startPollFallback() {
+      if (pollTimer) return;
+      pollTimer = setInterval(pollOnce, 4000);
+    }
+
+    function startSSE() {
+      if (typeof EventSource === "undefined") {
+        startPollFallback();
+        return;
+      }
+      try {
+        es = new EventSource("/api/logs/stream?since_id=" + latest);
+      } catch (_) {
+        startPollFallback();
+        return;
+      }
+      es.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data || "{}");
+          ingest(data.items || []);
+          if (data.latest_id) latest = Math.max(latest, Number(data.latest_id) || 0);
+        } catch (_) {}
+      };
+      es.addEventListener("bye", () => {
+        try { es.close(); } catch (_) {}
+        es = null;
+        if (!destroyed) startSSE();
+      });
+      es.onerror = () => {
+        try { es.close(); } catch (_) {}
+        es = null;
+        if (!destroyed) startPollFallback();
+      };
+    }
+
+    const onGone = () => {
+      destroyed = true;
+      card.dataset.bound = "0";
+      if (es) {
+        try { es.close(); } catch (_) {}
+        es = null;
+      }
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+    dashActivityCleanup = onGone;
+    window.addEventListener("pagehide", onGone, { once: true });
+
+    startSSE();
+  }
+
   function initOgDashboard() {
     const tooltip = document.getElementById("og-chart-tooltip");
     const chartWrap = document.getElementById("og-line-chart");
@@ -2672,6 +2762,7 @@
       if (e.target === rankModal) closeRankModal();
     });
     loadDashboardRank();
+    initDashActivityFeed();
   }
 
   const directUploadConcurrency = 6;
@@ -3216,7 +3307,7 @@
   }
 
   function initPrivacyBlur() {
-    const KEY = "instablack_privacy_blur_handles";
+    const KEY = "viralyze_privacy_blur_handles";
     const btn = document.getElementById("privacy-blur-btn");
 
     function apply(on) {
@@ -3982,6 +4073,7 @@
     initStoryMetaLinkHint();
     initAutomationPlaylistUploads();
     initOgDashboard();
+    if (typeof window.initDashGlobe === "function") window.initDashGlobe();
     initCalendarPicker();
     initCalendarTimes();
     initAccountsConnect();
@@ -3997,7 +4089,6 @@
     initWebPush();
     initProfileNotifications();
     initNotifCard();
-    initDashActivityPoll();
     initLogsClearForm();
     initLogsWatchPoll();
   }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import RedirectResponse
@@ -13,6 +14,11 @@ from app.rate_limit import check_auth_rate_limit, clear_login_rate_limit
 from app.security import hash_password, verify_password
 from app.security_http import ensure_csrf_token
 from app.templating import templates
+from app.utils.google_oauth import (
+    build_authorize_url,
+    exchange_code,
+    find_or_prepare_google_user,
+)
 from app.utils.invite_codes import consume_invite, is_valid_invite_code, normalize_invite_code
 from core.database import get_db
 from models.models import User
@@ -27,6 +33,7 @@ def _auth_page_ctx(request: Request, **extra):
         "request": request,
         "csrf_token": request.session.get("csrf_token", ""),
         "allow_registration": settings.allow_registration,
+        "google_oauth_enabled": settings.google_oauth_enabled,
     }
     ctx.update(extra)
     return ctx
@@ -253,3 +260,131 @@ async def register(
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/auth/google")
+def google_oauth_start(request: Request, db: Session = Depends(get_db)):
+    """Inicia OAuth Google. intent=login|register; register exige convite válido."""
+    if not settings.google_oauth_enabled:
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(
+                request,
+                error=(
+                    "Google ainda não está configurado. Defina GOOGLE_CLIENT_ID e "
+                    "GOOGLE_CLIENT_SECRET no ambiente."
+                ),
+            ),
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    intent = (request.query_params.get("intent") or "login").strip().lower()
+    if intent not in ("login", "register"):
+        intent = "login"
+
+    invite_norm = ""
+    if intent == "register":
+        if not settings.allow_registration:
+            return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+        invite_norm = normalize_invite_code(request.query_params.get("invite") or "")
+        if not is_valid_invite_code(db, invite_norm):
+            return templates.TemplateResponse(
+                "register.html",
+                _auth_page_ctx(
+                    request,
+                    error="Informe um código de convite válido antes de continuar com Google.",
+                    invite_prefill=invite_norm,
+                ),
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+    state = secrets.token_urlsafe(24)
+    request.session["google_oauth_state"] = state
+    request.session["google_oauth_intent"] = intent
+    if invite_norm:
+        request.session["google_oauth_invite"] = invite_norm
+    else:
+        request.session.pop("google_oauth_invite", None)
+
+    return RedirectResponse(
+        build_authorize_url(request, state=state),
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get("/auth/google/callback")
+def google_oauth_callback(request: Request, db: Session = Depends(get_db)):
+    err = (request.query_params.get("error") or "").strip()
+    if err:
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(request, error="Login com Google cancelado."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    state = (request.query_params.get("state") or "").strip()
+    code = (request.query_params.get("code") or "").strip()
+    expected = str(request.session.pop("google_oauth_state", "") or "")
+    intent = str(request.session.pop("google_oauth_intent", "login") or "login")
+    invite_norm = normalize_invite_code(
+        str(request.session.pop("google_oauth_invite", "") or "")
+    )
+
+    if not expected or not state or state != expected or not code:
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(request, error="Falha de segurança no login Google. Tente de novo."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        info = exchange_code(request, code)
+    except Exception as exc:
+        log.warning("google oauth token/userinfo falhou: %s", exc)
+        return templates.TemplateResponse(
+            "login.html",
+            _auth_page_ctx(request, error="Não foi possível validar a conta Google. Tente de novo."),
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    sub = str(info.get("sub") or "")
+    email = str(info.get("email") or "") or None
+    name = str(info.get("name") or "") or None
+    allow_create = intent == "register" and settings.allow_registration
+
+    if allow_create and not is_valid_invite_code(db, invite_norm):
+        return templates.TemplateResponse(
+            "register.html",
+            _auth_page_ctx(
+                request,
+                error="Convite inválido ou esgotado. Peça um novo código.",
+                invite_prefill=invite_norm,
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    user, error, created = find_or_prepare_google_user(
+        db,
+        sub=sub,
+        email=email,
+        name=name,
+        allow_create=allow_create,
+    )
+    if error or user is None:
+        dest = "register.html" if intent == "register" else "login.html"
+        extra = {"invite_prefill": invite_norm} if intent == "register" else {}
+        return templates.TemplateResponse(
+            dest,
+            _auth_page_ctx(request, error=error or "Falha no login Google.", **extra),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if created and invite_norm:
+        try:
+            consume_invite(db, invite_norm, user)
+        except Exception:
+            log.exception("google oauth: falha ao consumir convite")
+
+    clear_login_rate_limit(request, user.username)
+    _issue_exclusive_session(request, db, user)
+    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)

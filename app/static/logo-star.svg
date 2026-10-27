@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <defs>
+    <clipPath id="starClip">
+      <path d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
+    </clipPath>
+    <pattern id="starDots" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+      <circle cx="1.1" cy="1.1" r="0.85" fill="#fff"/>
+    </pattern>
+    <radialGradient id="starGlow" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="55%" stop-color="#d8d8d8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#8a8a8a" stop-opacity="0.75"/>
+    </radialGradient>
+  </defs>
+  <path d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z" fill="url(#starGlow)" opacity="0.35"/>
+  <g clip-path="url(#starClip)">
+    <rect width="64" height="64" fill="url(#starDots)"/>
+  </g>
+</svg>

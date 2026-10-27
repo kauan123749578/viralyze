@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import get_current_user, get_effective_user
 from app.templating import templates
 from core.database import get_db
-from models.models import InstagramAccount, PublishLog, User
+from models.models import Automation, InstagramAccount, PublishLog, User
 
 router = APIRouter(prefix="/logs", tags=["logs"])
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "proxy_down", "banned")
+PAGE_SIZE_DEFAULT = 50
+PAGE_SIZE_MAX = 100
 
 
 def _logs_visible_after(user: User) -> dt.datetime | None:
@@ -30,24 +33,58 @@ def user_logs(
 ):
     status_filter = request.query_params.get("status", "").strip()
     account_filter = request.query_params.get("account_id", "").strip()
+    q_raw = (request.query_params.get("q") or "").strip()
+    q_search = q_raw[:120]
+    try:
+        page = max(1, int(request.query_params.get("page") or 1))
+    except ValueError:
+        page = 1
+    try:
+        per_page = int(request.query_params.get("per_page") or PAGE_SIZE_DEFAULT)
+    except ValueError:
+        per_page = PAGE_SIZE_DEFAULT
+    per_page = max(20, min(PAGE_SIZE_MAX, per_page))
+
     cleared_at = _logs_visible_after(user)
+    need_auto_join = bool(q_search)
+
+    def _apply_filters(stmt):
+        stmt = stmt.join(PublishLog.account).where(InstagramAccount.user_id == user.id)
+        if need_auto_join:
+            stmt = stmt.outerjoin(PublishLog.automation)
+        if cleared_at is not None:
+            stmt = stmt.where(PublishLog.created_at > cleared_at)
+        if status_filter in ("success", "failed", "skipped"):
+            stmt = stmt.where(PublishLog.status == status_filter)
+        if account_filter.isdigit():
+            stmt = stmt.where(PublishLog.account_id == int(account_filter))
+        if q_search:
+            like = f"%{q_search.lower()}%"
+            stmt = stmt.where(
+                or_(
+                    func.lower(InstagramAccount.username).like(like),
+                    func.lower(Automation.name).like(like),
+                    func.lower(func.coalesce(PublishLog.error, "")).like(like),
+                    func.lower(func.coalesce(PublishLog.content_type, "")).like(like),
+                )
+            )
+        return stmt
+
+    total = int(db.scalar(_apply_filters(select(func.count(PublishLog.id)))) or 0)
+    pages = max(1, math.ceil(total / per_page)) if total else 1
+    if page > pages:
+        page = pages
+    offset = (page - 1) * per_page
 
     q = (
-        select(PublishLog)
-        .join(PublishLog.account)
-        .where(InstagramAccount.user_id == user.id)
+        _apply_filters(select(PublishLog))
         .options(selectinload(PublishLog.account), selectinload(PublishLog.automation))
         .order_by(desc(PublishLog.created_at))
-        .limit(500)
+        .offset(offset)
+        .limit(per_page)
     )
-    if cleared_at is not None:
-        q = q.where(PublishLog.created_at > cleared_at)
-    if status_filter in ("success", "failed", "skipped"):
-        q = q.where(PublishLog.status == status_filter)
-    if account_filter.isdigit():
-        q = q.where(PublishLog.account_id == int(account_filter))
 
-    logs = db.scalars(q).all()
+    logs = list(db.scalars(q).all())
     accounts = db.scalars(
         select(InstagramAccount)
         .where(
@@ -76,7 +113,12 @@ def user_logs(
             "accounts": accounts,
             "status_filter": status_filter,
             "account_filter": int(account_filter) if account_filter.isdigit() else None,
+            "q": q_search,
             "counts": counts,
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "pages": pages,
             "ok": request.query_params.get("ok"),
         },
     )

@@ -1,20 +1,21 @@
 """Rotas Web Push + página de aquecimento de contas."""
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import logging
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
 from app.deps import get_current_user, maybe_current_user
-from app.templating import templates
-from core.database import get_db
+from app.templating import automation_preview_media, templates
+from core.database import SessionLocal, get_db
 from core.webpush import send_test_push, vapid_configured
 from models.models import (
     AppNotification,
@@ -167,7 +168,7 @@ def _maybe_push_for_inapp_notifications(user_id: int, rows: list[AppNotification
             notify_user_push(
                 user_id,
                 {
-                    "title": (n.title or "instablack")[:120],
+                    "title": (n.title or "viralyze")[:120],
                     "body": (n.body or "")[:200],
                     "url": n.link or "/",
                     "tag": f"fallback-{kind}-{n.id}",
@@ -262,27 +263,53 @@ def api_push_test(
     return {"ok": True, "sent": sent, "failed": failed}
 
 
-@router.get("/api/logs/latest")
-def api_logs_latest(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-    since_id: int = 0,
-):
-    """Polling leve para atualizar logs após post imediato."""
+def _log_thumb_payload(plog: PublishLog) -> dict[str, str] | None:
+    return automation_preview_media(plog.automation) if plog.automation else None
+
+
+def _serialize_log_item(r: PublishLog) -> dict:
+    thumb = _log_thumb_payload(r)
+    return {
+        "id": r.id,
+        "status": r.status,
+        "username": r.account.username if r.account else "",
+        "automation": r.automation.name if r.automation else "Post imediato",
+        "content_type": r.content_type
+        or (r.automation.content_type if r.automation else None)
+        or "reel",
+        "error": (r.error or "")[:200],
+        "media_url": r.media_url,
+        "thumb_url": thumb["url"] if thumb else None,
+        "thumb_kind": thumb["kind"] if thumb else None,
+        "created_at": r.created_at.isoformat() if r.created_at else None,
+    }
+
+
+def _fetch_logs_since(db: Session, user: User, since_id: int, *, limit: int = 20) -> list[PublishLog]:
     q = (
         select(PublishLog)
         .join(PublishLog.account)
         .where(InstagramAccount.user_id == user.id)
         .options(selectinload(PublishLog.account), selectinload(PublishLog.automation))
         .order_by(PublishLog.created_at.desc())
-        .limit(20)
+        .limit(limit)
     )
     cleared_at = getattr(user, "logs_cleared_at", None)
     if cleared_at is not None:
         q = q.where(PublishLog.created_at > cleared_at)
     if since_id > 0:
         q = q.where(PublishLog.id > since_id)
-    rows = list(db.scalars(q).all())
+    return list(db.scalars(q).all())
+
+
+@router.get("/api/logs/latest")
+def api_logs_latest(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    since_id: int = 0,
+):
+    """Polling leve para atualizar logs após post imediato / feed do dashboard."""
+    rows = _fetch_logs_since(db, user, since_id, limit=20)
     # Bootstrap e deltas: garante notificação in-app se o worker não criou.
     if rows:
         try:
@@ -296,23 +323,67 @@ def api_logs_latest(
             if synced:
                 _maybe_push_for_new_logs(user.id, synced)
     return {
-        "items": [
-            {
-                "id": r.id,
-                "status": r.status,
-                "username": r.account.username if r.account else "",
-                "automation": r.automation.name if r.automation else "Post imediato",
-                "content_type": r.content_type
-                or (r.automation.content_type if r.automation else None)
-                or "reel",
-                "error": (r.error or "")[:200],
-                "media_url": r.media_url,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
-            }
-            for r in rows
-        ],
+        "items": [_serialize_log_item(r) for r in rows],
         "latest_id": rows[0].id if rows else since_id,
     }
+
+
+@router.get("/api/logs/stream")
+async def api_logs_stream(
+    since_id: int = 0,
+    user: User = Depends(get_current_user),
+):
+    """SSE: novos PublishLog sem recarregar a página (card de atividade)."""
+    user_id = user.id
+    start_id = max(0, int(since_id or 0))
+
+    async def event_gen():
+        last_id = start_id
+        idle = 0
+        yield f": connected\n\n"
+        while idle < 120:  # ~6 min @ 3s
+            def _poll():
+                db = SessionLocal()
+                try:
+                    u = db.get(User, user_id)
+                    if u is None:
+                        return []
+                    return _fetch_logs_since(db, u, last_id, limit=12)
+                finally:
+                    db.close()
+
+            try:
+                rows = await asyncio.to_thread(_poll)
+            except Exception:
+                log.exception("SSE logs poll falhou user=%s", user_id)
+                rows = []
+
+            if rows:
+                idle = 0
+                payload = {
+                    "items": [_serialize_log_item(r) for r in rows],
+                    "latest_id": rows[0].id,
+                }
+                last_id = max(last_id, rows[0].id)
+                yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+            else:
+                idle += 1
+                if idle % 10 == 0:
+                    yield f": ping\n\n"
+
+            await asyncio.sleep(3)
+
+        yield f"event: bye\ndata: {{}}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 def _resolve_log_content_type(plog: PublishLog) -> str:

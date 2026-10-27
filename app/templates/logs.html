@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Logs — instablack{% endblock %}
+{% block title %}Logs — viralyze{% endblock %}
 {% block content %}
 <div class="page-header">
   <h2><i data-lucide="scroll-text" class="inline-icon"></i> Logs de publicação</h2>
-  <p class="muted page-header-sub">Histórico completo — sucessos, erros e publicações ignoradas</p>
+  <p class="muted page-header-sub">Histórico completo — pesquisa, filtros e paginação. O card do dashboard mostra só os últimos eventos.</p>
 </div>
 
 {% if ok == 'cleared' %}
@@ -17,10 +17,14 @@
   <span class="og-badge badge-green">{{ counts.get('success', 0) }} sucesso</span>
   <span class="og-badge badge-red">{{ counts.get('failed', 0) }} erro</span>
   <span class="og-badge badge-yellow">{{ counts.get('skipped', 0) }} ignorada</span>
+  <span class="og-muted" style="margin-left:8px;font-size:12px">{{ total }} resultado{{ 's' if total != 1 else '' }}</span>
 </div>
 
 <div class="logs-filters form-card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
 <form method="get" action="/logs" class="logs-filters" style="flex:1;margin:0;padding:0;border:none;background:transparent;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+  <label>Buscar
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="@conta, automação, erro…" maxlength="120" style="min-width:180px">
+  </label>
   <label>Status
     <select name="status">
       <option value="">Todos</option>
@@ -57,7 +61,7 @@
           <th>Status</th>
           <th>Detalhe</th>
         </tr>
-      </thead>
+    </thead>
       <tbody>
         {% for log in logs %}
         <tr data-log-id="{{ log.id }}">
@@ -86,4 +90,17 @@
     {% endif %}
   </div>
 </div>
+
+{% if pages > 1 %}
+<nav class="logs-pager" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:16px" aria-label="Paginação">
+  {% set qs_base = 'q=' ~ (q|urlencode) ~ '&status=' ~ (status_filter|urlencode) ~ '&account_id=' ~ (account_filter if account_filter else '') %}
+  {% if page > 1 %}
+  <a class="btn btn-sm" data-nav="/logs?{{ qs_base }}&page={{ page - 1 }}" href="/logs?{{ qs_base }}&page={{ page - 1 }}">Anterior</a>
+  {% endif %}
+  <span class="og-muted" style="font-size:13px">Página {{ page }} de {{ pages }}</span>
+  {% if page < pages %}
+  <a class="btn btn-sm" data-nav="/logs?{{ qs_base }}&page={{ page + 1 }}" href="/logs?{{ qs_base }}&page={{ page + 1 }}">Próxima</a>
+  {% endif %}
+</nav>
+{% endif %}
 {% endblock %}
