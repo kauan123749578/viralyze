@@ -73,6 +73,9 @@ class User(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # 2FA do painel (Authenticator) — obrigatório no login quando ativo.
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    encrypted_totp_secret: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     instagram_accounts: Mapped[List["InstagramAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -176,6 +179,29 @@ class InviteCode(Base):
 
     created_by: Mapped[Optional["User"]] = relationship(foreign_keys=[created_by_id])
     used_by: Mapped[Optional["User"]] = relationship(foreign_keys=[used_by_id])
+
+
+class SignupRequest(Base):
+    """Pedido de cadastro — aguarda aprovação no /admin."""
+
+    __tablename__ = "signup_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(255), index=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    reviewed_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    reviewed_by: Mapped[Optional["User"]] = relationship(foreign_keys=[reviewed_by_id])
 
 
 class InstagramAccount(Base):

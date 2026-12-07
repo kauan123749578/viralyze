@@ -10,6 +10,7 @@ from app.deps import get_admin_user, get_owner_user, get_auth_user
 from app.utils.account_limits import account_limit_label
 from app.utils.account_health import VISIBLE_ACCOUNT_STATUSES
 from app.templating import templates
+from app.config import settings
 from app.utils.invite_codes import (
     create_invite,
     deactivate_invite,
@@ -18,13 +19,23 @@ from app.utils.invite_codes import (
     invite_public_url,
     list_invites,
 )
+from app.utils.mail import send_signup_approved_email, smtp_configured
+from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
 from app.utils.platform_settings import (
     META_SETUP_YOUTUBE_URL,
     META_TOKEN_YOUTUBE_URL,
     get_platform_setting,
 )
 from core.database import get_db
-from models.models import Automation, InstagramAccount, InviteCode, User, UserMetaApp, automation_accounts
+from models.models import (
+    Automation,
+    InstagramAccount,
+    InviteCode,
+    SignupRequest,
+    User,
+    UserMetaApp,
+    automation_accounts,
+)
 from app.utils.demo_users import (
     MAX_DEMO_POSTS_TODAY,
     boost_demo_posts,
@@ -148,6 +159,8 @@ def admin_dashboard(
             "meta_token_youtube_url": get_platform_setting(db, META_TOKEN_YOUTUBE_URL)
             if is_owner
             else "",
+            "signup_requests": list_pending_signup_requests(db),
+            "smtp_ready": smtp_configured(),
         },
     )
 
@@ -181,6 +194,52 @@ def stop_view_as(
     if getattr(user, "is_admin", False):
         return RedirectResponse("/admin", status_code=status.HTTP_303_SEE_OTHER)
     return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+def _public_login_url(request: Request) -> str:
+    base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    return f"{base}/login"
+
+
+@router.post("/signup-requests/{req_id}/approve")
+def admin_approve_signup(
+    request: Request,
+    req_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    row = db.get(SignupRequest, req_id)
+    if not row or row.status != "pending":
+        return RedirectResponse("/admin?error=signup_missing", status_code=status.HTTP_303_SEE_OTHER)
+    try:
+        user = approve_signup_request(db, row, reviewer=admin)
+    except ValueError as exc:
+        q = "signup_username" if "nome" in str(exc) else "signup_email"
+        return RedirectResponse(f"/admin?error={q}", status_code=status.HTTP_303_SEE_OTHER)
+
+    mailed = send_signup_approved_email(
+        to=row.email,
+        username=user.username,
+        login_url=_public_login_url(request),
+    )
+    ok = "signup_approved" if mailed else "signup_approved_nomail"
+    return RedirectResponse(f"/admin?ok={ok}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/signup-requests/{req_id}/reject")
+def admin_reject_signup(
+    req_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    row = db.get(SignupRequest, req_id)
+    if not row or row.status != "pending":
+        return RedirectResponse("/admin?error=signup_missing", status_code=status.HTTP_303_SEE_OTHER)
+    try:
+        reject_signup_request(db, row, reviewer=admin)
+    except ValueError:
+        return RedirectResponse("/admin?error=signup_missing", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/admin?ok=signup_rejected", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/invites/create")

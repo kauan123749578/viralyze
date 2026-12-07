@@ -113,6 +113,21 @@ class Settings(BaseSettings):
     # Opcional. Se vazio, usa PUBLIC_BASE_URL + /auth/google/callback (ou host do request).
     google_redirect_uri: str = ""
 
+    # E-mail (convites aprovados, etc.) — ex.: Gmail com senha de app
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _strip_app_env(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
     @field_validator("database_url", "database_unpooled_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

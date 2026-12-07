@@ -36,6 +36,49 @@
       <button type="submit" class="btn btn-primary">Salvar perfil</button>
     </form>
 
+    <div class="form-card" id="seguranca-2fa">
+      <h3 style="margin:0 0 8px">Segurança — 2FA do painel</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:13px;line-height:1.45">
+        Com o autenticador ativo, <strong>todo login</strong> pede o código de 6 dígitos depois da senha.
+      </p>
+      {% if totp_enabled %}
+      <p class="alert alert-ok" style="margin:0 0 12px">2FA ativo nesta conta.</p>
+      <form method="post" action="/perfil/2fa/disable" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+        <label>Senha atual
+          <input type="password" name="current_password" required autocomplete="current-password">
+        </label>
+        <label>Código 2FA
+          <input type="text" name="totp_code" required inputmode="numeric" autocomplete="one-time-code" placeholder="000000">
+        </label>
+        <button type="submit" class="btn">Desativar 2FA</button>
+      </form>
+      {% elif totp_setup_secret %}
+      <p class="muted" style="font-size:12px;margin:0 0 10px">
+        Escaneie no Google Authenticator (ou similar) ou copie a chave:
+        <code style="word-break:break-all">{{ totp_setup_secret }}</code>
+      </p>
+      {% if totp_setup_uri %}
+      <p style="margin:0 0 12px">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;data={{ totp_setup_uri | urlencode }}"
+             width="180" height="180" alt="QR code 2FA" style="border-radius:12px;background:#fff;padding:8px">
+      </p>
+      {% endif %}
+      <form method="post" action="/perfil/2fa/enable" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+        <label>Código do app para confirmar
+          <input type="text" name="totp_code" required autofocus inputmode="numeric" placeholder="000000">
+        </label>
+        <button type="submit" class="btn btn-primary">Ativar 2FA</button>
+      </form>
+      {% else %}
+      <form method="post" action="/perfil/2fa/start">
+        <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+        <button type="submit" class="btn btn-primary">Gerar chave 2FA</button>
+      </form>
+      {% endif %}
+    </div>
+
     <form method="post" action="/perfil/notificacoes" class="form-card notify-prefs-form" id="notify-prefs-form">
       <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
       <div class="notify-prefs-head">

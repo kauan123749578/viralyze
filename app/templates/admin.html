@@ -162,6 +162,72 @@
 {% if ok == 'limit' %}
 <div class="alert alert-ok">Limite de contas atualizado.</div>
 {% endif %}
+{% if ok == 'signup_approved' %}
+<div class="alert alert-ok">Pedido aprovado — conta criada e e-mail enviado ao usuário.</div>
+{% endif %}
+{% if ok == 'signup_approved_nomail' %}
+<div class="alert alert-error">Conta criada, mas o e-mail não foi enviado — configure SMTP no ambiente.</div>
+{% endif %}
+{% if ok == 'signup_rejected' %}
+<div class="alert alert-ok">Pedido recusado.</div>
+{% endif %}
+{% if error == 'signup_missing' %}
+<div class="alert alert-error">Pedido não encontrado ou já processado.</div>
+{% endif %}
+{% if error == 'signup_username' %}
+<div class="alert alert-error">Não foi possível aprovar: usuário já existe.</div>
+{% endif %}
+{% if error == 'signup_email' %}
+<div class="alert alert-error">Não foi possível aprovar: e-mail já está em uso.</div>
+{% endif %}
+
+<div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-signup-requests">
+  <h3 style="margin:0 0 4px;font-size:15px">
+    <i data-lucide="user-plus" class="inline-icon"></i> Pedidos de conta
+  </h3>
+  <p class="muted" style="margin:0 0 12px;font-size:12px;line-height:1.5">
+    Novos cadastros pela tela <a href="/register" target="_blank" rel="noopener">Solicitar acesso</a>.
+    Ao aprovar, criamos o usuário e enviamos e-mail{% if not smtp_ready %} <strong>(SMTP não configurado)</strong>{% endif %}.
+  </p>
+  {% if signup_requests %}
+  <div class="admin-scroll-card" style="border:1px solid rgba(255,255,255,0.06);border-radius:14px;overflow:hidden">
+    <div class="admin-scroll-card-body" style="max-height:320px">
+      <table class="og-table" style="margin:0">
+        <thead>
+          <tr>
+            <th>Usuário</th>
+            <th>E-mail</th>
+            <th>Desde</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in signup_requests %}
+          <tr>
+            <td>@{{ req.username }}</td>
+            <td>{{ req.email }}</td>
+            <td class="muted" style="font-size:12px">{{ req.created_at.strftime('%d/%m %H:%M') if req.created_at else '—' }}</td>
+            <td style="white-space:nowrap">
+              <form method="post" action="/admin/signup-requests/{{ req.id }}/approve" class="inline" style="display:inline;margin:0">
+                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+                <button type="submit" class="btn btn-sm btn-primary">Aprovar</button>
+              </form>
+              <form method="post" action="/admin/signup-requests/{{ req.id }}/reject" class="inline" style="display:inline;margin:0 0 0 6px"
+                    onsubmit="return confirm('Recusar este pedido?');">
+                <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+                <button type="submit" class="btn btn-sm">Recusar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <p class="muted" style="margin:0;font-size:12px">Nenhum pedido pendente.</p>
+  {% endif %}
+</div>
 
 {% if is_owner %}
 <div class="og-glass-card" style="margin-bottom:16px;padding:18px" id="admin-demo-marketing">

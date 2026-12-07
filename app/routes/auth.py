@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-import secrets
+import time
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import RedirectResponse
@@ -11,20 +11,25 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.rate_limit import check_auth_rate_limit, clear_login_rate_limit
-from app.security import hash_password, verify_password
+from app.security import decrypt_secret, verify_password
 from app.security_http import ensure_csrf_token
 from app.templating import templates
-from app.utils.google_oauth import (
-    build_authorize_url,
-    exchange_code,
-    find_or_prepare_google_user,
+from app.utils.signup_requests import (
+    create_signup_request,
+    find_pending_signup,
+    is_valid_email,
+    normalize_email,
 )
-from app.utils.invite_codes import consume_invite, is_valid_invite_code, normalize_invite_code
+from app.utils.totp import verify_totp_code
 from core.database import get_db
 from models.models import User
 
 router = APIRouter(tags=["auth"])
 log = logging.getLogger(__name__)
+
+_PENDING_USER_KEY = "pending_login_user_id"
+_PENDING_EXPIRES_KEY = "pending_login_expires"
+_PENDING_TTL_SEC = 300
 
 
 def _auth_page_ctx(request: Request, **extra):
@@ -33,7 +38,6 @@ def _auth_page_ctx(request: Request, **extra):
         "request": request,
         "csrf_token": request.session.get("csrf_token", ""),
         "allow_registration": settings.allow_registration,
-        "google_oauth_enabled": settings.google_oauth_enabled,
     }
     ctx.update(extra)
     return ctx
@@ -47,10 +51,7 @@ def _allows_multi_session(user: User) -> bool:
 
 
 def _issue_exclusive_session(request: Request, db: Session, user: User) -> None:
-    """Novo login: por padrão invalida sessões anteriores (anti-compartilhamento).
-
-    Owner e usuários com allow_multi_session mantêm as outras sessões ativas.
-    """
+    """Novo login: por padrão invalida sessões anteriores (anti-compartilhamento)."""
     if not _allows_multi_session(user):
         user.session_version = int(getattr(user, "session_version", 0) or 0) + 1
         db.add(user)
@@ -62,10 +63,36 @@ def _issue_exclusive_session(request: Request, db: Session, user: User) -> None:
     ensure_csrf_token(request)
 
 
+def _clear_pending_login(request: Request) -> None:
+    request.session.pop(_PENDING_USER_KEY, None)
+    request.session.pop(_PENDING_EXPIRES_KEY, None)
+
+
+def _set_pending_login(request: Request, user_id: int) -> None:
+    request.session[_PENDING_USER_KEY] = int(user_id)
+    request.session[_PENDING_EXPIRES_KEY] = time.time() + _PENDING_TTL_SEC
+
+
+def _pending_login_user_id(request: Request) -> int | None:
+    uid = request.session.get(_PENDING_USER_KEY)
+    exp = request.session.get(_PENDING_EXPIRES_KEY)
+    if uid is None or exp is None:
+        return None
+    try:
+        if float(exp) < time.time():
+            _clear_pending_login(request)
+            return None
+        return int(uid)
+    except (TypeError, ValueError):
+        _clear_pending_login(request)
+        return None
+
+
 SESSION_KICKED_MSG = (
     "Sua sessão foi encerrada porque alguém entrou nesta conta em outro dispositivo. "
     "Se não foi você, troque a senha no perfil."
 )
+
 
 async def _form_str(request: Request, key: str, default: str = "") -> str:
     """Lê campo do form. Preferência: request.form(); fallback: body urlencoded."""
@@ -91,11 +118,26 @@ async def _form_str(request: Request, key: str, default: str = "") -> str:
         return default
 
 
+def _login_2fa_ctx(request: Request, db: Session, *, error: str | None = None) -> dict:
+    uid = _pending_login_user_id(request)
+    username = ""
+    if uid:
+        user = db.get(User, uid)
+        if user:
+            username = user.username
+    return _auth_page_ctx(
+        request,
+        error=error,
+        login_2fa=True,
+        pending_username=username,
+    )
+
+
 @router.get("/login")
 def login_page(request: Request, db: Session = Depends(get_db)):
     """Mostra login. Nunca redireciona pra / só por cookie — isso + DB down = loop."""
     uid = request.session.get("user_id")
-    if uid:
+    if uid and not _pending_login_user_id(request):
         try:
             user = db.get(User, int(uid))
             if user is not None and user.is_active:
@@ -114,6 +156,13 @@ def login_page(request: Request, db: Session = Depends(get_db)):
             except Exception:
                 pass
         request.session.clear()
+
+    if _pending_login_user_id(request):
+        return templates.TemplateResponse(
+            "login.html",
+            _login_2fa_ctx(request, db),
+        )
+
     error = None
     if (request.query_params.get("reason") or "").strip().lower() == "session":
         error = SESSION_KICKED_MSG
@@ -123,11 +172,20 @@ def login_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/login/cancel-2fa")
+def login_cancel_2fa(request: Request):
+    _clear_pending_login(request)
+    return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+
+
 @router.post("/login")
 async def login(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    if _pending_login_user_id(request):
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+
     username = await _form_str(request, "username")
     password = await _form_str(request, "password")
     username_norm = username.strip().lower()
@@ -176,7 +234,46 @@ async def login(
             _auth_page_ctx(request, error="Conta demo — só aparece no ranking (marketing)."),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
     clear_login_rate_limit(request, username_norm)
+
+    if bool(getattr(user, "totp_enabled", False)) and getattr(user, "encrypted_totp_secret", None):
+        _set_pending_login(request, user.id)
+        return templates.TemplateResponse(
+            "login.html",
+            _login_2fa_ctx(request, db),
+            status_code=status.HTTP_200_OK,
+        )
+
+    _issue_exclusive_session(request, db, user)
+    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/login/2fa")
+async def login_2fa(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    pending_id = _pending_login_user_id(request)
+    if not pending_id:
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    totp_code = await _form_str(request, "totp_code")
+    user = db.get(User, pending_id)
+    if not user or not user.is_active or not getattr(user, "totp_enabled", False):
+        _clear_pending_login(request)
+        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    secret = decrypt_secret(user.encrypted_totp_secret or "")
+    if not secret or not verify_totp_code(secret, totp_code):
+        return templates.TemplateResponse(
+            "login.html",
+            _login_2fa_ctx(request, db, error="Código 2FA inválido ou expirado."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    clear_login_rate_limit(request, user.username)
+    _clear_pending_login(request)
     _issue_exclusive_session(request, db, user)
     return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -185,10 +282,9 @@ async def login(
 def register_page(request: Request):
     if not settings.allow_registration:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    invite_prefill = normalize_invite_code(request.query_params.get("invite") or "")
     return templates.TemplateResponse(
         "register.html",
-        _auth_page_ctx(request, error=None, invite_prefill=invite_prefill),
+        _auth_page_ctx(request, error=None),
     )
 
 
@@ -201,59 +297,58 @@ async def register(
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
 
     username = await _form_str(request, "username")
+    email = await _form_str(request, "email")
     password = await _form_str(request, "password")
     password_confirm = await _form_str(request, "password_confirm")
-    invite_code = await _form_str(request, "invite_code")
 
     allowed, retry_after = check_auth_rate_limit(request, action="register")
-    invite_norm = normalize_invite_code(invite_code)
     if not allowed:
         return templates.TemplateResponse(
             "register.html",
             _auth_page_ctx(
                 request,
                 error=f"Muitas tentativas de cadastro. Aguarde {retry_after}s.",
-                invite_prefill=invite_norm,
             ),
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             headers={"Retry-After": str(retry_after)},
         )
 
     username_norm = username.strip().lower()
+    email_norm = normalize_email(email)
     error: str | None = None
 
-    if not (username or password or invite_code):
-        error = "Formulário incompleto. Recarregue a página do convite e tente de novo."
-    elif not is_valid_invite_code(db, invite_norm):
-        error = "Código de convite inválido ou esgotado."
-    elif not username_norm or len(username_norm) < 3:
+    if not username_norm or len(username_norm) < 3:
         error = "Informe um usuário com pelo menos 3 caracteres."
+    elif not is_valid_email(email_norm):
+        error = "Informe um e-mail válido (Gmail ou outro)."
     elif len(password) < 8:
         error = "A senha precisa ter pelo menos 8 caracteres."
     elif password != password_confirm:
         error = "As senhas não conferem."
     elif db.scalar(select(User).where(User.username == username_norm)) is not None:
         error = "Já existe um usuário com esse nome."
+    elif db.scalar(select(User).where(User.email == email_norm)) is not None:
+        error = "Este e-mail já está em uso."
+    elif find_pending_signup(db, username=username_norm, email=email_norm):
+        error = "Já há um pedido pendente com esse usuário ou e-mail. Aguarde a aprovação."
 
     if error:
         return templates.TemplateResponse(
             "register.html",
-            _auth_page_ctx(request, error=error, invite_prefill=invite_norm),
+            _auth_page_ctx(request, error=error),
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    user = User(
-        username=username_norm,
-        password_hash=hash_password(password),
-        account_limit=settings.default_account_limit,
-        session_version=0,
+    create_signup_request(db, username=username_norm, email=email_norm, password=password)
+    return templates.TemplateResponse(
+        "register.html",
+        _auth_page_ctx(
+            request,
+            signup_submitted=True,
+            submitted_username=username_norm,
+            submitted_email=email_norm,
+        ),
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    consume_invite(db, invite_norm, user)
-    _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/logout")
@@ -263,128 +358,17 @@ def logout(request: Request):
 
 
 @router.get("/auth/google")
-def google_oauth_start(request: Request, db: Session = Depends(get_db)):
-    """Inicia OAuth Google. intent=login|register; register exige convite válido."""
-    if not settings.google_oauth_enabled:
-        return templates.TemplateResponse(
-            "login.html",
-            _auth_page_ctx(
-                request,
-                error=(
-                    "Google ainda não está configurado. Defina GOOGLE_CLIENT_ID e "
-                    "GOOGLE_CLIENT_SECRET no ambiente."
-                ),
-            ),
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-
-    intent = (request.query_params.get("intent") or "login").strip().lower()
-    if intent not in ("login", "register"):
-        intent = "login"
-
-    invite_norm = ""
-    if intent == "register":
-        if not settings.allow_registration:
-            return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-        invite_norm = normalize_invite_code(request.query_params.get("invite") or "")
-        if not is_valid_invite_code(db, invite_norm):
-            return templates.TemplateResponse(
-                "register.html",
-                _auth_page_ctx(
-                    request,
-                    error="Informe um código de convite válido antes de continuar com Google.",
-                    invite_prefill=invite_norm,
-                ),
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-    state = secrets.token_urlsafe(24)
-    request.session["google_oauth_state"] = state
-    request.session["google_oauth_intent"] = intent
-    if invite_norm:
-        request.session["google_oauth_invite"] = invite_norm
-    else:
-        request.session.pop("google_oauth_invite", None)
-
-    return RedirectResponse(
-        build_authorize_url(request, state=state),
-        status_code=status.HTTP_303_SEE_OTHER,
+def google_oauth_removed(request: Request):
+    return templates.TemplateResponse(
+        "login.html",
+        _auth_page_ctx(
+            request,
+            error="Login com Google foi desativado. Use usuário e senha.",
+        ),
+        status_code=status.HTTP_410_GONE,
     )
 
 
 @router.get("/auth/google/callback")
-def google_oauth_callback(request: Request, db: Session = Depends(get_db)):
-    err = (request.query_params.get("error") or "").strip()
-    if err:
-        return templates.TemplateResponse(
-            "login.html",
-            _auth_page_ctx(request, error="Login com Google cancelado."),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    state = (request.query_params.get("state") or "").strip()
-    code = (request.query_params.get("code") or "").strip()
-    expected = str(request.session.pop("google_oauth_state", "") or "")
-    intent = str(request.session.pop("google_oauth_intent", "login") or "login")
-    invite_norm = normalize_invite_code(
-        str(request.session.pop("google_oauth_invite", "") or "")
-    )
-
-    if not expected or not state or state != expected or not code:
-        return templates.TemplateResponse(
-            "login.html",
-            _auth_page_ctx(request, error="Falha de segurança no login Google. Tente de novo."),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    try:
-        info = exchange_code(request, code)
-    except Exception as exc:
-        log.warning("google oauth token/userinfo falhou: %s", exc)
-        return templates.TemplateResponse(
-            "login.html",
-            _auth_page_ctx(request, error="Não foi possível validar a conta Google. Tente de novo."),
-            status_code=status.HTTP_502_BAD_GATEWAY,
-        )
-
-    sub = str(info.get("sub") or "")
-    email = str(info.get("email") or "") or None
-    name = str(info.get("name") or "") or None
-    allow_create = intent == "register" and settings.allow_registration
-
-    if allow_create and not is_valid_invite_code(db, invite_norm):
-        return templates.TemplateResponse(
-            "register.html",
-            _auth_page_ctx(
-                request,
-                error="Convite inválido ou esgotado. Peça um novo código.",
-                invite_prefill=invite_norm,
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    user, error, created = find_or_prepare_google_user(
-        db,
-        sub=sub,
-        email=email,
-        name=name,
-        allow_create=allow_create,
-    )
-    if error or user is None:
-        dest = "register.html" if intent == "register" else "login.html"
-        extra = {"invite_prefill": invite_norm} if intent == "register" else {}
-        return templates.TemplateResponse(
-            dest,
-            _auth_page_ctx(request, error=error or "Falha no login Google.", **extra),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if created and invite_norm:
-        try:
-            consume_invite(db, invite_norm, user)
-        except Exception:
-            log.exception("google oauth: falha ao consumir convite")
-
-    clear_login_rate_limit(request, user.username)
-    _issue_exclusive_session(request, db, user)
-    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+def google_oauth_callback_removed(request: Request):
+    return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)

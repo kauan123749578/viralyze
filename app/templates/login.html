@@ -8,8 +8,8 @@
   <link rel="icon" href="/static/favicon.png?v=6" type="image/png" sizes="64x64" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/login.css?v=10" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/login.css?v=12" />
   <meta name="csrf-token" content="{{ csrf_token or request.session.get('csrf_token', '') }}" />
   <meta name="theme-color" content="#000000" />
 </head>
@@ -29,8 +29,7 @@
 
       <div class="auth-visual__top">
         <span class="auth-mark" aria-hidden="true" title="viralyze">
-          <!-- Estrela pontilhada (mesma identidade do centro), versão marca -->
-          <svg class="auth-mark__star" viewBox="0 0 64 64" width="22" height="22" role="img">
+          <svg class="auth-mark__star" viewBox="0 0 64 64" width="26" height="26" role="img">
             <defs>
               <clipPath id="auth-mark-clip">
                 <path d="M32 4
@@ -59,7 +58,7 @@
             </g>
           </svg>
         </span>
-        <span>viralyze</span>
+        <span class="auth-visual__brand-text">Viralyze</span>
       </div>
       <p class="auth-visual__tagline">Seus reels<br>no automático.</p>
     </aside>
@@ -67,24 +66,37 @@
     <main class="auth-panel">
       <div class="auth-panel__glow" aria-hidden="true"></div>
       <div class="auth-panel__inner">
+        {% if login_2fa %}
+        <header class="auth-header">
+          <h1>Verificação 2FA</h1>
+          <p>Digite o código do autenticador{% if pending_username %} para <strong>@{{ pending_username }}</strong>{% endif %}.</p>
+        </header>
+
+        {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
+
+        <form method="post" action="/login/2fa" class="auth-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
+
+          <label class="auth-field">
+            <span class="auth-field__label">Código de 6 dígitos</span>
+            <input type="text" name="totp_code" required autofocus autocomplete="one-time-code"
+                   inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="000000">
+          </label>
+
+          <button type="submit" class="auth-submit">
+            Entrar
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <p class="auth-footer"><a href="/login/cancel-2fa">Voltar ao login</a></p>
+        {% else %}
         <header class="auth-header">
           <h1>Entrar</h1>
           <p>Que bom te ver de novo.</p>
         </header>
 
         {% if error %}<div class="auth-alert" role="alert">{{ error }}</div>{% endif %}
-
-        <a class="auth-google" href="/auth/google?intent=login">
-          <svg class="auth-google__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.9-4.1 2.9-7 0-.7-.1-1.3-.2-1.9H12z"/>
-            <path fill="#34A853" d="M6.6 14.3l-.8.6-2.7 2.1C4.8 19.7 8.1 22 12 22c2.4 0 4.5-.8 6.1-2.2l-3.1-2.4c-.8.6-1.9.9-3 .9-2.3 0-4.3-1.6-5-3.7z"/>
-            <path fill="#4A90E2" d="M3.1 7.1C2.4 8.5 2 10.2 2 12s.4 3.5 1.1 4.9l3.5-2.7C6.3 13.4 6.1 12.7 6.1 12c0-.7.2-1.4.5-2z"/>
-            <path fill="#FBBC05" d="M12 5.8c1.3 0 2.5.5 3.4 1.3l2.6-2.6C16.5 2.8 14.4 2 12 2 8.1 2 4.8 4.3 3.1 7.1l3.5 2.7C7.7 7.4 9.7 5.8 12 5.8z"/>
-          </svg>
-          Continuar com Google
-        </a>
-
-        <div class="auth-divider" role="separator"><span>ou</span></div>
 
         <form method="post" action="/login" class="auth-form" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token or request.session.get('csrf_token', '') }}">
@@ -112,6 +124,7 @@
 
         {% if allow_registration %}
         <p class="auth-footer">Não tem uma conta? <a href="/register">Crie sua conta</a></p>
+        {% endif %}
         {% endif %}
       </div>
     </main>

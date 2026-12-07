@@ -86,3 +86,25 @@ def current_totp_code(secret: str) -> tuple[str, int]:
     if remaining <= 0:
         remaining = int(totp.interval)
     return code, remaining
+
+
+def generate_totp_secret() -> str:
+    return pyotp.random_base32()
+
+
+def totp_provisioning_uri(secret: str, *, account_name: str, issuer: str = "Viralyze") -> str:
+    sec = normalize_totp_secret(secret)
+    return pyotp.TOTP(sec).provisioning_uri(name=account_name, issuer_name=issuer)
+
+
+def verify_totp_code(secret: str, code: str, *, valid_window: int = 1) -> bool:
+    if not code or not str(code).strip():
+        return False
+    try:
+        sec = normalize_totp_secret(secret)
+    except TotpError:
+        return False
+    compact = re.sub(r"\s+", "", str(code).strip())
+    if not _SIX_DIGIT_RE.match(compact):
+        return False
+    return bool(pyotp.TOTP(sec).verify(compact, valid_window=valid_window))

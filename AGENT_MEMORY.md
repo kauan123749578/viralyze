@@ -8,6 +8,21 @@ Stack: FastAPI (web) + Celery workers + Beat + Postgres + Redis (Railway).
 
 ---
 
+## Duas ferramentas — NÃO misturar
+
+| Nome curto | O que é | Onde | Como abrir |
+|------------|---------|------|------------|
+| **Instablack Web (Meta)** | Painel web + API **oficial Meta** / cookies web / Celery | Este repo `C:\Users\kauan\Downloads\instagram` + Railway | `RODAR_LOCAL.bat` → `http://127.0.0.1:8000` |
+| **InstablackAPI (instagrapi)** | App desktop — post Reels/foto/story via **instagrapi** (API mobile) | **Código:** `C:\Users\kauan\Downloads\@oi.kauawqii_Instablack` · **Exe entrega:** `@oi.kauawqii_InstablackAPI` | Dev: `ABRIR.bat` / `python main.py` **nessa pasta de código**. Nunca abrir o `.exe` quando o usuário pedir “por código”. |
+
+Quando o usuário falar “ferramenta de postar Reels com instagrapi” / “InstablackAPI” → código em `@oi.kauawqii_Instablack` (`python main.py`).  
+Quando falar “produção”, “Railway”, “Meta”, “dashboard web” → **este repo**.  
+**Nunca** abrir `RODAR_LOCAL` nem o `.exe` da entrega quando pedirem a API instagrapi por código.
+
+**Creator → Viralyze (sem 2FA):** pós-criação com `sessionid`, `push_to_instablack.py` grava/conecta no DB do **Viralyze** (código `@oi.kauawqii_Instablack`) **só por sessionid**. Toggle Montagem **Conectar no Viralyze** (`push_to_viralyze` / legado `push_to_instablack`, default true). Não chamar `totp_*` em sessionid web. Manual: `python electron_bridge.py push-instablack @user`.
+
+---
+
 ## Regra de ouro
 
 1. Se posts aparecem no Instagram mas o painel fica em 0 → **não inventar**: olhar `PublishLog`, worker-publish logs e timezone BRT.
@@ -151,6 +166,10 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 ---
 
+## Pendências (UX / marca)
+
+- **Login e cadastro (`login.html` / `register.html`):** substituir o texto **Viralyze** ao lado da estrela por **PNG sem fundo** (wordmark gerado em IA ou exportado). Manter estrela + tagline halftone como estão. Pedido do usuário (2026-12-07) — **deixar para depois**; não ficar trocando fonte no CSS até ter o asset.
+
 ## Convenções ao editar
 
 - Status de `PublishLog`: `success` \| `failed` \| `skipped` (não traduzir no banco).
@@ -164,6 +183,8 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-07 | auth | Viralyze web: cadastro por **pedido** (admin aprova + e-mail SMTP); login **sem Google**; **2FA** do painel no `/perfil`; layout auth restaurado ao original; wordmark PNG pendente (ver § Pendências). |
+| 2026-11-03 | Creator IG | Pós-criação: `push_to_instablack` (sessionid → Instablack Reels). **Não** ativar 2FA via `totp_generate_seed` em sessionid web (invalida cookie). `enable_2fa=false` no config. |
 | 2026-10-27 | ux | Dashboard bottom: restaurado grid **Log · Insights · Top do Dia · Contas · Falhas** (`og-bottom-grid` 3 cols). Rank neutro (sem dourado forçado no card). |
 | 2026-10-26 | ux | Contorno do globo = **1 linha fina**; card atividade com SSE `/api/logs/stream` + fallback poll, animação, pausa, “N novas”, thumbs; `/logs` busca+paginação. **Não** reescrever o feed inteiro no poll. |
 | 2026-07-30 | `9a14772` | Fix `started_at` str no Meta async → PublishLog volta a gravar |
@@ -283,5 +304,16 @@ O módulo `/call` (LiveKit Cloud in-app) foi **removido**. Chat fica em `/chat` 
 4. Código errado: manter o **mesmo** pending (não gerar challenge novo).
 
 Arquivos: `postagemIG/instagramm/core/instagram.py`, `service.py`.
+
+### 3.6) `RODAR_LOCAL` — várias abas com "Internal Server Error"
+
+**Sintoma:** sidebar / SPA cai em `Internal Server Error`; às vezes só rotas de contas (`/accounts`, `/accounts/connected`), às vezes parece “tudo”.
+
+**Causas comuns:**
+
+1. **`APP_ENV` com espaço** (`development `) — Pydantic rejeita no segundo `get_settings()`; `/accounts` quebra ao ler `default_proxy`. Fix: `field_validator` strip em `app_env`; `.bat` usa `set "APP_ENV=development"`.
+2. **Vários uvicorn na 8000** ou worker `--reload` zumbi — 500 aleatório. Fix: `taskkill /T` na 8000; `python -m uvicorn` + `--reload-dir app|core`.
+
+Em dev, `FastAPI(debug=True)` mostra traceback no browser se voltar a falhar.
 
 ---

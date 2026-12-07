@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.deps import get_current_user, get_effective_user, reject_view_as_secrets
 from app.security import decrypt_secret, encrypt_secret
 from app.templating import templates
-from app.config import get_settings
+from app.config import settings as app_settings
 from app.utils.account_folders import (
     folder_name_taken,
     folders_template_context,
@@ -224,7 +224,7 @@ def _accounts_page_context(
         "accounts_remaining": remaining,
         "can_add_account": can_add,
         "can_use_instagrapi": can_use_instagrapi(user),
-        "default_proxy": normalize_proxy(get_settings().default_proxy),
+        "default_proxy": normalize_proxy(app_settings.default_proxy),
         "form": form_data,
         "needs_2fa": False,
     }

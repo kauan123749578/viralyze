@@ -372,6 +372,10 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(255)"))
             if "google_sub" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN google_sub VARCHAR(64)"))
+            if "totp_enabled" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT 0"))
+            if "encrypted_totp_secret" not in ucols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN encrypted_totp_secret TEXT"))
             conn.execute(text("UPDATE users SET is_admin = 1 WHERE username = 'admin'"))
         if "instagram_accounts" in insp.get_table_names():
             acols = {c["name"] for c in insp.get_columns("instagram_accounts")}
@@ -698,6 +702,8 @@ def _postgres_migrate(bind=None) -> None:
                 ("backspace_password_enc", "TEXT"),
                 ("email", "VARCHAR(255)"),
                 ("google_sub", "VARCHAR(64)"),
+                ("totp_enabled", "BOOLEAN DEFAULT FALSE"),
+                ("encrypted_totp_secret", "TEXT"),
             ],
         )
         if _table_exists(conn, "users"):

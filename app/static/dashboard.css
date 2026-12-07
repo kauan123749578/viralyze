@@ -35,9 +35,17 @@ body.premium-app .icon-btn { border-radius: 0; border: 1px solid var(--og-card-b
 body.premium-app .icon-btn--on { border-color: rgba(255, 255, 255, 0.55); color: #E8E8E8; }
 body.premium-app .shark-content { padding: 24px 32px 80px; }
 
+/* Ângulo do feixe na borda (gira o gradiente, não o pseudo — evita listra no meio do card) */
+@property --og-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 /* Cards — preto sólido + degradê interno + feixe na borda */
 .og-glass-card {
   position: relative;
+  isolation: isolate;
   background:
     radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.1) 0%, transparent 55%),
     radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 50%),
@@ -62,38 +70,40 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   border-color: rgba(255, 255, 255, 0.28);
   box-shadow: 0 0 28px rgba(255, 255, 255, 0.06);
 }
-.og-glass-card > * { position: relative; z-index: 1; }
+.og-glass-card > * { position: relative; z-index: 2; }
 
-/* Feixe na borda — transform no compositor (sem @property = sem engasgo) */
+/* Feixe só na borda — anima --og-beam-angle (não rotate no ::after) */
 .og-glass-card::after {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
   padding: 1.5px;
   background: conic-gradient(
-    from 0deg,
+    from var(--og-beam-angle),
     transparent 0deg,
     transparent 300deg,
     rgba(255, 255, 255, 0) 312deg,
-    rgba(255, 255, 255, 0.5) 336deg,
-    rgba(255, 255, 255, 0.7) 348deg,
-    rgba(166, 124, 0, 0.3) 356deg,
+    rgba(255, 255, 255, 0.45) 336deg,
+    rgba(255, 255, 255, 0.65) 348deg,
+    rgba(166, 124, 0, 0.25) 356deg,
     transparent 360deg
   );
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
-          mask-composite: exclude;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
   pointer-events: none;
-  opacity: 0.4;
-  z-index: 0;
-  will-change: transform;
+  opacity: 0.42;
+  z-index: 1;
   animation: og-beam-spin 20s linear infinite;
 }
 @keyframes og-beam-spin {
-  to { transform: rotate(360deg); }
+  to { --og-beam-angle: 360deg; }
 }
 .og-glass-card:nth-child(2n)::after { animation-duration: 24s; animation-delay: -7s; }
 .og-glass-card:nth-child(3n)::after { animation-duration: 28s; animation-delay: -13s; }

@@ -178,29 +178,35 @@ html, body {
   z-index: 4;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-family: "Syne", "Outfit", sans-serif;
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 0.14em;
+  gap: 11px;
+}
+
+/* Só o nome ao lado da estrela (não mexe na tagline nem no formulário) */
+.auth-visual__brand-text {
+  font-family: "Sora", "Outfit", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #f0f0f0;
+  color: rgba(245, 245, 245, 0.94);
+  line-height: 1;
+  transform: translateY(0.5px);
 }
 
 .auth-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
 }
 
 .auth-mark__star {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   overflow: visible;
 }
 

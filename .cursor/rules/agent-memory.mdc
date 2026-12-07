@@ -9,3 +9,7 @@ alwaysApply: true
 2. **Depois** de corrigir bug de produção ou mudar comportamento relevante nessas áreas: atualizar `AGENT_MEMORY.md` (seção “Log de mudanças” + armadilha nova se houver).
 3. Não reintroduzir: double `timezone('UTC', timestamptz)` + `America/Sao_Paulo` para dia BRT; nem quebrar gravação de `PublishLog` após publish async Meta (`started_at` pode ser ISO string).
 4. Se uma parte do painel tem dados e outra não, comparar com o caminho que já funciona (bounds BRT / `PublishLog` simples) — ver tabela em `AGENT_MEMORY.md`.
+5. **Duas apps distintas:**
+   - **Instablack Web (Meta)** = este repo / `RODAR_LOCAL` / Railway (API oficial + web).
+   - **InstablackAPI (instagrapi)** = código em `C:\Users\kauan\Downloads\@oi.kauawqii_Instablack` (`ABRIR.bat` / `python main.py`). Exe de entrega = `@oi.kauawqii_InstablackAPI` — **só** se pedirem o executável.
+   Pediu InstablackAPI / Reels com instagrapi → abrir **pelo código**, nunca `RODAR_LOCAL` nem o `.exe`.

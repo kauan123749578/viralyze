@@ -3,13 +3,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.deps import get_current_user
-from app.security import hash_password, verify_password
+from app.security import decrypt_secret, encrypt_secret, hash_password, verify_password
+from app.utils.totp import (
+    TotpError,
+    generate_totp_secret,
+    totp_provisioning_uri,
+    verify_totp_code,
+)
 from app.templating import templates
 from core.database import get_db
 from core.notification_prefs import get_notification_prefs, prefs_from_form, save_notification_prefs
@@ -38,6 +44,16 @@ def _profile_context(
         )
         or 0
     ) > 0
+    setup_secret = request.session.get("totp_setup_secret") if request else None
+    setup_uri = ""
+    if setup_secret:
+        try:
+            setup_uri = totp_provisioning_uri(
+                setup_secret, account_name=user.username, issuer="Viralyze"
+            )
+        except TotpError:
+            setup_secret = None
+
     return {
         "request": request,
         "user": user,
@@ -46,6 +62,9 @@ def _profile_context(
         "vapid_ready": vapid_configured(),
         "push_subscribed": push_subscribed,
         "notification_prefs": get_notification_prefs(user),
+        "totp_enabled": bool(getattr(user, "totp_enabled", False)),
+        "totp_setup_secret": setup_secret,
+        "totp_setup_uri": setup_uri,
     }
 
 
@@ -60,6 +79,8 @@ def profile_page(
         "notificacoes": "Preferências de notificação salvas!",
         "perfil": "Perfil atualizado com sucesso!",
         "senha": "Senha alterada. Outras sessões foram desconectadas.",
+        "2fa_on": "2FA ativado — todo login pedirá o código do autenticador.",
+        "2fa_off": "2FA desativado.",
     }.get(ok_key or "")
     return templates.TemplateResponse(
         "profile.html",
@@ -187,3 +208,74 @@ def profile_notifications_save(
         ),
     )
     return RedirectResponse("/perfil?ok=notificacoes", status_code=303)
+
+
+@router.post("/2fa/start")
+def profile_2fa_start(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if bool(getattr(user, "totp_enabled", False)):
+        raise HTTPException(status_code=400, detail="2FA já está ativo.")
+    request.session["totp_setup_secret"] = generate_totp_secret()
+    return RedirectResponse("/perfil#seguranca-2fa", status_code=303)
+
+
+@router.post("/2fa/enable")
+def profile_2fa_enable(
+    request: Request,
+    totp_code: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    secret = str(request.session.pop("totp_setup_secret", "") or "")
+    if not secret:
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(
+                request,
+                user,
+                db,
+                error="Sessão de configuração expirou. Clique em Gerar chave 2FA de novo.",
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    if not verify_totp_code(secret, totp_code):
+        request.session["totp_setup_secret"] = secret
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error="Código inválido. Tente o código atual do app."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    user.encrypted_totp_secret = encrypt_secret(secret)
+    user.totp_enabled = True
+    db.commit()
+    return RedirectResponse("/perfil?ok=2fa_on#seguranca-2fa", status_code=303)
+
+
+@router.post("/2fa/disable")
+def profile_2fa_disable(
+    request: Request,
+    current_password: str = Form(""),
+    totp_code: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not verify_password(current_password, user.password_hash):
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error="Senha atual incorreta."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    secret = decrypt_secret(user.encrypted_totp_secret or "")
+    if not secret or not verify_totp_code(secret, totp_code):
+        return templates.TemplateResponse(
+            "profile.html",
+            _profile_context(request, user, db, error="Código 2FA inválido."),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    user.totp_enabled = False
+    user.encrypted_totp_secret = None
+    db.commit()
+    return RedirectResponse("/perfil?ok=2fa_off#seguranca-2fa", status_code=303)

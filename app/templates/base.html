@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=75" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=60" />
+  <link rel="stylesheet" href="/static/style.css?v=76" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=61" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}
@@ -90,10 +90,6 @@
           <a href="/accounts/connected" class="nav-link" data-nav="/accounts/connected">
             <i data-lucide="users" class="nav-icon"></i>
             <span class="nav-text">Contas conectadas</span>
-          </a>
-          <a href="/accounts/extension" class="nav-link" data-nav="/accounts/extension">
-            <i data-lucide="puzzle" class="nav-icon"></i>
-            <span class="nav-text">Extensão Chrome</span>
           </a>
           {% if not request.state.view_as_active %}
           <a href="/accounts/meta-apps" class="nav-link" data-nav="/accounts/meta-apps">

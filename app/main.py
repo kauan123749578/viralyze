@@ -83,6 +83,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs" if settings.app_env == "development" else None,
         redoc_url=None,
+        debug=settings.app_env == "development",
     )
 
     # Ordem importa: @middleware http entra ANTES do SessionMiddleware.
