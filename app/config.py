@@ -145,10 +145,51 @@ class Settings(BaseSettings):
         return (self.database_unpooled_url or self.database_url).strip()
 
     @model_validator(mode="after")
+    def assemble_database_url_from_railway(self) -> Self:
+        """Railway Postgres: DATABASE_URL no plugin costuma vazio; usa PRIVATE ou PGHOST…"""
+        if (self.database_url or "").strip():
+            return self
+        import os
+        from urllib.parse import quote_plus
+
+        def _norm(url: str) -> str:
+            if url.startswith("postgres://"):
+                return url.replace("postgres://", "postgresql+psycopg2://", 1)
+            if url.startswith("postgresql://") and "+psycopg2" not in url:
+                return url.replace("postgresql://", "postgresql+psycopg2://", 1)
+            return url
+
+        for key in ("DATABASE_PRIVATE_URL", "DATABASE_PUBLIC_URL"):
+            raw = (os.getenv(key) or "").strip()
+            if raw:
+                object.__setattr__(self, "database_url", _norm(raw))
+                return self
+
+        host = os.getenv("PGHOST", "").strip()
+        user = os.getenv("PGUSER", "").strip()
+        db = os.getenv("PGDATABASE", "").strip()
+        port = (os.getenv("PGPORT") or "5432").strip()
+        if host and user and db:
+            pwd = quote_plus(os.getenv("PGPASSWORD") or "")
+            object.__setattr__(
+                self,
+                "database_url",
+                f"postgresql+psycopg2://{user}:{pwd}@{host}:{port}/{db}",
+            )
+        return self
+
+    @model_validator(mode="after")
     def warn_production(self) -> Self:
         """Em produção: SECRET_KEY fraca derruba o boot (fail-closed)."""
         if self.app_env != "production":
             return self
+
+        if not (self.database_url or "").strip():
+            raise RuntimeError(
+                "DATABASE_URL vazio em produção. No Railway: no service viralyze, "
+                "referencie PGHOST/PGUSER/PGPASSWORD/PGDATABASE/PGPORT do Postgres "
+                "ou monte DATABASE_URL (veja RAILWAY.md)."
+            )
 
         if (
             not self.secret_key

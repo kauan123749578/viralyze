@@ -28,6 +28,14 @@ _CSRF_EXEMPT_PREFIXES = (
     "/api/extension/",
 )
 
+# Login/registro: form clássico; atrás de proxy a sessão às vezes não volta no 1º POST.
+# Proteção: rate limit em auth.py. Logout mantém CSRF.
+_CSRF_EXEMPT_PATHS = frozenset({
+    "/login",
+    "/login/2fa",
+    "/register",
+})
+
 
 def ensure_csrf_token(request: Request) -> str:
     token = request.session.get(CSRF_SESSION_KEY)
@@ -38,8 +46,11 @@ def ensure_csrf_token(request: Request) -> str:
 
 
 def _is_exempt(path: str) -> bool:
+    normalized = (path or "/").rstrip("/") or "/"
+    if normalized in _CSRF_EXEMPT_PATHS:
+        return True
     for prefix in _CSRF_EXEMPT_PREFIXES:
-        if path == prefix.rstrip("/") or path.startswith(prefix):
+        if normalized == prefix.rstrip("/") or path.startswith(prefix):
             return True
     return False
 

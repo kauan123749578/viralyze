@@ -204,7 +204,13 @@ ALLOW_REGISTRATION=true
 # Opcional (legado). Preferir gerar links em /admin → Gerar link de convite.
 # INVITE_CODE=
 
-DATABASE_URL=${{Postgres.DATABASE_URL}}
+# No plugin Postgres, DATABASE_URL costuma ficar vazio — normal.
+# Opção A: referenciar PG* no service web (o app monta a URL):
+#   PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE ← cada uma = Reference → Postgres
+# Opção B: DATABASE_PRIVATE_URL do Postgres (se existir) como DATABASE_URL no web
+# Opção C: uma linha no web:
+# DATABASE_URL=postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+
 REDIS_URL=${{Redis.REDIS_URL}}
 
 # Cloudflare R2 (recomendado — obrigatório se web ≠ worker)

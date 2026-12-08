@@ -103,10 +103,12 @@ def create_app() -> FastAPI:
             _is_exempt,
         )
 
-        try:
-            ensure_csrf_token(request)
-        except Exception:
-            pass
+        # Só em GET: em POST, ensure antes do validate trocava o token se a sessão sumiu.
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            try:
+                ensure_csrf_token(request)
+            except Exception:
+                pass
 
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
             path = request.url.path or "/"
