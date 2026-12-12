@@ -1,35 +1,84 @@
-﻿/* Camuflagem — alinhado ao padrão premium azul do painel */
+﻿/* Camuflagem — workspace premium */
+
+.camu-page { width: 100%; max-width: none; }
+
+.camu-hero {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+.camu-hero__mark {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.camu-hero__mark .lucide { width: 24px; height: 24px; }
+.camu-hero__text h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.35rem, 2.5vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.camu-workspace {
+  padding: 20px 22px 28px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.05) 0%, rgba(6, 6, 8, 0.92) 38%, rgba(3, 3, 5, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 56px rgba(0, 0, 0, 0.45);
+}
 
 .camu-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  flex-wrap: wrap;
-  margin: 0 0 20px;
-  padding: 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-pink, rgba(255, 255, 255, 0.08));
-  border-radius: 12px;
+  margin: 0 0 22px;
+  padding: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
 }
 
 .camu-tab {
-  flex: 1;
-  min-width: 90px;
-  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--muted, #9ca3af);
   font: inherit;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
+.camu-tab .lucide { width: 16px; height: 16px; opacity: 0.75; }
+
 .camu-tab.is-active {
-  background: var(--primary-dim, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
   color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.camu-tab.is-active .lucide { opacity: 1; }
+
+@media (max-width: 560px) {
+  .camu-tabs { grid-template-columns: 1fr; }
+  .camu-tab { justify-content: flex-start; }
 }
 
 .camu-panel[hidden] { display: none !important; }
@@ -53,10 +102,37 @@
   padding: 16px;
 }
 
-.camu-card--out {
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.08);
+.camu-card--glass {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(8, 8, 10, 0.6) 100%);
+  padding: 18px;
 }
+
+.camu-card--out {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.camu-step {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.camu-step--out {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.camu-hint { margin: 0 0 10px; font-size: 13px; }
+.camu-preview-tag { margin-left: auto; font-size: 12px; }
 
 .camu-card-head {
   display: flex;
@@ -95,9 +171,9 @@
 
 .camu-checks {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .camu-check {
@@ -108,21 +184,40 @@
   cursor: pointer;
 }
 
+.camu-check--pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.25);
+  transition: border-color 0.15s, background 0.15s;
+}
+.camu-check--pill:has(input:checked) {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .camu-check input { accent-color: var(--primary, #E8E8E8); }
 
 .camu-card textarea,
 .camu-panel textarea {
   width: 100%;
   resize: vertical;
-  min-height: 180px;
-  background: rgba(0, 0, 0, 0.35);
+  min-height: 200px;
+  background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: 12px;
   color: inherit;
-  padding: 12px;
+  padding: 14px;
   font: inherit;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.camu-card textarea:focus,
+.camu-panel textarea:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
 }
 
 .camu-btn-block {
@@ -411,12 +506,15 @@
   gap: 10px;
 }
 
-.camu-actions .btn {
-  min-width: 220px;
+.camu-actions .btn,
+.camu-run-btn {
+  min-width: 240px;
+  padding: 12px 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  font-weight: 600;
 }
 
 .camu-progress { font-size: 13px; min-height: 1.2em; text-align: center; }

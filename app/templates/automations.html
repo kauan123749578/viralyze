@@ -1,35 +1,51 @@
 {% extends "base.html" %}
-{% block title %}Automações{% endblock %}
+{% block title %}Automações — zayonflow{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h2>Automações</h2>
-  <div class="page-header-actions">
-    <a href="/aquecimento" class="btn btn-sm" data-nav="/aquecimento">
+<div class="auto-page" data-page-automations="1">
+
+<header class="auto-hero">
+  <div class="auto-hero__text">
+    <h2>Automações</h2>
+    <p class="muted page-header-sub">Reels, stories e calendário rodando no piloto automático</p>
+  </div>
+  <nav class="auto-hero__toolbar" aria-label="Ações">
+    <a href="/aquecimento" class="btn auto-hero__btn" data-nav="/aquecimento">
       <i data-lucide="flame"></i> Aquecimento
     </a>
-    <a href="/automations/story-studio" class="btn btn-story-outline">
+    <a href="/automations/story-studio" class="btn auto-hero__btn" data-nav="/automations/story-studio">
       <i data-lucide="link-2"></i> Story com link
     </a>
-    <a href="/automations/new/story" class="btn btn-story-outline">
+    <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">
       <i data-lucide="circle-dot"></i> Agendar Story
     </a>
-    <a href="/automations/new" class="btn btn-primary">
+    <a href="/automations/new" class="btn btn-primary" data-nav="/automations/new">
       <i data-lucide="plus"></i> Nova automação
     </a>
-  </div>
-</div>
+  </nav>
+</header>
 
 {% set af = anti_farm_prefs or {} %}
-<div class="panel" style="margin-bottom:16px">
-  <p style="margin:0;font-size:14px;line-height:1.5">
-    <strong>Anti-farm ativo nas suas automações:</strong>
-    espaçamento entre contas {% if af.get('stagger_enabled', true) %}<span class="og-badge badge-green">ON</span>{% else %}<span class="og-badge">OFF</span>{% endif %}
-    · vídeos diferentes {% if af.get('media_rotate_enabled', true) %}<span class="og-badge badge-green">ON</span>{% else %}<span class="og-badge">OFF</span>{% endif %}
-    · aquecimento Meta {% if af.get('meta_warmup_enabled', true) %}<span class="og-badge badge-green">ON</span>{% else %}<span class="og-badge">OFF</span>{% endif %}
-    · legenda fixa <span class="og-badge badge-green">ON</span>
-    — <a href="/aquecimento" data-nav="/aquecimento">ativar por conta + explicar</a>
-  </p>
-</div>
+<aside class="auto-shield-strip" aria-label="Proteções anti-farm">
+  <div class="auto-shield-strip__head">
+    <span class="auto-shield-strip__icon" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+    <strong class="auto-shield-strip__title">Proteções ativas</strong>
+    <a href="/aquecimento" class="auto-shield-strip__link" data-nav="/aquecimento">Configurar por conta</a>
+  </div>
+  <div class="auto-shield-chips">
+    <span class="auto-shield-chip {% if af.get('stagger_enabled', true) %}is-on{% endif %}">
+      <i data-lucide="timer"></i> Espaçamento
+    </span>
+    <span class="auto-shield-chip {% if af.get('media_rotate_enabled', true) %}is-on{% endif %}">
+      <i data-lucide="shuffle"></i> Vídeos diferentes
+    </span>
+    <span class="auto-shield-chip {% if af.get('meta_warmup_enabled', true) %}is-on{% endif %}">
+      <i data-lucide="flame"></i> Aquecimento Meta
+    </span>
+    <span class="auto-shield-chip is-on">
+      <i data-lucide="type"></i> Legenda fixa
+    </span>
+  </div>
+</aside>
 
 {% if request.query_params.get('ok') == 'calendar' %}
 <div class="alert alert-ok">Agendamento por calendário criado!</div>
@@ -65,13 +81,6 @@
 </div>
 {% endif %}
 
-<div class="alert" style="border:1px solid rgba(212,175,55,.28);background:rgba(212,175,55,.06);color:#d7e4ff;margin-bottom:14px;font-size:13px">
-  <strong>Story com link:</strong>
-  use o
-  <a href="/automations/story-studio" style="color:#E8C547">Story Link Studio</a>
-  (painel editável) com conta badge <em>Cookies web</em>.
-</div>
-
 {% if request.query_params.get('ok') and request.query_params.get('ok') != 'calendar' and request.query_params.get('ok') != 'duplicated' and request.query_params.get('ok') != 'draft' %}
 <div class="alert alert-ok">
   Automação criada
@@ -95,12 +104,12 @@
 {% endif %}
 
 {% if automations %}
-<div class="auto-grid">
+<div class="auto-grid auto-grid--premium">
   {% for a in automations %}
   {% set playlist_total = automation_video_count(a) %}
   {% set playlist_next = (a.current_index or 0) + 1 %}
   {% set type_icon = 'clapperboard' if a.content_type == 'reel' else ('circle-dot' if a.content_type == 'story' else 'image') %}
-  <article class="auto-card auto-card--{{ a.content_type|default('reel') }} auto-card--{{ a.status }}">
+  <article class="auto-card auto-card--premium auto-card--{{ a.content_type|default('reel') }} auto-card--status-{{ a.status }}">
     <div class="auto-card-header">
       <div class="auto-card-identity">
         <span class="auto-card-icon" aria-hidden="true"><i data-lucide="{{ type_icon }}"></i></span>
@@ -114,7 +123,7 @@
           </div>
         </div>
       </div>
-      <span class="badge {{ a.status }}">{{ status_label(a.status) }}</span>
+      <span class="badge auto-status-badge {{ a.status }}">{{ status_label(a.status) }}</span>
     </div>
 
     <div class="auto-card-stats">
@@ -218,11 +227,18 @@
   {% endfor %}
 </div>
 {% else %}
-<div class="panel">
-  <p class="muted">Nenhuma automação criada.
-    <a href="/automations/new">Criar Reels</a> ou
-    <a href="/automations/new/story">Agendar Story</a>.
-  </p>
+<div class="auto-empty-panel">
+  <div class="auto-empty-panel__icon" aria-hidden="true"><i data-lucide="workflow"></i></div>
+  <h3>Nenhuma automação ainda</h3>
+  <p class="muted">Crie uma rotina de Reels ou agende Stories — escolha contas, vídeos e intervalo. Tudo fica visível aqui.</p>
+  <div class="auto-empty-panel__actions">
+    <a href="/automations/new" class="btn btn-primary" data-nav="/automations/new">
+      <i data-lucide="plus"></i> Nova automação
+    </a>
+    <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">Agendar Story</a>
+  </div>
 </div>
 {% endif %}
+
+</div>
 {% endblock %}

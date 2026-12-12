@@ -1,53 +1,66 @@
 ﻿{% extends "base.html" %}
 {% block title %}Camuflagem — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/camuflagem.css?v=6" />
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/camuflagem.css?v=4" />
+<div class="camu-page" data-page-camuflagem="1">
 
-<div class="page-header">
-  <div>
+<header class="camu-hero">
+  <div class="camu-hero__mark" aria-hidden="true">
+    <i data-lucide="shield"></i>
+  </div>
+  <div class="camu-hero__text">
     <h2>Camuflagem</h2>
     <p class="muted page-header-sub">
-      Ferramenta privada (owner). Processamento 100% no navegador — Chrome/Edge recomendado.
+      Texto, imagem e vídeo — tudo processado no seu navegador. Nada é enviado ao servidor. Use Chrome ou Edge para vídeo.
     </p>
   </div>
-</div>
+</header>
 
-<nav class="camu-tabs" role="tablist" data-camu-tabs>
-  <button type="button" class="camu-tab is-active" data-tab="texto" role="tab" aria-selected="true">Texto</button>
-  <button type="button" class="camu-tab" data-tab="imagem" role="tab" aria-selected="false">Imagem</button>
-  <button type="button" class="camu-tab" data-tab="video" role="tab" aria-selected="false">Vídeo</button>
+<div class="camu-workspace">
+<nav class="camu-tabs" role="tablist" data-camu-tabs aria-label="Tipo de mídia">
+  <button type="button" class="camu-tab is-active" data-tab="texto" role="tab" aria-selected="true">
+    <i data-lucide="file-text"></i> Texto
+  </button>
+  <button type="button" class="camu-tab" data-tab="imagem" role="tab" aria-selected="false">
+    <i data-lucide="image"></i> Imagem
+  </button>
+  <button type="button" class="camu-tab" data-tab="video" role="tab" aria-selected="false">
+    <i data-lucide="video"></i> Vídeo
+  </button>
 </nav>
 
 <!-- ═══════ TEXTO ═══════ -->
 <section class="camu-panel is-active" data-panel="texto" role="tabpanel">
   <div class="camu-split">
-    <div class="camu-card">
+    <div class="camu-card camu-card--glass">
       <header class="camu-card-head">
-        <i data-lucide="file-text"></i>
-        <strong>1. Texto original</strong>
+        <span class="camu-step">1</span>
+        <strong>Texto original</strong>
       </header>
       <div class="camu-checks">
-        <label class="camu-check">
+        <label class="camu-check camu-check--pill">
           <input type="checkbox" id="camu-homo" checked>
-          <span>Substituir letras (Homóglifos)</span>
+          <span>Homóglifos</span>
         </label>
-        <label class="camu-check">
+        <label class="camu-check camu-check--pill">
           <input type="checkbox" id="camu-zw" checked>
-          <span>Injetar caracteres invisíveis (ZW)</span>
+          <span>Caracteres invisíveis</span>
         </label>
       </div>
-      <textarea id="camu-text-in" rows="12" placeholder="Cole seu texto sensível aqui para camuflagem…"></textarea>
+      <textarea id="camu-text-in" rows="12" placeholder="Cole legenda, bio ou texto sensível aqui…"></textarea>
     </div>
-    <div class="camu-card camu-card--out">
+    <div class="camu-card camu-card--glass camu-card--out">
       <header class="camu-card-head">
-        <i data-lucide="shield"></i>
-        <strong>2. Resultado blindado</strong>
+        <span class="camu-step camu-step--out">2</span>
+        <strong>Resultado blindado</strong>
         <div class="camu-badges">
           <span class="camu-badge" id="badge-homo">Homóglifos</span>
           <span class="camu-badge" id="badge-zw">Invisíveis</span>
         </div>
       </header>
-      <textarea id="camu-text-out" rows="12" readonly placeholder="O texto camuflado aparecerá aqui automaticamente…"></textarea>
+      <textarea id="camu-text-out" rows="12" readonly placeholder="O resultado aparece aqui em tempo real…"></textarea>
       <button type="button" class="btn btn-primary camu-btn-block" id="camu-text-copy">
         <i data-lucide="copy"></i> Copiar resultado
       </button>
@@ -94,21 +107,21 @@
     </div>
   </div>
 
-  <div class="camu-card" style="margin-top:16px">
+  <div class="camu-card camu-card--glass" style="margin-top:16px">
     <header class="camu-card-head">
       <strong>Opacidade da capa</strong>
       <span class="camu-noise-val" id="camu-img-opacity-val">10%</span>
     </header>
-    <p class="muted" style="margin:0 0 10px;font-size:13px">Quanto a imagem de capa mistura por cima do criativo.</p>
+    <p class="camu-hint muted">Quanto a imagem de capa mistura por cima do criativo.</p>
     <input type="range" id="camu-img-opacity" min="1" max="40" value="10" class="camu-range">
     <div class="camu-range-labels"><span>1% — Quase invisível</span><span>40% — Forte</span></div>
   </div>
 
-  <div class="camu-card camu-preview" id="camu-img-preview-wrap">
+  <div class="camu-card camu-card--glass camu-preview" id="camu-img-preview-wrap">
     <header class="camu-card-head">
       <i data-lucide="eye"></i>
       <strong>Preview</strong>
-      <span class="muted" style="margin-left:auto;font-size:12px">Formato Reels 9:16</span>
+      <span class="camu-preview-tag muted">Reels 9:16</span>
     </header>
     <div class="camu-phone">
       <div class="camu-phone-notch"></div>
@@ -122,20 +135,20 @@
     <p class="camu-preview-meta" id="camu-img-preview-meta"></p>
   </div>
 
-  <div class="camu-card" style="margin-top:16px">
+  <div class="camu-card camu-card--glass" style="margin-top:16px">
     <header class="camu-card-head">
       <strong>Intensidade do ruído</strong>
       <span class="camu-noise-val" id="camu-noise-val">6</span>
     </header>
-    <p class="muted" style="margin:0 0 10px;font-size:13px">Ruído adversarial anti-IA — maior = mais proteção.</p>
+    <p class="camu-hint muted">Ruído adversarial anti-IA — maior = mais proteção.</p>
     <input type="range" id="camu-noise" min="0" max="20" value="6" class="camu-range">
     <div class="camu-range-labels"><span>0 — Sem ruído</span><span>20 — Máxima</span></div>
   </div>
 
-  <div class="camu-card" style="margin-top:16px">
+  <div class="camu-card camu-card--glass" style="margin-top:16px">
     <header class="camu-card-head"><strong>Perfil de nicho</strong></header>
-    <p class="muted" style="margin:0 0 12px;font-size:13px">
-      Sem perfil: gera imagem PNG. Com HOT/Outro: saída vira video.mp4 (WebCodecs — Chrome/Edge).
+    <p class="camu-hint muted">
+      Sem perfil: gera PNG. Com HOT/Outro: saída vira MP4 (WebCodecs — Chrome/Edge).
     </p>
     <div class="camu-niche" data-niche>
       <label class="camu-niche-opt is-active"><input type="radio" name="niche" value="default" checked> Imagem padrão</label>
@@ -145,7 +158,7 @@
   </div>
 
   <div class="camu-actions">
-    <button type="button" class="btn btn-primary" id="camu-img-run" disabled>
+    <button type="button" class="btn btn-primary camu-run-btn" id="camu-img-run" disabled>
       <i data-lucide="wand-2"></i> Camuflar imagens
     </button>
     <p class="muted camu-progress" id="camu-img-progress"></p>
@@ -188,21 +201,21 @@
     </div>
   </div>
 
-  <div class="camu-card" style="margin-top:16px">
+  <div class="camu-card camu-card--glass" style="margin-top:16px">
     <header class="camu-card-head">
       <strong>Opacidade da capa</strong>
       <span class="camu-noise-val" id="camu-vid-opacity-val">10%</span>
     </header>
-    <p class="muted" style="margin:0 0 10px;font-size:13px">Overlay da imagem de camuflagem em cada frame.</p>
+    <p class="camu-hint muted">Overlay da imagem de camuflagem em cada frame.</p>
     <input type="range" id="camu-vid-opacity" min="1" max="40" value="10" class="camu-range">
     <div class="camu-range-labels"><span>1% — Quase invisível</span><span>40% — Forte</span></div>
   </div>
 
-  <div class="camu-card camu-preview" id="camu-vid-preview-wrap">
+  <div class="camu-card camu-card--glass camu-preview" id="camu-vid-preview-wrap">
     <header class="camu-card-head">
       <i data-lucide="eye"></i>
       <strong>Preview</strong>
-      <span class="muted" style="margin-left:auto;font-size:12px">Formato Reels 9:16</span>
+      <span class="camu-preview-tag muted">Reels 9:16</span>
     </header>
     <div class="camu-phone">
       <div class="camu-phone-notch"></div>
@@ -217,13 +230,16 @@
   </div>
 
   <div class="camu-actions">
-    <button type="button" class="btn btn-primary" id="camu-vid-run" disabled>
+    <button type="button" class="btn btn-primary camu-run-btn" id="camu-vid-run" disabled>
       <i data-lucide="wand-2"></i> Camuflar vídeos
     </button>
     <p class="muted camu-progress" id="camu-vid-progress"></p>
   </div>
   <div class="camu-results" id="camu-vid-results"></div>
 </section>
+
+</div>{# .camu-workspace #}
+</div>
 {% endblock %}
 
 {% block scripts %}
