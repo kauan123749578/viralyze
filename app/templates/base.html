@@ -11,14 +11,14 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="150" />
+  <meta name="ib-app-v" content="151" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=88" />
+  <link rel="stylesheet" href="/static/style.css?v=89" />
   <link rel="stylesheet" href="/static/dashboard.css?v=62" />
   {% block head %}{% endblock %}
 </head>
@@ -105,11 +105,6 @@
             <i data-lucide="image" class="nav-icon"></i>
             <span class="nav-text">Biblioteca de Mídia</span>
           </a>
-          <a href="/camuflagem" class="nav-link" data-nav="/camuflagem">
-            <i data-lucide="shield" class="nav-icon"></i>
-            <span class="nav-text">Camuflagem</span>
-          </a>
-
           <div class="nav-section-label">Relatórios</div>
           <a href="/analytics" class="nav-link" data-nav="/analytics">
             <i data-lucide="chart-no-axes-combined" class="nav-icon"></i>
@@ -258,8 +253,6 @@
         <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
         <a href="/automations/media-library" data-nav="/automations/media-library"><i data-lucide="image"></i><span>Biblioteca</span></a>
         <a href="/automations/new/story"><i data-lucide="circle-dot"></i><span>Agendar Story</span></a>
-        <a href="/camuflagem" data-nav="/camuflagem"><i data-lucide="shield"></i><span>Camuflagem</span></a>
-
         <div class="drawer-section-label">Relatórios</div>
         <a href="/analytics" data-nav="/analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></a>
         <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>

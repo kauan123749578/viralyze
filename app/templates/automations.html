@@ -6,14 +6,14 @@
 <header class="auto-hero">
   <div class="auto-hero__text">
     <h2>Automações</h2>
-    <p class="muted page-header-sub">Reels, stories e calendário rodando no piloto automático</p>
+    <p class="muted page-header-sub">Reels, stories e calendário no piloto automático</p>
+    <p class="auto-hero__hint muted">
+      <a href="/aquecimento" data-nav="/aquecimento">Aquecimento e proteções</a> por conta
+    </p>
   </div>
   <nav class="auto-hero__toolbar" aria-label="Ações">
     <a href="/aquecimento" class="btn auto-hero__btn" data-nav="/aquecimento">
       <i data-lucide="flame"></i> Aquecimento
-    </a>
-    <a href="/automations/story-studio" class="btn auto-hero__btn" data-nav="/automations/story-studio">
-      <i data-lucide="link-2"></i> Story com link
     </a>
     <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">
       <i data-lucide="circle-dot"></i> Agendar Story
@@ -23,29 +23,6 @@
     </a>
   </nav>
 </header>
-
-{% set af = anti_farm_prefs or {} %}
-<aside class="auto-shield-strip" aria-label="Proteções anti-farm">
-  <div class="auto-shield-strip__head">
-    <span class="auto-shield-strip__icon" aria-hidden="true"><i data-lucide="shield-check"></i></span>
-    <strong class="auto-shield-strip__title">Proteções ativas</strong>
-    <a href="/aquecimento" class="auto-shield-strip__link" data-nav="/aquecimento">Configurar por conta</a>
-  </div>
-  <div class="auto-shield-chips">
-    <span class="auto-shield-chip {% if af.get('stagger_enabled', true) %}is-on{% endif %}">
-      <i data-lucide="timer"></i> Espaçamento
-    </span>
-    <span class="auto-shield-chip {% if af.get('media_rotate_enabled', true) %}is-on{% endif %}">
-      <i data-lucide="shuffle"></i> Vídeos diferentes
-    </span>
-    <span class="auto-shield-chip {% if af.get('meta_warmup_enabled', true) %}is-on{% endif %}">
-      <i data-lucide="flame"></i> Aquecimento Meta
-    </span>
-    <span class="auto-shield-chip is-on">
-      <i data-lucide="type"></i> Legenda fixa
-    </span>
-  </div>
-</aside>
 
 {% if request.query_params.get('ok') == 'calendar' %}
 <div class="alert alert-ok">Agendamento por calendário criado!</div>
@@ -104,125 +81,112 @@
 {% endif %}
 
 {% if automations %}
-<div class="auto-grid auto-grid--premium">
+<div class="auto-list">
   {% for a in automations %}
   {% set playlist_total = automation_video_count(a) %}
   {% set playlist_next = (a.current_index or 0) + 1 %}
   {% set type_icon = 'clapperboard' if a.content_type == 'reel' else ('circle-dot' if a.content_type == 'story' else 'image') %}
-  <article class="auto-card auto-card--premium auto-card--{{ a.content_type|default('reel') }} auto-card--status-{{ a.status }}">
-    <div class="auto-card-header">
-      <div class="auto-card-identity">
-        <span class="auto-card-icon" aria-hidden="true"><i data-lucide="{{ type_icon }}"></i></span>
-        <div class="auto-card-titles">
-          <h3>{{ a.name }}</h3>
-          <div class="auto-card-tags">
-            <span class="type-badge">{{ a.content_type|default('reel') }}</span>
-            {% if a.schedule_type == 'calendar' %}<span class="type-badge type-badge--cal">calendário</span>{% endif %}
-            {% if a.camouflage_cover_key %}<span class="type-badge type-badge--camu">camuflagem</span>{% endif %}
-            {% if a.comment_auto_reply_enabled %}<span class="type-badge type-badge--reply">auto-reply</span>{% endif %}
+  <article class="auto-tile auto-tile--{{ a.status }}">
+    <div class="auto-tile__accent" aria-hidden="true"></div>
+    <div class="auto-tile__body">
+      <header class="auto-tile__head">
+        <div class="auto-tile__identity">
+          <span class="auto-tile__icon"><i data-lucide="{{ type_icon }}"></i></span>
+          <div class="auto-tile__titles">
+            <span class="auto-tile__kicker">{{ a.content_type|default('reel')|upper }}{% if a.schedule_type == 'calendar' %} · CALENDÁRIO{% endif %}</span>
+            <h3>{{ a.name }}</h3>
           </div>
         </div>
-      </div>
-      <span class="badge auto-status-badge {{ a.status }}">{{ status_label(a.status) }}</span>
-    </div>
+        <span class="auto-tile__status auto-tile__status--{{ a.status }}">{{ status_label(a.status) }}</span>
+      </header>
 
-    <div class="auto-card-stats">
-      <div>
-        <span class="auto-card-stat-label">Próxima</span>
-        <strong>{{ a.next_run_at | localtime('%d/%m %H:%M') }}</strong>
+      <div class="auto-tile__metrics">
+        <div class="auto-tile__metric">
+          <span>Próxima</span>
+          <strong>{{ a.next_run_at | localtime('%d/%m %H:%M') }}</strong>
+        </div>
+        <div class="auto-tile__metric">
+          <span>Última</span>
+          <strong>{{ a.last_run_at | localtime('%d/%m %H:%M') }}</strong>
+        </div>
+        <div class="auto-tile__metric">
+          <span>Publicados</span>
+          <strong>{{ a.total_runs }}</strong>
+        </div>
       </div>
-      <div>
-        <span class="auto-card-stat-label">Última</span>
-        <strong>{{ a.last_run_at | localtime('%d/%m %H:%M') }}</strong>
-      </div>
-      <div>
-        <span class="auto-card-stat-label">Publicados</span>
-        <strong>{{ a.total_runs }}</strong>
-      </div>
-    </div>
 
-    <ul class="auto-meta">
-      <li>
-        <i data-lucide="clock-3" class="inline-icon"></i>
-        {% if a.schedule_type == 'calendar' %}
-        Dias {{ a.calendar_days }} às {{ format_calendar_times(a.calendar_time) }}
-        {% else %}
-        A cada {{ a.interval_minutes }} min
-        {% endif %}
-        {% if a.jitter_enabled %} · ±{{ a.jitter_minutes or 10 }} min{% endif %}
-        {% if a.stagger_enabled is not defined or a.stagger_enabled %}
-          · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
-        {% endif %}
-      </li>
-      <li class="auto-card-accounts">
-        <i data-lucide="users" class="inline-icon"></i>
-        {% if a.accounts %}
-          {% for ac in a.accounts[:4] %}
-          <span class="auto-acc-chip">@{{ ac.username }}</span>
-          {% endfor %}
-          {% if a.accounts|length > 4 %}
-          <span class="auto-acc-chip auto-acc-chip--more">+{{ a.accounts|length - 4 }}</span>
+      <div class="auto-tile__rows">
+        <p class="auto-tile__row">
+          <i data-lucide="clock-3"></i>
+          {% if a.schedule_type == 'calendar' %}
+          Dias {{ a.calendar_days }} às {{ format_calendar_times(a.calendar_time) }}
+          {% else %}
+          A cada {{ a.interval_minutes }} min
           {% endif %}
-        {% else %}
-          <span class="muted">nenhuma conta ainda</span>
-        {% endif %}
-      </li>
-      {% if playlist_total > 1 %}
-      <li class="auto-playlist-bar-wrap">
-        <div class="auto-playlist-bar-head">
-          Playlist
-          <strong>
-            {% if a.status == 'completed' %}
-              {{ playlist_total }}/{{ playlist_total }} · concluída
-            {% else %}
-              {{ playlist_next }}/{{ playlist_total }}
-            {% endif %}
-          </strong>
-        </div>
-        <div class="auto-playlist-bar" aria-hidden="true">
-          <span style="width:{% if a.status == 'completed' %}100{% elif playlist_total %}{{ ((a.current_index or 0) / playlist_total * 100)|round|int }}{% else %}0{% endif %}%"></span>
-        </div>
-      </li>
-      {% set playlist_names = automation_playlist_names(a) %}
-      <li class="auto-playlist-details">
-        <details>
-          <summary>Ver vídeos <span class="muted">({{ playlist_total }})</span></summary>
-          <ol class="auto-playlist-preview">
-            {% for name in playlist_names[:5] %}
-            <li {% if loop.index0 == (a.current_index or 0) and a.status != 'completed' %}class="is-current"{% endif %}>
-              {{ name }}
-            </li>
+          {% if a.jitter_enabled %} · ±{{ a.jitter_minutes or 10 }} min{% endif %}
+          {% if a.stagger_enabled is not defined or a.stagger_enabled %}
+            · espaçamento {{ a.stagger_min_minutes|default(2) }}–{{ a.stagger_max_minutes|default(8) }} min
+          {% endif %}
+        </p>
+        <p class="auto-tile__row auto-tile__accounts">
+          <i data-lucide="users"></i>
+          {% if a.accounts %}
+            {% for ac in a.accounts[:5] %}
+            <span class="auto-acc-chip">@{{ ac.username }}</span>
             {% endfor %}
-          </ol>
-          {% if playlist_total > 5 %}
-          <p class="muted auto-playlist-more">+ {{ playlist_total - 5 }} vídeo(s) restantes na playlist</p>
+            {% if a.accounts|length > 5 %}
+            <span class="auto-acc-chip auto-acc-chip--more">+{{ a.accounts|length - 5 }}</span>
+            {% endif %}
+          {% else %}
+            <span class="muted">Sem contas — edite para vincular</span>
           {% endif %}
-        </details>
-      </li>
-      {% elif playlist_total == 0 %}
-      <li><strong style="color:var(--red)">Rascunho sem vídeos</strong> — o upload em blocos não terminou.</li>
+        </p>
+        {% if playlist_total > 1 %}
+        <div class="auto-tile__playlist">
+          <div class="auto-tile__playlist-head">
+            <span>Playlist</span>
+            <strong>
+              {% if a.status == 'completed' %}
+                {{ playlist_total }}/{{ playlist_total }} concluída
+              {% else %}
+                {{ playlist_next }}/{{ playlist_total }}
+              {% endif %}
+            </strong>
+          </div>
+          <div class="auto-playlist-bar" aria-hidden="true">
+            <span style="width:{% if a.status == 'completed' %}100{% elif playlist_total %}{{ ((a.current_index or 0) / playlist_total * 100)|round|int }}{% else %}0{% endif %}%"></span>
+          </div>
+        </div>
+        {% elif playlist_total == 0 %}
+        <p class="auto-tile__warn"><i data-lucide="alert-circle"></i> Rascunho sem vídeos — envie na edição</p>
+        {% endif %}
+        {% if a.comment_auto_reply_enabled %}
+        <span class="auto-tile__tag">Auto-reply</span>
+        {% endif %}
+      </div>
+
+      {% if a.caption and a.content_type != 'story' %}
+      <p class="auto-tile__caption">{{ a.caption[:160] }}{% if a.caption|length > 160 %}…{% endif %}</p>
       {% endif %}
-    </ul>
-    {% if a.caption and a.content_type != 'story' %}
-    <p class="auto-caption">{{ a.caption[:140] }}{% if a.caption|length > 140 %}…{% endif %}</p>
-    {% endif %}
-    <div class="auto-actions auto-actions--compact">
+    </div>
+
+    <footer class="auto-tile__foot">
       {% if a.status == 'active' %}
       <form method="post" action="/automations/{{ a.id }}/pause" class="inline">
-        <button type="submit" class="btn btn-sm">Pausar</button>
+        <button type="submit" class="btn btn-sm auto-tile__btn">Pausar</button>
       </form>
       {% else %}
       <form method="post" action="/automations/{{ a.id }}/resume" class="inline">
-        <button type="submit" class="btn btn-sm btn-primary">{% if a.status == 'paused' %}Ativar{% else %}Retomar{% endif %}</button>
+        <button type="submit" class="btn btn-sm btn-primary auto-tile__btn auto-tile__btn--primary">{% if a.status == 'paused' %}Ativar{% else %}Retomar{% endif %}</button>
       </form>
       {% endif %}
-      <a href="/automations/{{ a.id }}/logs" class="btn btn-sm" data-nav="/automations/{{ a.id }}/logs">Logs</a>
-      <a href="/automations/{{ a.id }}/edit" class="btn btn-sm btn-primary" data-nav="/automations/{{ a.id }}/edit">Editar</a>
-      <form method="post" action="/automations/{{ a.id }}/delete" class="inline"
+      <a href="/automations/{{ a.id }}/logs" class="btn btn-sm auto-tile__btn" data-nav="/automations/{{ a.id }}/logs">Logs</a>
+      <a href="/automations/{{ a.id }}/edit" class="btn btn-sm auto-tile__btn" data-nav="/automations/{{ a.id }}/edit">Editar</a>
+      <form method="post" action="/automations/{{ a.id }}/delete" class="inline auto-tile__delete"
             onsubmit="return confirm('Excluir definitivamente esta automação?');">
-        <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
+        <button type="submit" class="btn btn-sm btn-danger auto-tile__btn">Excluir</button>
       </form>
-    </div>
+    </footer>
   </article>
   {% endfor %}
 </div>
@@ -230,7 +194,7 @@
 <div class="auto-empty-panel">
   <div class="auto-empty-panel__icon" aria-hidden="true"><i data-lucide="workflow"></i></div>
   <h3>Nenhuma automação ainda</h3>
-  <p class="muted">Crie uma rotina de Reels ou agende Stories — escolha contas, vídeos e intervalo. Tudo fica visível aqui.</p>
+  <p class="muted">Crie uma rotina de Reels ou agende Stories — escolha contas, vídeos e intervalo.</p>
   <div class="auto-empty-panel__actions">
     <a href="/automations/new" class="btn btn-primary" data-nav="/automations/new">
       <i data-lucide="plus"></i> Nova automação
