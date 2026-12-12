@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=41" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=42" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -16,8 +16,8 @@
 
 {% block topbar_center %}
 <div class="topbar-greeting ib2-greeting">
-  <p class="greeting">{{ greeting_period() }}, <span class="greeting-name">{{ user_display_name(user) }}</span></p>
-  <p class="greeting-date">{{ format_date_header() }}</p>
+  <p class="vz-greeting">{{ greeting_period() }}, <span>{{ user_display_name(user) }}</span></p>
+  <p class="vz-greeting-date">{{ format_date_header() }}</p>
 </div>
 {% endblock %}
 

@@ -11,14 +11,14 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="149" />
+  <meta name="ib-app-v" content="150" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=87" />
+  <link rel="stylesheet" href="/static/style.css?v=88" />
   <link rel="stylesheet" href="/static/dashboard.css?v=62" />
   {% block head %}{% endblock %}
 </head>
@@ -150,8 +150,8 @@
         <div class="topbar-slot topbar-center">
           {% block topbar_center %}
           <div class="topbar-greeting">
-            <p class="greeting">{{ greeting_period() }}, <span class="greeting-name">{{ user_display_name(user) }}</span></p>
-            <p class="greeting-date">{{ format_date_header() }}</p>
+            <p class="vz-greeting">{{ greeting_period() }}, <span>{{ user_display_name(user) }}</span></p>
+            <p class="vz-greeting-date">{{ format_date_header() }}</p>
           </div>
           {% endblock %}
         </div>
