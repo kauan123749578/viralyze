@@ -1304,7 +1304,7 @@ input[type="checkbox"]:checked::after {
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232, 212, 139, 0.45), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
   pointer-events: none;
 }
 .acc-folder-head {
@@ -1339,7 +1339,7 @@ input[type="checkbox"]:checked::after {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: #f5f0e6;
+  color: #f4f4f4;
 }
 .acc-folder-sub {
   display: block;
@@ -1396,10 +1396,10 @@ input[type="checkbox"]:checked::after {
 .acc-folder-chip .lucide { width: 13px; height: 13px; color: #E8E8E8; flex-shrink: 0; }
 .acc-folder-chip.is-on,
 .acc-folder-chip.is-drop {
-  border-color: rgba(255, 255, 255, 0.55);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
-  color: #f4e4a4;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15) inset;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
 }
 .acc-folder-count {
   min-width: 20px;
@@ -1490,6 +1490,125 @@ input[type="checkbox"]:checked::after {
 }
 .acc-folder-hint .lucide { width: 14px; height: 14px; color: #666; flex-shrink: 0; }
 .acc-drag-handle { cursor: grab; }
+
+/* Contas conectadas — layout premium */
+.acc-connected-page { max-width: 1200px; }
+.acc-connected-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 22px;
+}
+.acc-connected-hero__text h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.5vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.acc-connected-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.acc-connected-toolbar__btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.acc-connected-toolbar__btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+.acc-accounts-panel {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 8, 10, 0.92) 40%),
+    rgba(5, 5, 5, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 48px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.acc-accounts-panel__head {
+  padding: 18px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.acc-accounts-panel__title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.acc-accounts-panel__title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f4f4f4;
+}
+.acc-accounts-panel__title p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.acc-accounts-panel__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+}
+.acc-accounts-panel__icon .lucide { width: 18px; height: 18px; }
+.acc-accounts-panel .table-wrap { padding: 4px 8px 12px; }
+.acc-accounts-panel .table th {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.45);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+.acc-accounts-panel .table td {
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+.acc-accounts-panel .table tr:hover td {
+  background: rgba(255, 255, 255, 0.04);
+}
+.acc-connected-empty {
+  padding: 48px 28px 56px;
+  text-align: center;
+  max-width: 400px;
+  margin: 0 auto;
+}
+.acc-connected-empty__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+}
+.acc-connected-empty__icon .lucide { width: 26px; height: 26px; opacity: 0.9; }
+.acc-connected-empty h4 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #fff;
+}
+.acc-connected-empty p { margin: 0 0 20px; font-size: 13px; line-height: 1.5; }
+.acc-connected-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
 .acc-drag-handle:active { cursor: grabbing; }
 tr.is-hidden-folder { display: none; }
 .admin-kpi-row { margin-bottom: 16px; }

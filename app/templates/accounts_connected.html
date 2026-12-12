@@ -1,14 +1,37 @@
 ﻿{% extends "base.html" %}
 {% block title %}Contas conectadas — zayonflow{% endblock %}
 {% block content %}
-<div class="page-header" data-page-accounts-connected="1">
-  <h2>Contas conectadas</h2>
-  {% if account_limit_label == 'Ilimitado' %}
-  <p class="muted page-header-sub">{{ accounts|length }} conectada(s) · limite ilimitado</p>
-  {% else %}
-  <p class="muted page-header-sub">{{ accounts|length }} / {{ account_limit_label }} conta(s) · {% if accounts_remaining == 0 %}sem vagas{% else %}{{ accounts_remaining }} vaga(s) restante(s){% endif %}</p>
-  {% endif %}
-</div>
+<div class="acc-connected-page" data-page-accounts-connected="1">
+
+<header class="acc-connected-hero">
+  <div class="acc-connected-hero__text">
+    <h2>Contas conectadas</h2>
+    {% if account_limit_label == 'Ilimitado' %}
+    <p class="muted page-header-sub">{{ accounts|length }} conectada(s) · limite ilimitado</p>
+    {% else %}
+    <p class="muted page-header-sub">{{ accounts|length }} / {{ account_limit_label }} conta(s) · {% if accounts_remaining == 0 %}sem vagas{% else %}{{ accounts_remaining }} vaga(s) restante(s){% endif %}</p>
+    {% endif %}
+  </div>
+  <nav class="acc-connected-toolbar" aria-label="Ações">
+    <a href="/accounts" class="btn btn-primary" data-nav="/accounts">
+      <i data-lucide="plus"></i> Adicionar conta
+    </a>
+    {% if not request.state.view_as_active or (request.state.auth_user and request.state.auth_user.is_owner) %}
+    <a href="/accounts/vault" class="btn acc-connected-toolbar__btn" data-nav="/accounts/vault">
+      <i data-lucide="key-round"></i> Cofre
+    </a>
+    <a href="/accounts/notes" class="btn acc-connected-toolbar__btn" data-nav="/accounts/notes">
+      <i data-lucide="notebook-text"></i> Notas
+    </a>
+    <a href="/accounts/profile-edit" class="btn acc-connected-toolbar__btn" data-nav="/accounts/profile-edit">
+      <i data-lucide="user-pen"></i> Perfil IG
+    </a>
+    <a href="/accounts/comments" class="btn acc-connected-toolbar__btn" data-nav="/accounts/comments">
+      <i data-lucide="message-circle"></i> Comentários
+    </a>
+    {% endif %}
+  </nav>
+</header>
 
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
 {% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
@@ -39,26 +62,6 @@
   </ul>
 </div>
 {% endif %}
-
-<div class="page-header-actions" style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap">
-  <a href="/accounts" class="btn btn-primary" data-nav="/accounts">
-    <i data-lucide="plus"></i> Adicionar conta
-  </a>
-  {% if not request.state.view_as_active or (request.state.auth_user and request.state.auth_user.is_owner) %}
-  <a href="/accounts/vault" class="btn" data-nav="/accounts/vault">
-    <i data-lucide="key-round"></i> Abrir Cofre
-  </a>
-  <a href="/accounts/notes" class="btn" data-nav="/accounts/notes">
-    <i data-lucide="notebook-text"></i> Bloco de notas
-  </a>
-          <a href="/accounts/profile-edit" class="btn" data-nav="/accounts/profile-edit">
-            <i data-lucide="user-pen"></i> Editar perfil
-          </a>
-          <a href="/accounts/comments" class="btn" data-nav="/accounts/comments">
-            <i data-lucide="message-circle"></i> Responder comentários
-          </a>
-  {% endif %}
-</div>
 
 <div class="acc-folder-board acc-folder-board--premium" data-page-accounts-folders="1">
   <div class="acc-folder-head">
@@ -110,9 +113,15 @@
   </div>
 </div>
 
-<div class="panel">
-  <div class="panel-header">
-    <h3>Contas conectadas ({{ accounts|length }})</h3>
+<div class="acc-accounts-panel">
+  <div class="acc-accounts-panel__head">
+    <div class="acc-accounts-panel__title">
+      <span class="acc-accounts-panel__icon" aria-hidden="true"><i data-lucide="users"></i></span>
+      <div>
+        <h3>Lista de contas</h3>
+        <p class="muted">{{ accounts|length }} no painel · arraste o @ para pastas</p>
+      </div>
+    </div>
   </div>
   {% if accounts %}
   <div class="table-wrap">
@@ -259,9 +268,19 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">Nenhuma conta conectada ainda. <a href="/accounts" data-nav="/accounts">Adicionar conta</a>.</p>
+  <div class="acc-connected-empty">
+    <div class="acc-connected-empty__icon" aria-hidden="true"><i data-lucide="instagram"></i></div>
+    <h4>Nenhuma conta conectada</h4>
+    <p class="muted">Use a API oficial Meta — cadastre o app e conecte com token ou OAuth.</p>
+    <div class="acc-connected-empty__actions">
+      <a href="/accounts/meta-apps?tab=setup" class="btn btn-sm acc-connected-toolbar__btn" data-nav="/accounts/meta-apps?tab=setup">Meus Apps</a>
+      <a href="/accounts" class="btn btn-primary" data-nav="/accounts">Adicionar conta</a>
+    </div>
+  </div>
   {% endif %}
 </div>
+
+</div>{# .acc-connected-page #}
 
 <div class="modal-overlay" id="reconnect-session-modal" aria-hidden="true">
   <div class="modal-card modal-card--reconnect" role="dialog" aria-labelledby="reconnect-session-title" onclick="event.stopPropagation()">
