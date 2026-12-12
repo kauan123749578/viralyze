@@ -280,7 +280,7 @@
         }
         if (push) history.pushState({ url }, "", url);
         setActiveNav(new URL(url, window.location.origin).pathname);
-        initPage();
+        initPage(appContent);
         closeDrawer();
         sidebar?.classList.remove("mobile-open");
       } catch (err) {
@@ -2392,8 +2392,14 @@
     syncStoryTimes();
   }
 
-  function initLucide() {
-    if (typeof lucide !== "undefined") {
+  function initLucide(root) {
+    if (typeof lucide === "undefined") return;
+    const scope = root || document.getElementById("app-content") || document.body;
+    const nodes = scope.querySelectorAll("[data-lucide]");
+    if (!nodes.length) return;
+    try {
+      lucide.createIcons({ nodes });
+    } catch (_) {
       lucide.createIcons();
     }
   }
@@ -4056,45 +4062,59 @@
     }
   }
 
-  function initPage() {
-    showFlashOkFromStorage();
-    initLucide();
-    initPrivacyBlur();
-    initMetaAppsPage();
-    initCharts();
-    initPeriodPills();
-    initContentTypeForm();
-    initEditAutomationCaption();
-    initThumbPreview();
-    initScheduleMode();
-    initMetaIntervalFilter();
-    initAutomationForm();
-    initAutomationCamouflagePreview();
-    initStoryMetaLinkHint();
-    initAutomationPlaylistUploads();
-    initOgDashboard();
-    if (typeof window.initDashGlobe === "function") window.initDashGlobe();
-    initCalendarPicker();
-    initCalendarTimes();
-    initAccountsConnect();
-    initAccountsReconnect();
-    initAccountFolders();
-    initAccountFolderPicks();
-    initCommentsReply();
-    initVaultPage();
-    initAuthMethodForm();
-    initProfileEditForm();
-    initProxyInput();
-    initAccountProxyUpdate();
-    initWebPush();
-    initProfileNotifications();
-    initNotifCard();
-    initLogsClearForm();
-    initLogsWatchPoll();
+  function initPage(contentRoot) {
+    if (window.__pageInitRaf) cancelAnimationFrame(window.__pageInitRaf);
+    window.__pageInitRaf = requestAnimationFrame(() => {
+      window.__pageInitRaf = 0;
+      const root = contentRoot || document.getElementById("app-content");
+      showFlashOkFromStorage();
+      initLucide(root);
+      initPrivacyBlur();
+      initNotifCard();
+      initProxyInput();
+      initWebPush();
+      initProfileNotifications();
+      if (document.getElementById("meta-apps-root") || document.querySelector("[data-meta-apps]")) {
+        initMetaAppsPage();
+      }
+      if (document.querySelector(".chart-bar")) initCharts();
+      if (document.querySelector(".period-pill")) initPeriodPills();
+      if (document.querySelector("[data-content-type]")) initContentTypeForm();
+      if (document.getElementById("edit-caption-form")) initEditAutomationCaption();
+      if (document.getElementById("thumb-input")) initThumbPreview();
+      if (document.querySelector("[data-schedule-mode]")) initScheduleMode();
+      if (document.querySelector("[data-meta-interval]")) initMetaIntervalFilter();
+      if (document.getElementById("automation-form") || document.querySelector("[data-playlist-upload-form]")) {
+        initAutomationForm();
+        initAutomationCamouflagePreview();
+        initStoryMetaLinkHint();
+        initAutomationPlaylistUploads();
+      }
+      if (document.getElementById("dashActivityCard")) {
+        initOgDashboard();
+        if (typeof window.initDashGlobe === "function") window.initDashGlobe();
+      }
+      if (document.getElementById("calendar-grid")) initCalendarPicker();
+      if (document.querySelector("[data-calendar-times]")) initCalendarTimes();
+      if (document.getElementById("account-add-form")) {
+        initAccountsConnect();
+        initAuthMethodForm();
+      }
+      if (document.body.dataset.pageAccountsConnected === "1") {
+        initAccountsReconnect();
+        initAccountFolders();
+        initAccountProxyUpdate();
+      }
+      if (document.querySelector("[data-account-folder-pick]")) initAccountFolderPicks();
+      if (document.body.dataset.pageCommentsReply === "1") initCommentsReply();
+      initVaultPage();
+      if (document.getElementById("profile-edit-form")) initProfileEditForm();
+      initLogsClearForm();
+      initLogsWatchPoll();
+    });
   }
 
   initPage();
-  initLucide();
 
   const canvas = document.getElementById("login-rays");
   if (canvas) {

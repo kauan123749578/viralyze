@@ -213,7 +213,7 @@ def _accounts_page_context(
     can_add = remaining is None or remaining > 0
     form_data = dict(form or {})
     if not (form_data.get("auth_method") or "").strip():
-        form_data["auth_method"] = "password"
+        form_data["auth_method"] = "meta"
     return {
         "request": request,
         "user": user,
@@ -901,7 +901,7 @@ def accounts_vault_codes(
 @router.post("/add")
 def add_account(
     request: Request,
-    auth_method: str = Form("password"),
+    auth_method: str = Form("meta"),
     username: str = Form(""),
     password: str = Form(""),
     verification_code: str = Form(""),
@@ -913,6 +913,21 @@ def add_account(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    auth_method = (auth_method or "meta").strip().lower()
+    if auth_method != "meta":
+        accounts = _load_user_accounts(db, user)
+        return templates.TemplateResponse(
+            "accounts.html",
+            _accounts_page_context(
+                request,
+                user,
+                accounts,
+                error="Conexão disponível só pela API oficial Meta.",
+                form={"auth_method": "meta"},
+            ),
+            status_code=400,
+        )
+
     username = username.strip().lstrip("@")
     proxy_raw = proxy
     try:
@@ -920,7 +935,6 @@ def add_account(
     except ValueError:
         proxy = ""
     sid = clean_sessionid(sessionid)
-    auth_method = (auth_method or "password").strip().lower()
     use_sessionid = auth_method == "sessionid"
     use_import = auth_method == "import"
     use_cookies = auth_method == "cookies"

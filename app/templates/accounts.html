@@ -19,140 +19,13 @@
 </div>
 {% endif %}
 
-{% set auth_method = form.get('auth_method') or 'password' %}
 <div class="form-card form-card--connect"{% if not can_add_account %} style="opacity:0.45;pointer-events:none"{% endif %}>
   <h3 style="margin-top:0">Conectar conta Instagram</h3>
   <p class="muted" style="margin:0 0 16px;font-size:13px">
-    Escolha o método de autenticação. API oficial usa token (proxy residencial opcional). API web usa cookies da extensão.
+  API oficial Meta (Graph API). Token de longa duração ou OAuth — cadastre o app em <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps">Meus Apps</a>.
   </p>
 
-  <form method="post" action="/accounts/add" class="form-grid" id="account-add-form">
-    <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-    <fieldset class="auth-method-groups">
-      <legend>Método de autenticação</legend>
-
-      <div class="auth-method-group">
-        <div class="auth-method-group-title">Login clássico</div>
-        <div class="auth-method-chips">
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="password" {% if auth_method == 'password' %}checked{% endif %}>
-            <span class="auth-method-chip-title">Usuário e senha</span>
-            <span class="auth-method-chip-desc">Login clássico + sessão salva</span>
-          </label>
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="sessionid" {% if auth_method == 'sessionid' %}checked{% endif %}>
-            <span class="auth-method-chip-title">Session ID</span>
-            <span class="auth-method-chip-desc">Cookie sessionid do navegador</span>
-          </label>
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="import" {% if auth_method == 'import' %}checked{% endif %}>
-            <span class="auth-method-chip-title">session.json</span>
-            <span class="auth-method-chip-desc">Importar arquivo de sessão</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="auth-method-group">
-        <div class="auth-method-group-title">API async (teste)</div>
-        <div class="auth-method-chips">
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="aiograpi" {% if auth_method == 'aiograpi' %}checked{% endif %}>
-            <span class="auth-method-chip-title">Login async</span>
-            <span class="auth-method-chip-desc">Mesmo login clássico · biblioteca async (teste)</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="auth-method-group">
-        <div class="auth-method-group-title">API web</div>
-        <div class="auth-method-chips">
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="cookies" {% if auth_method == 'cookies' %}checked{% endif %}>
-            <span class="auth-method-chip-title">Cookies JSON</span>
-            <span class="auth-method-chip-desc">Cookie-Editor · Reels e Story com link</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="auth-method-group">
-        <div class="auth-method-group-title">API oficial (Meta)</div>
-        <div class="auth-method-chips">
-          <label class="auth-method-chip">
-            <input type="radio" name="auth_method" value="meta" {% if auth_method == 'meta' %}checked{% endif %}>
-            <span class="auth-method-chip-title">Token / OAuth</span>
-            <span class="auth-method-chip-desc">Business/Creator · cadastre em Meus Apps</span>
-          </label>
-        </div>
-      </div>
-    </fieldset>
-
-    <div id="non-meta-fields">
-      <label>Proxy <strong style="color:var(--red)">*</strong>
-        <input type="text" name="proxy" id="account-proxy-input" class="proxy-update-input" required
-               value="{{ form.get('proxy') or default_proxy }}"
-               placeholder="ip:porta:usuario:senha">
-      </label>
-      <div class="proxy-update-actions" id="account-proxy-test-wrap" style="margin-top:8px">
-        <button type="button" class="btn btn-sm proxy-test-btn" id="account-proxy-test-btn">Testar proxy</button>
-        <p class="proxy-test-result muted" id="account-proxy-test-result" aria-live="polite" style="margin:6px 0 0"></p>
-      </div>
-      <p class="muted" style="margin:8px 0 0;font-size:12px">
-        Aceita http, socks5 e <code>ip:porta:user:senha</code>.
-        <strong>Testar proxy</strong> só confere se a proxy responde e qual IP sai (não é login no Instagram).
-        Login pode falhar mesmo com proxy OK (challenge / fingerprint / e-mail).
-      </p>
-
-      <div id="cookies-wrap" class="auth-method-panel">
-        <label>Cookies do Instagram (Cookie-Editor ou header)
-          <textarea name="web_cookies" id="web-cookies-input" rows="8" placeholder='Cole o JSON do Cookie-Editor OU: sessionid=...; csrftoken=...; ds_user_id=...'>{{ form.get('web_cookies', '') }}</textarea>
-        </label>
-        <p class="muted" style="margin:6px 0 0;font-size:12px">
-          Precisa de <code>sessionid</code> + <code>csrftoken</code> (+ mid, ig_did, ds_user_id…).
-          Extensão Cookie-Editor → Export → JSON.
-        </p>
-      </div>
-
-      <div id="sessionid-wrap" class="auth-method-panel">
-        <label>Session ID do navegador
-          <textarea name="sessionid" id="sessionid-input" rows="2" placeholder="Cole o sessionid (F12 → Application → Cookies → instagram.com)">{{ form.get('sessionid', '') }}</textarea>
-        </label>
-        <p class="muted" style="margin:6px 0 0;font-size:12px">
-          Só sessionid <em>não</em> publica Story com link (falta csrftoken). Prefira API web (cookies).
-        </p>
-      </div>
-
-      <div id="import-wrap" class="auth-method-panel">
-        <label>session.json
-          <textarea name="session_json" rows="5" placeholder='Cole o conteúdo do arquivo session.json'>{{ form.get('session_json', '') }}</textarea>
-        </label>
-      </div>
-
-      <label>Usuário Instagram (@)
-        <span class="muted username-hint hint-sessionid">(opcional com sessionid / cookies)</span>
-        <span class="muted username-hint hint-required">(obrigatório)</span>
-        <input type="text" name="username" id="account-username-input" placeholder="meu_perfil" value="{{ form.get('username', '') }}">
-      </label>
-
-      <div id="password-wrap" class="auth-method-panel">
-        <label>Senha <strong style="color:var(--red)">*</strong>
-          <input type="password" name="password" id="account-password-input" autocomplete="current-password" placeholder="Senha do Instagram">
-        </label>
-        <label>Chave 2FA / Authenticator (opcional)
-          <input type="text" name="totp_secret" id="account-totp-input" autocomplete="off"
-                 placeholder="Base32 ou otpauth://…" value="{{ form.get('totp_secret', '') }}">
-        </label>
-        <p class="muted" style="margin:0;font-size:12px">
-          Cole a chave do Authenticator para o painel gerar o código sozinho no login.
-          Após conectar, a sessão (<code>session.json</code>) é salva no banco.
-        </p>
-      </div>
-
-      <input type="hidden" name="verification_code" id="verification-code-hidden" value="">
-      <button type="submit" class="btn btn-primary btn-pulse" id="account-connect-btn">Conectar conta</button>
-    </div>
-  </form>
-
-  <div id="meta-wrap" class="auth-method-panel" style="margin-top:12px">
+  <div id="meta-wrap" class="auth-method-panel">
     {% if meta_apps %}
     <details class="meta-token-connect" open>
       <summary class="btn btn-sm">Conectar com token da conta (recomendado)</summary>
@@ -211,8 +84,4 @@
   Quer ver as contas já conectadas? Acesse
   <a href="/accounts/connected" data-nav="/accounts/connected">Contas conectadas</a>.
 </p>
-
-{% if needs_2fa %}
-<input type="hidden" id="needs-2fa-flag" value="1">
-{% endif %}
 {% endblock %}

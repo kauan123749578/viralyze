@@ -26,14 +26,14 @@
   --font-display: "Syne", "Outfit", sans-serif;
   --motion: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   /* Sidebar — vidro estilo Apple */
-  --nav-glass-blur: blur(22px) saturate(170%);
+  --nav-glass-blur: none;
   --nav-glass-bg: rgba(255, 255, 255, 0.045);
   --nav-glass-bg-hover: rgba(255, 255, 255, 0.11);
   --nav-glass-bg-active: rgba(255, 255, 255, 0.14);
   --nav-glass-border: rgba(255, 255, 255, 0.1);
   --nav-glass-border-hover: rgba(255, 255, 255, 0.16);
   --nav-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --sidebar-glass-bg: rgba(10, 10, 12, 0.58);
+  --sidebar-glass-bg: rgba(10, 10, 12, 0.94);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -84,8 +84,8 @@ a:hover { color: var(--primary-hover); }
 .sidebar {
   width: var(--sidebar-w);
   background: var(--sidebar-glass-bg);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
   display: flex; flex-direction: column;
@@ -438,6 +438,7 @@ a:hover { color: var(--primary-hover); }
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   transition: margin-left var(--motion), width var(--motion);
 }
 .app:has(.sidebar:hover) .main-wrap,
@@ -1979,6 +1980,10 @@ tr.is-hidden-folder { display: none; }
 .drawer-logout .lucide { width: 16px; height: 16px; }
 
 .content-loading { opacity: 0.5; pointer-events: none; transition: opacity 0.2s; }
+#app-content {
+  contain: layout style;
+  transform: translateZ(0);
+}
 
 /* Modal 2FA */
 .modal-overlay {

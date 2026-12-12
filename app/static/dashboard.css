@@ -100,20 +100,17 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   pointer-events: none;
   opacity: 0.42;
   z-index: 1;
-  animation: og-beam-spin 20s linear infinite;
+  animation: none;
+  opacity: 0.18;
 }
 @keyframes og-beam-spin {
   to { --og-beam-angle: 360deg; }
 }
-.og-glass-card:nth-child(2n)::after { animation-duration: 24s; animation-delay: -7s; }
-.og-glass-card:nth-child(3n)::after { animation-duration: 28s; animation-delay: -13s; }
-.og-glass-card:nth-child(4n)::after { animation-duration: 22s; animation-delay: -4s; }
-.og-glass-card:nth-child(5n)::after { animation-duration: 26s; animation-delay: -16s; }
-.og-glass-card:hover::after { opacity: 0.68; }
-
-@media (prefers-reduced-motion: reduce) {
-  .og-glass-card::after { animation: none; opacity: 0; will-change: auto; }
-}
+.og-glass-card:nth-child(2n)::after { animation: none; }
+.og-glass-card:nth-child(3n)::after { animation: none; }
+.og-glass-card:nth-child(4n)::after { animation: none; }
+.og-glass-card:nth-child(5n)::after { animation: none; }
+.og-glass-card:hover::after { opacity: 0.28; }
 
 .og-dash { padding: 8px 0 48px; }
 .og-page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
