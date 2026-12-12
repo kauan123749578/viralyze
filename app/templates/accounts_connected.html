@@ -1,5 +1,8 @@
 ﻿{% extends "base.html" %}
 {% block title %}Contas conectadas — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/login.css?v=14" />
+{% endblock %}
 {% block content %}
 <div class="acc-connected-page" data-page-accounts-connected="1">
 
@@ -63,63 +66,15 @@
 </div>
 {% endif %}
 
-<div class="acc-folder-board acc-folder-board--premium" data-page-accounts-folders="1">
-  <div class="acc-folder-head">
-    <div class="acc-folder-head-text">
-      <span class="acc-folder-head-icon" aria-hidden="true"><i data-lucide="folders"></i></span>
-      <div>
-        <strong class="acc-folder-title">Pastas</strong>
-        <span class="acc-folder-sub">Organize por cliente, farm ou campanha</span>
-      </div>
-    </div>
-    <span class="acc-folder-total">{{ accounts|length }} contas</span>
-  </div>
-  <div class="acc-folder-rail" id="acc-folder-rail">
-    <button type="button" class="acc-folder-chip is-on" data-filter="all">
-      <i data-lucide="layout-grid"></i>
-      <span class="acc-folder-name">Todas</span>
-      <span class="acc-folder-count">{{ accounts|length }}</span>
-    </button>
-    <button type="button" class="acc-folder-chip" data-filter="none" data-drop="none">
-      <i data-lucide="inbox"></i>
-      <span class="acc-folder-name">Sem pasta</span>
-      <span class="acc-folder-count" data-count-none>{{ unfiled_account_ids|length }}</span>
-    </button>
-    {% for f in folders %}
-    <div class="acc-folder-chip" data-filter="{{ f.id }}" data-drop="{{ f.id }}" data-folder-id="{{ f.id }}">
-      <i data-lucide="folder"></i>
-      <span class="acc-folder-name">{{ f.name }}</span>
-      <span class="acc-folder-count" data-count-folder="{{ f.id }}">{{ folder_account_ids.get(f.id, [])|length }}</span>
-      <button type="button" class="acc-folder-icon-btn" data-rename-folder="{{ f.id }}" title="Renomear">
-        <i data-lucide="pencil"></i>
-      </button>
-      <button type="button" class="acc-folder-icon-btn acc-folder-icon-btn--danger" data-delete-folder="{{ f.id }}" title="Excluir pasta">
-        <i data-lucide="trash-2"></i>
-      </button>
-    </div>
-    {% endfor %}
-  </div>
-  <div class="acc-folder-create-wrap">
-    <form class="acc-folder-create" id="acc-folder-create" onsubmit="return false;">
-      <div class="acc-folder-create-field">
-        <i data-lucide="folder-plus"></i>
-        <input type="text" id="acc-folder-name" maxlength="40" placeholder="Nova pasta — ex.: clientes, farm 1" autocomplete="off">
-      </div>
-      <button type="button" class="btn btn-sm btn-primary acc-folder-create-btn" id="acc-folder-create-btn">
-        Criar pasta
-      </button>
-    </form>
-    <p class="acc-folder-hint"><i data-lucide="move"></i> Arraste o @ da conta até uma pasta · na automação, clique na pasta para marcar contas</p>
-  </div>
-</div>
-
+<div class="acc-connected-layout">
+<div class="acc-connected-main">
 <div class="acc-accounts-panel">
   <div class="acc-accounts-panel__head">
     <div class="acc-accounts-panel__title">
       <span class="acc-accounts-panel__icon" aria-hidden="true"><i data-lucide="users"></i></span>
       <div>
         <h3>Lista de contas</h3>
-        <p class="muted">{{ accounts|length }} no painel · arraste o @ para pastas</p>
+        <p class="muted">{{ accounts|length }} no painel · API oficial Meta</p>
       </div>
     </div>
   </div>
@@ -143,7 +98,7 @@
         {% for acc in accounts %}
         {% set meta = meta_display.get(acc.id) if meta_display else none %}
         <tr data-account-id="{{ acc.id }}" data-folder-id="{{ acc.folder_id or '' }}">
-          <td class="ig-handle acc-drag-handle" draggable="true" title="Arraste para uma pasta">@{{ acc.username }}</td>
+          <td class="ig-handle">@{{ acc.username }}</td>
           <td>
             {% if acc.provider == 'meta' %}
             <span class="og-badge badge-green">API oficial</span>
@@ -279,6 +234,10 @@
   </div>
   {% endif %}
 </div>
+</div>
+
+{% include "partials/auth_visual.html" %}
+</div>
 
 </div>{# .acc-connected-page #}
 
@@ -315,4 +274,5 @@
 {% endblock %}
 {% block scripts %}
 <script>document.body.dataset.pageAccountsConnected = "1";</script>
+<script src="/static/login-fx.js?v=10"></script>
 {% endblock %}
