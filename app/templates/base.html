@@ -11,15 +11,15 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="142" />
+  <meta name="ib-app-v" content="143" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=80" />
-  <link rel="stylesheet" href="/static/dashboard.css?v=63" />
+  <link rel="stylesheet" href="/static/style.css?v=81" />
+  <link rel="stylesheet" href="/static/dashboard.css?v=62" />
   {% block head %}{% endblock %}
 </head>
 {% set nav_auth = request.state.auth_user if request.state.view_as_active and request.state.auth_user else user %}

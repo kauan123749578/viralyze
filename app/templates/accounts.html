@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Adicionar conta — zayonflow{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -19,63 +19,82 @@
 </div>
 {% endif %}
 
-<div class="form-card form-card--connect"{% if not can_add_account %} style="opacity:0.45;pointer-events:none"{% endif %}>
-  <h3 style="margin-top:0">Conectar conta Instagram</h3>
-  <p class="muted" style="margin:0 0 16px;font-size:13px">
-  API oficial Meta (Graph API). Token de longa duração ou OAuth — cadastre o app em <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps">Meus Apps</a>.
-  </p>
+<div class="form-card form-card--connect form-card--premium"{% if not can_add_account %} style="opacity:0.45;pointer-events:none"{% endif %}>
+  <header class="meta-connect-hero">
+    <h3>Conectar conta Instagram</h3>
+    <p class="muted">
+      API oficial Meta (Graph API). Token de longa duração ou OAuth — app cadastrado em
+      <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps">Meus Apps</a>.
+    </p>
+  </header>
 
-  <div id="meta-wrap" class="auth-method-panel">
+  <div id="meta-wrap" class="auth-method-panel meta-connect-stack">
     {% if meta_apps %}
-    <details class="meta-token-connect" open>
-      <summary class="btn btn-sm">Conectar com token da conta (recomendado)</summary>
+    <section class="meta-glass-panel" aria-labelledby="meta-token-title">
+      <div class="form-section-head">
+        <i data-lucide="key-round"></i>
+        <div>
+          <h3 id="meta-token-title">Token da conta</h3>
+          <p>Recomendado · cole o token de longa duração</p>
+        </div>
+      </div>
       <form method="post" action="/accounts/meta/connect-token" class="form-grid">
         <label>Proxy residencial (opcional)
           <input type="text" name="proxy"
                  value="{{ form.get('proxy') or default_proxy }}"
-                 placeholder="ip:porta:user:senha — deixe vazio para usar IP do servidor">
+                 placeholder="ip:porta:user:senha — vazio = IP do servidor">
         </label>
-        <p class="muted" style="margin:0;font-size:12px">Se preencher, as calls da Graph saem por esta proxy em vez do IP do Railway.</p>
-        <label>Token de longa duração da conta
+        <p class="field-hint muted">Graph API sai por esta proxy em vez do IP do Railway.</p>
+        <label>Token de longa duração
           <input type="password" name="access_token" required minlength="20"
-                 autocomplete="off" placeholder="Cole o token gerado no Graph API Explorer ou no painel Meta">
+                 autocomplete="off" placeholder="Token do Graph API Explorer ou painel Meta">
         </label>
-        <label>Qual app Meta este token pertence?
+        <label>App Meta deste token
           <select name="app_id" required>
             {% for app in meta_apps %}
             <option value="{{ app.id }}">{{ app.name }} ({{ app.ig_app_id }})</option>
             {% endfor %}
           </select>
         </label>
-        <p class="muted" style="font-size:12px;margin:0">
-          Tutorial:
-          <a href="/accounts/meta-apps?tab=setup" data-nav="/accounts/meta-apps?tab=setup">Como pegar o token</a>
-          {% if token_youtube_url %} · <a href="{{ token_youtube_url }}" target="_blank" rel="noopener">Vídeo no YouTube</a>{% endif %}
+        <p class="field-hint muted">
+          <a href="/accounts/meta-apps?tab=setup" data-nav="/accounts/meta-apps?tab=setup">Como pegar o token</a>{% if token_youtube_url %} · <a href="{{ token_youtube_url }}" target="_blank" rel="noopener">Vídeo</a>{% endif %}
         </p>
-        <button type="submit" class="btn btn-primary btn-sm btn-pulse">Conectar com token</button>
+        <button type="submit" class="btn btn-primary btn-pulse meta-connect-submit">Conectar com token</button>
       </form>
-    </details>
-    <form method="post" action="/accounts/meta/connect" class="form-grid" style="margin-top:12px">
-      <label>Proxy residencial (opcional)
-        <input type="text" name="proxy"
-               value="{{ form.get('proxy') or default_proxy }}"
-               placeholder="ip:porta:user:senha — deixe vazio para usar IP do servidor">
-      </label>
-      <label>Ou login OAuth — qual app Meta usar?
-        <select name="app_id" required>
-          {% for app in meta_apps %}
-          <option value="{{ app.id }}">{{ app.name }} ({{ app.ig_app_id }})</option>
-          {% endfor %}
-        </select>
-      </label>
-      <button type="submit" class="btn btn-primary btn-pulse">
-        <i data-lucide="instagram"></i> Continuar com Instagram
-      </button>
-    </form>
+    </section>
+
+    <div class="meta-connect-or" aria-hidden="true"><span>ou</span></div>
+
+    <section class="meta-glass-panel meta-glass-panel--oauth" aria-labelledby="meta-oauth-title">
+      <div class="form-section-head">
+        <i data-lucide="instagram"></i>
+        <div>
+          <h3 id="meta-oauth-title">Login OAuth</h3>
+          <p>Redireciona para o fluxo oficial do Instagram</p>
+        </div>
+      </div>
+      <form method="post" action="/accounts/meta/connect" class="form-grid">
+        <label>Proxy residencial (opcional)
+          <input type="text" name="proxy"
+                 value="{{ form.get('proxy') or default_proxy }}"
+                 placeholder="ip:porta:user:senha — vazio = IP do servidor">
+        </label>
+        <label>Qual app Meta usar?
+          <select name="app_id" required>
+            {% for app in meta_apps %}
+            <option value="{{ app.id }}">{{ app.name }} ({{ app.ig_app_id }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary btn-pulse meta-connect-submit meta-connect-submit--oauth">
+          <i data-lucide="instagram"></i> Continuar com Instagram
+        </button>
+      </form>
+    </section>
     {% else %}
-    <div class="meta-setup-cta">
+    <div class="meta-glass-panel meta-setup-cta">
       <p class="muted" style="margin:0 0 12px;font-size:13px">
-        Antes de conectar, cadastre o <strong>App ID</strong> e o <strong>App Secret</strong> do Instagram no painel Meta.
+        Antes de conectar, cadastre o <strong>App ID</strong> e o <strong>App Secret</strong> no painel Meta.
       </p>
       <a href="/accounts/meta-apps?tab=setup" class="btn btn-primary" data-nav="/accounts/meta-apps?tab=setup">
         <i data-lucide="boxes"></i> Abrir Meus Apps (passo a passo)
