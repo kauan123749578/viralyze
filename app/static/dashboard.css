@@ -20,7 +20,10 @@
 body.premium-app { background: var(--og-bg); --bg: var(--og-bg); }
 
 body.premium-app .ambient-grid {
-  background: #050505;
+  background:
+    radial-gradient(ellipse 80% 55% at 0% 20%, rgba(255, 255, 255, 0.045), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 100% 80%, rgba(255, 255, 255, 0.03), transparent 50%),
+    #050505;
 }
 
 body.premium-app .topbar {
