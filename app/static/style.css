@@ -1671,6 +1671,12 @@ tr.is-hidden-folder { display: none; }
 .form-card:has(input[name="auth_method"][value="meta"]:checked) #meta-wrap { display: block; }
 /* Página só Meta (sem radios auth_method) */
 .form-card--connect #meta-wrap { display: block; }
+.meta-setup-cta {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+}
 
 .form-card--connect {
   margin-bottom: 24px;

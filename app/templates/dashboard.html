@@ -2,7 +2,7 @@
 {% block title %}Dashboard — viralyze{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=39" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=40" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -22,16 +22,27 @@
 {% endblock %}
 
 {% block content %}
-{# Demo visual — preenche quando a conta ainda está vazia #}
-{% set demo = (pubs_today|default(0) == 0 and accounts_count|default(0) == 0) %}
-{% set d_pubs = 47 if demo else pubs_today %}
-{% set d_growth = 18 if demo else pubs_growth %}
-{% set d_accounts = 12 if demo else accounts_count %}
-{% set d_comments = 183 if demo else (comment_replies_total|default(0)) %}
-{% set d_rate = 98.2 if demo else success_rate %}
-{% set d_autos = 5 if demo else (automations|length if automations is defined else 0) %}
+{% set dash_empty = (accounts_count|default(0) == 0) %}
 
 <div class="ib2">
+
+  {% if dash_empty %}
+  <section class="ib2-onboard" aria-label="Primeiros passos">
+    <div class="ib2-onboard__copy">
+      <h2 class="ib2-onboard__title">Comece pela API oficial Meta</h2>
+      <p class="ib2-onboard__sub muted">Sem contas conectadas os números abaixo ficam em zero — é o estado real do painel.</p>
+      <ol class="ib2-onboard__steps">
+        <li><a href="/accounts/meta-apps" data-nav="/accounts/meta-apps" class="og-link">Meus Apps</a> — cadastre seu app Instagram/Meta</li>
+        <li><a href="/accounts" data-nav="/accounts" class="og-link">Adicionar conta</a> — token de longa duração ou OAuth</li>
+        <li><a href="/automations" data-nav="/automations" class="og-link">Automações</a> — agende publicações</li>
+      </ol>
+    </div>
+    <div class="ib2-onboard__actions">
+      <a href="/accounts/meta-apps?tab=setup" class="btn btn-sm" data-nav="/accounts/meta-apps?tab=setup">Configurar app</a>
+      <a href="/accounts" class="btn btn-primary btn-pulse" data-nav="/accounts">Conectar Instagram</a>
+    </div>
+  </section>
+  {% endif %}
 
   <section class="ib2-hero" id="ib2-hero">
     <canvas id="dash-hero-fx" class="ib2-hero__fx" aria-hidden="true"></canvas>
@@ -42,13 +53,13 @@
       </div>
 
       <div class="ib2-hero__stage">
-        <span class="ib2-hero__ghost" aria-hidden="true">{{ d_pubs }}</span>
+        <span class="ib2-hero__ghost" aria-hidden="true">{{ pubs_today|default(0) }}</span>
         <div class="ib2-hero__value-row">
-          <h1 class="ib2-hero__value" data-count-up data-to="{{ d_pubs }}" data-decimals="0">0</h1>
-          {% if d_growth is not none %}
-          <p class="ib2-hero__sub{% if d_growth >= 0 %} is-up{% else %} is-down{% endif %}">
+          <h1 class="ib2-hero__value" data-count-up data-to="{{ pubs_today|default(0) }}" data-decimals="0">0</h1>
+          {% if pubs_growth is not none and (pubs_today|default(0) > 0 or pubs_growth != 0) %}
+          <p class="ib2-hero__sub{% if pubs_growth >= 0 %} is-up{% else %} is-down{% endif %}">
             <span class="ib2-hero__delta" aria-hidden="true"></span>
-            <span class="ib2-hero__sub-num">{{ d_growth|abs }}%</span>
+            <span class="ib2-hero__sub-num">{{ pubs_growth|abs }}%</span>
             <span class="ib2-hero__sub-lbl">vs ontem</span>
           </p>
           {% else %}
@@ -57,14 +68,14 @@
         </div>
       </div>
 
-      <div class="ib2-day" aria-hidden="true">
+      <div class="ib2-day"{% if dash_empty %} hidden{% endif %} aria-hidden="true">
         <div class="ib2-day__meta">
           <span>Jornada do dia</span>
-          <span>{% if demo %}68%{% else %}—{% endif %}</span>
+          <span>—</span>
         </div>
         <div class="ib2-day__bar">
-          <i class="ib2-day__fill" style="width: {% if demo %}68%{% else %}0{% endif %}"></i>
-          <b class="ib2-day__knob" style="left: {% if demo %}68%{% else %}0{% endif %}"></b>
+          <i class="ib2-day__fill" style="width: 0"></i>
+          <b class="ib2-day__knob" style="left: 0"></b>
         </div>
         <div class="ib2-day__ticks">
           <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
@@ -75,17 +86,17 @@
         <div class="ib2-metric">
           <span class="ib2-metric__idx">01</span>
           <span class="ib2-metrics__label">Contas</span>
-          <strong data-count-up data-to="{{ d_accounts }}" data-decimals="0">0</strong>
+          <strong data-count-up data-to="{{ accounts_count|default(0) }}" data-decimals="0">0</strong>
         </div>
         <div class="ib2-metric">
           <span class="ib2-metric__idx">02</span>
           <span class="ib2-metrics__label">Taxa</span>
-          <strong><span data-count-up data-to="{{ d_rate }}" data-decimals="1">0</span>%</strong>
+          <strong><span data-count-up data-to="{{ success_rate|default(0) }}" data-decimals="1">0</span>%</strong>
         </div>
         <div class="ib2-metric">
           <span class="ib2-metric__idx">03</span>
           <span class="ib2-metrics__label">Automações</span>
-          <strong data-count-up data-to="{{ d_autos }}" data-decimals="0">0</strong>
+          <strong data-count-up data-to="{{ automations|length if automations is defined else 0 }}" data-decimals="0">0</strong>
         </div>
       </div>
     </div>
@@ -96,7 +107,7 @@
         <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
         <span class="ib2-globe-toggle__label">Girar</span>
       </label>
-      <div class="ib2-globe" id="dash-globe" title="Arraste · hover gira · switch = sempre girando" data-br-label="{% if demo %}Brasil · {{ d_pubs }}{% else %}Brasil{% endif %}">
+      <div class="ib2-globe" id="dash-globe" title="Arraste · hover gira · switch = sempre girando" data-br-label="Brasil{% if pubs_today|default(0) > 0 %} · {{ pubs_today }}{% endif %}">
         <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
         <div class="ib2-globe-flags" id="dash-globe-flags"></div>
       </div>
@@ -105,7 +116,7 @@
 
   <section class="og-bottom-grid ib2-bottom">
 
-    <article class="og-glass-card og-panel-activity" id="dashActivityCard" data-latest-id="{{ latest_log_id or 0 }}"{% if demo %} data-demo="1"{% endif %}>
+    <article class="og-glass-card og-panel-activity" id="dashActivityCard" data-latest-id="{{ latest_log_id or 0 }}">
       <div class="og-card-head">
         <div>
           <h2 class="og-card-title">Log de atividades</h2>
@@ -135,7 +146,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade registrada ainda. Publicações aparecem aqui automaticamente.</div>
+      <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade ainda. Conecte uma conta e crie uma automação — o log atualiza em tempo real. <a href="/accounts" class="og-link" data-nav="/accounts">Adicionar conta</a></div>
       <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
       {% endif %}
     </article>
@@ -164,7 +175,9 @@
       </ul>
       {% else %}
       <div class="og-empty">
-        Nenhuma conta via API oficial.
+        Nenhuma conta Meta conectada.
+        <a href="/accounts" class="og-link" data-nav="/accounts">Conectar</a>
+        ·
         <a href="/accounts/meta-apps?tab=setup" class="og-link" data-nav="/accounts/meta-apps?tab=setup">Meus Apps</a>
       </div>
       {% endif %}

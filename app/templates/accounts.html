@@ -73,9 +73,14 @@
       </button>
     </form>
     {% else %}
-    <a href="/accounts/meta-apps" class="btn btn-primary" data-nav="/accounts/meta-apps">
-      <i data-lucide="boxes"></i> Cadastre um app em Meus Apps
-    </a>
+    <div class="meta-setup-cta">
+      <p class="muted" style="margin:0 0 12px;font-size:13px">
+        Antes de conectar, cadastre o <strong>App ID</strong> e o <strong>App Secret</strong> do Instagram no painel Meta.
+      </p>
+      <a href="/accounts/meta-apps?tab=setup" class="btn btn-primary" data-nav="/accounts/meta-apps?tab=setup">
+        <i data-lucide="boxes"></i> Abrir Meus Apps (passo a passo)
+      </a>
+    </div>
     {% endif %}
   </div>
 </div>

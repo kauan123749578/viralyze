@@ -11,14 +11,14 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="139" />
+  <meta name="ib-app-v" content="140" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=78" />
+  <link rel="stylesheet" href="/static/style.css?v=79" />
   <link rel="stylesheet" href="/static/dashboard.css?v=62" />
   {% block head %}{% endblock %}
 </head>
@@ -210,7 +210,7 @@
             {% endif %}
           </p>
           <p style="margin:10px 0 0;font-size:13px">
-            <a href="/accounts" data-nav="/accounts" style="color:#FFFFFF;font-weight:600">Conectar via Meta ou cookies web</a>
+            <a href="/accounts" data-nav="/accounts" style="color:#FFFFFF;font-weight:600">Reconectar via API oficial Meta</a>
           </p>
         </div>
         {% endif %}
