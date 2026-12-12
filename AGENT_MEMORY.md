@@ -183,6 +183,7 @@ Confirmar no deploy ativo a linha/commit — já houve caso de worker ainda no b
 
 | Data | Commit / nota | O quê |
 |------|----------------|-------|
+| 2026-12-12 | dash | Globo do dashboard: agrega `PublishLog` sucesso por país (`proxy_geo` da conta) no período do gráfico (`globe_delivery_for_accounts`); pulsos + legenda no `dash-globe.js`. Não é audiência Meta — é origem da publicação. |
 | 2026-12-07 | auth | Viralyze web: cadastro por **pedido** (admin aprova + e-mail SMTP); login **sem Google**; **2FA** do painel no `/perfil`; layout auth restaurado ao original; wordmark PNG pendente (ver § Pendências). |
 | 2026-11-03 | Creator IG | Pós-criação: `push_to_instablack` (sessionid → Instablack Reels). **Não** ativar 2FA via `totp_generate_seed` em sessionid web (invalida cookie). `enable_2fa=false` no config. |
 | 2026-10-27 | ux | Dashboard bottom: restaurado grid **Log · Insights · Top do Dia · Contas · Falhas** (`og-bottom-grid` 3 cols). Rank neutro (sem dourado forçado no card). |

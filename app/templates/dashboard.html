@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=42" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=43" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -89,10 +89,13 @@
         <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
         <span class="ib2-globe-toggle__label">Girar</span>
       </label>
-      <div class="ib2-globe" id="dash-globe" title="Arraste · hover gira · switch = sempre girando" data-br-label="Brasil{% if pubs_today|default(0) > 0 %} · {{ pubs_today }}{% endif %}">
+      <div class="ib2-globe" id="dash-globe"
+           title="Onde suas contas publicam (geo do proxy) · arraste para girar"
+           data-delivery='{{ globe_delivery | tojson }}'>
         <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
         <div class="ib2-globe-flags" id="dash-globe-flags"></div>
       </div>
+      <div class="ib2-globe-legend" id="dash-globe-legend" aria-live="polite"></div>
     </div>
   </section>
 
