@@ -49,7 +49,7 @@ def _profile_context(
     if setup_secret:
         try:
             setup_uri = totp_provisioning_uri(
-                setup_secret, account_name=user.username, issuer="Viralyze"
+                setup_secret, account_name=user.username, issuer="zayonflow"
             )
         except TotpError:
             setup_secret = None

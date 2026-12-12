@@ -1105,50 +1105,6 @@ body:has(.ib2) .ib2-greeting .greeting-date {
   max-height: 320px;
 }
 
-/* Onboarding — conta vazia / sem app Meta */
-.ib2-onboard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px 24px;
-  padding: 18px 22px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.55) 100%);
-}
-.ib2-onboard--inline {
-  display: block;
-  padding: 14px 16px;
-  border-radius: 12px;
-}
-.ib2-onboard__title {
-  margin: 0 0 6px;
-  font-family: "Sora", system-ui, sans-serif;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #f5f5f5;
-}
-.ib2-onboard__sub {
-  margin: 0 0 12px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.ib2-onboard__steps {
-  margin: 0;
-  padding-left: 1.2rem;
-  font-size: 13px;
-  line-height: 1.55;
-  color: rgba(255, 255, 255, 0.82);
-}
-.ib2-onboard__steps li { margin: 4px 0; }
-.ib2-onboard__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-
 @media (max-width: 1100px) {
   .ib2-hero {
     grid-template-columns: 1fr;

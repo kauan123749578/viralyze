@@ -1,9 +1,9 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-br">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{% block title %}viralyze{% endblock %}</title>
+  <title>{% block title %}zayonflow{% endblock %}</title>
   <link rel="icon" href="/static/favicon.svg?v=6" type="image/svg+xml" />
   <link rel="icon" href="/static/favicon-32.png?v=6" type="image/png" sizes="32x32" />
   <link rel="icon" href="/static/favicon.png?v=6" type="image/png" sizes="64x64" />
@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
   <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}" />
-  <meta name="ib-app-v" content="140" />
+  <meta name="ib-app-v" content="141" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -46,7 +46,7 @@
             <span class="brand-icon brand-icon--star" aria-hidden="true">
               <img src="/static/logo-star.svg?v=1" alt="" class="brand-logo" width="30" height="30">
             </span>
-            <span class="brand-text">viralyze</span>
+            <span class="brand-text">zayonflow</span>
           </div>
         </div>
 
@@ -312,7 +312,7 @@
       </div>
       <h2 id="billing-lock-title">Painel bloqueado</h2>
       <p>
-        Sua mensalidade está pendente. O acesso ao viralyze foi pausado.
+        Sua mensalidade está pendente. O acesso ao zayonflow foi pausado.
       </p>
       <p class="billing-lock-hint">
         Fale com o <strong>suporte</strong> para pagar e liberar o painel de novo.
@@ -331,7 +331,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-globe.js?v=29"></script>
-  <script src="/static/app.js?v=160"></script>
+  <script src="/static/app.js?v=161"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

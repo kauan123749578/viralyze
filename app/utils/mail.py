@@ -54,17 +54,17 @@ def send_email(*, to: str, subject: str, body_text: str, body_html: str | None =
 
 
 def send_signup_approved_email(*, to: str, username: str, login_url: str) -> bool:
-    subject = "Sua conta Viralyze foi aprovada"
+    subject = "Sua conta zayonflow foi aprovada"
     body = (
         f"Olá!\n\n"
-        f"Seu pedido de acesso ao Viralyze foi aprovado.\n"
+        f"Seu pedido de acesso ao zayonflow foi aprovado.\n"
         f"Usuário: {username}\n\n"
         f"Entre em: {login_url}\n\n"
         f"Ative o 2FA no perfil após o primeiro login para proteger sua conta.\n"
     )
     html = (
         f"<p>Olá!</p>"
-        f"<p>Seu pedido de acesso ao <strong>Viralyze</strong> foi <strong>aprovado</strong>.</p>"
+        f"<p>Seu pedido de acesso ao <strong>zayonflow</strong> foi <strong>aprovado</strong>.</p>"
         f"<p>Usuário: <code>{username}</code></p>"
         f'<p><a href="{login_url}">Entrar no painel</a></p>'
         f"<p>Recomendamos ativar o 2FA em Minha conta após o primeiro login.</p>"

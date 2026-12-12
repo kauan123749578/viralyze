@@ -1,8 +1,8 @@
-{% extends "base.html" %}
-{% block title %}Dashboard — viralyze{% endblock %}
+﻿{% extends "base.html" %}
+{% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=40" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=41" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -25,24 +25,6 @@
 {% set dash_empty = (accounts_count|default(0) == 0) %}
 
 <div class="ib2">
-
-  {% if dash_empty %}
-  <section class="ib2-onboard" aria-label="Primeiros passos">
-    <div class="ib2-onboard__copy">
-      <h2 class="ib2-onboard__title">Comece pela API oficial Meta</h2>
-      <p class="ib2-onboard__sub muted">Sem contas conectadas os números abaixo ficam em zero — é o estado real do painel.</p>
-      <ol class="ib2-onboard__steps">
-        <li><a href="/accounts/meta-apps" data-nav="/accounts/meta-apps" class="og-link">Meus Apps</a> — cadastre seu app Instagram/Meta</li>
-        <li><a href="/accounts" data-nav="/accounts" class="og-link">Adicionar conta</a> — token de longa duração ou OAuth</li>
-        <li><a href="/automations" data-nav="/automations" class="og-link">Automações</a> — agende publicações</li>
-      </ol>
-    </div>
-    <div class="ib2-onboard__actions">
-      <a href="/accounts/meta-apps?tab=setup" class="btn btn-sm" data-nav="/accounts/meta-apps?tab=setup">Configurar app</a>
-      <a href="/accounts" class="btn btn-primary btn-pulse" data-nav="/accounts">Conectar Instagram</a>
-    </div>
-  </section>
-  {% endif %}
 
   <section class="ib2-hero" id="ib2-hero">
     <canvas id="dash-hero-fx" class="ib2-hero__fx" aria-hidden="true"></canvas>

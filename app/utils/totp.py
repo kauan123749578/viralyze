@@ -92,7 +92,7 @@ def generate_totp_secret() -> str:
     return pyotp.random_base32()
 
 
-def totp_provisioning_uri(secret: str, *, account_name: str, issuer: str = "Viralyze") -> str:
+def totp_provisioning_uri(secret: str, *, account_name: str, issuer: str = "zayonflow") -> str:
     sec = normalize_totp_secret(secret)
     return pyotp.TOTP(sec).provisioning_uri(name=account_name, issuer_name=issuer)
 

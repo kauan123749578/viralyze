@@ -701,7 +701,7 @@
           throw new Error(data.message || data.error || "Falha no teste");
         }
         await showLocalNotification(
-          "viralyze — teste OK",
+          "zayonflow — teste OK",
           "Notificações no celular funcionando!",
           "/perfil"
         );

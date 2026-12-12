@@ -168,7 +168,7 @@ def _maybe_push_for_inapp_notifications(user_id: int, rows: list[AppNotification
             notify_user_push(
                 user_id,
                 {
-                    "title": (n.title or "viralyze")[:120],
+                    "title": (n.title or "zayonflow")[:120],
                     "body": (n.body or "")[:200],
                     "url": n.link or "/",
                     "tag": f"fallback-{kind}-{n.id}",

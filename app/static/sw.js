@@ -1,4 +1,4 @@
-/* Service Worker — Web Push viralyze */
+/* Service Worker — Web Push zayonflow */
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -8,16 +8,16 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "viralyze", body: "Nova notificação", url: "/" };
+  let data = { title: "zayonflow", body: "Nova notificação", url: "/" };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch (_) {}
 
   // tag única por evento — não substitui notificações anteriores na tela
-  const tag = data.tag || ("viralyze-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
+  const tag = data.tag || ("zayonflow-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "viralyze", {
+    self.registration.showNotification(data.title || "zayonflow", {
       body: data.body || "",
       icon: "/static/favicon.png?v=6",
       badge: "/static/favicon.png?v=6",

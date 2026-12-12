@@ -78,7 +78,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="viralyze",
+        title="zayonflow",
         version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.app_env == "development" else None,
@@ -251,7 +251,7 @@ def create_app() -> FastAPI:
         accept = _request.headers.get("accept", "")
         if "text/html" in accept:
             return HTMLResponse(
-                "<!doctype html><title>viralyze</title>"
+                "<!doctype html><title>zayonflow</title>"
                 "<body style='font-family:system-ui;background:#050505;color:#eee;"
                 "display:grid;place-items:center;min-height:100vh'>"
                 "<div><h1>Painel ocupado</h1>"
@@ -274,7 +274,7 @@ def create_app() -> FastAPI:
         accept = _request.headers.get("accept", "")
         if "text/html" in accept:
             return HTMLResponse(
-                "<!doctype html><title>viralyze</title>"
+                "<!doctype html><title>zayonflow</title>"
                 "<body style='font-family:system-ui;background:#050505;color:#eee;"
                 "display:grid;place-items:center;min-height:100vh'>"
                 "<div><h1>Banco reiniciando</h1>"
@@ -346,8 +346,8 @@ def create_app() -> FastAPI:
     def web_manifest():
         return JSONResponse(
             {
-                "name": "viralyze",
-                "short_name": "viralyze",
+                "name": "zayonflow",
+                "short_name": "zayonflow",
                 "description": "Painel de automação Instagram",
                 "start_url": "/",
                 "scope": "/",
