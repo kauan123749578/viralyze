@@ -280,7 +280,7 @@
       return;
     }
     const _navPathEarly = new URL(url, window.location.origin).pathname || "/";
-    if (_navPathEarly === "/accounts" || _navPathEarly === "/accounts/connected") {
+    if (_navPathEarly === "/accounts") {
       window.location.href = url;
       return;
     }

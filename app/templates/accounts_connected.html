@@ -1,8 +1,5 @@
 ﻿{% extends "base.html" %}
 {% block title %}Contas conectadas — zayonflow{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="/static/login.css?v=14" />
-{% endblock %}
 {% block content %}
 <div class="acc-connected-page" data-page-accounts-connected="1">
 
@@ -66,9 +63,7 @@
 </div>
 {% endif %}
 
-<div class="acc-connected-layout">
-<div class="acc-connected-main">
-<div class="acc-accounts-panel">
+<div class="acc-accounts-panel acc-accounts-panel--full">
   <div class="acc-accounts-panel__head">
     <div class="acc-accounts-panel__title">
       <span class="acc-accounts-panel__icon" aria-hidden="true"><i data-lucide="users"></i></span>
@@ -234,10 +229,6 @@
   </div>
   {% endif %}
 </div>
-</div>
-
-{% include "partials/auth_visual.html" %}
-</div>
 
 </div>{# .acc-connected-page #}
 
@@ -274,5 +265,4 @@
 {% endblock %}
 {% block scripts %}
 <script>document.body.dataset.pageAccountsConnected = "1";</script>
-<script src="/static/login-fx.js?v=10"></script>
 {% endblock %}

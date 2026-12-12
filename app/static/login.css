@@ -528,12 +528,10 @@ html, body {
 }
 
 @media (max-width: 1100px) {
-  .accounts-connect-layout,
-  .acc-connected-layout {
+  .accounts-connect-layout {
     grid-template-columns: 1fr;
   }
-  .accounts-connect-layout .auth-visual--embed,
-  .acc-connected-layout .auth-visual--embed {
+  .accounts-connect-layout .auth-visual--embed {
     order: -1;
     min-height: min(44vh, 340px);
     border-radius: 16px;
@@ -544,8 +542,7 @@ html, body {
 }
 
 @media (max-width: 640px) {
-  .accounts-connect-layout .auth-visual--embed,
-  .acc-connected-layout .auth-visual--embed {
+  .accounts-connect-layout .auth-visual--embed {
     min-height: min(38vh, 280px);
   }
 }

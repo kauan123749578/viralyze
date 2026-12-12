@@ -1493,14 +1493,10 @@ input[type="checkbox"]:checked::after {
 
 /* Contas conectadas — layout premium */
 .acc-connected-page { width: 100%; max-width: none; }
-.acc-connected-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 46%);
-  gap: 22px;
-  align-items: stretch;
+.acc-accounts-panel--full {
+  width: 100%;
+  min-height: min(calc(100dvh - 220px), 720px);
 }
-.acc-connected-main { min-width: 0; }
-.acc-connected-layout .acc-accounts-panel { min-height: min(calc(100dvh - 260px), 640px); }
 .acc-connected-hero {
   display: flex;
   flex-wrap: wrap;
