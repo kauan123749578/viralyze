@@ -179,14 +179,6 @@
     mx: '<svg class="ib2-flag__svg" viewBox="0 0 28 20" aria-hidden="true"><rect width="9.5" height="20" rx="2" fill="#006847"/><rect x="9.5" width="9" height="20" fill="#fff"/><rect x="18.5" width="9.5" height="20" fill="#ce1126"/><circle cx="14" cy="10" r="2" fill="#8b4513"/></svg>',
   };
 
-  const MARKERS_FALLBACK = [
-    { lat: -15.8, lon: -47.9, code: "br", label: "Brasil", focus: true },
-    { lat: 40.7, lon: -74.0, code: "us", label: "EUA" },
-    { lat: 19.4, lon: -99.1, code: "mx", label: "México" },
-    { lat: 38.7, lon: -9.1, code: "pt", label: "Portugal" },
-    { lat: 51.5, lon: -0.12, code: "gb", label: "UK" },
-  ];
-
   function parseDelivery(root) {
     try {
       const raw = root.getAttribute("data-delivery");
@@ -204,34 +196,41 @@
 
   function markerDefsFromDelivery(delivery) {
     const regions = (delivery && delivery.regions) || [];
-    if (regions.length) {
-      return regions.slice(0, 6).map(function (r, i) {
-        const suffix = r.pubs ? " · " + r.pubs : "";
-        return {
-          lat: r.lat,
-          lon: r.lon,
-          code: r.flag || "",
-          label: (r.label || r.code || "") + suffix,
-          focus: i === 0,
-          pubs: r.pubs || 0,
-        };
-      });
-    }
-    return MARKERS_FALLBACK;
+    const withPubs = regions.filter(function (r) {
+      return (r.pubs || 0) > 0;
+    });
+    const list = withPubs.length ? withPubs : regions;
+    return list.slice(0, 3).map(function (r, i) {
+      const suffix = r.pubs ? " · " + r.pubs : "";
+      return {
+        lat: r.lat,
+        lon: r.lon,
+        code: r.flag || "",
+        label: (r.label || r.code || "") + suffix,
+        focus: i === 0,
+        pubs: r.pubs || 0,
+      };
+    });
   }
 
   function renderGlobeLegend(delivery) {
     const leg = document.getElementById("dash-globe-legend");
     if (!leg) return;
     const days = delivery.period_days || 7;
-    if (!delivery.total_pubs) {
+    const isDemo = !!delivery.demo;
+    if (!delivery.total_pubs && !isDemo) {
       leg.innerHTML =
         '<p class="ib2-globe-legend__empty">Sem publicações nos últimos ' +
         days +
-        " dias — os pontos mostram de onde cada conta publica (geo do proxy).</p>";
+        " dias.</p>";
       return;
     }
-    let html =
+    let html = "";
+    if (isDemo) {
+      html +=
+        '<p class="ib2-globe-legend__demo">Demonstração — some quando você publicar de verdade</p>';
+    }
+    html +=
       '<p class="ib2-globe-legend__title">Onde está saindo conteúdo · ' +
       days +
       "d · <strong>" +
@@ -578,7 +577,7 @@
 
     function resize() {
       const rect = root.getBoundingClientRect();
-      const size = Math.max(300, Math.floor(Math.min(rect.width, rect.height, 640)));
+      const size = Math.max(260, Math.floor(Math.min(rect.width, 380, 640)));
       W = size;
       H = size;
       canvas.style.width = size + "px";

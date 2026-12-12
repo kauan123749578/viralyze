@@ -18,7 +18,7 @@ from app.media_access import signed_media_path
 from app.templating import templates
 from app.config import settings
 from app.utils.charts import attach_chart_paths
-from app.utils.globe_delivery import globe_delivery_for_accounts
+from app.utils.globe_delivery import apply_globe_demo_if_empty, globe_delivery_for_accounts
 from app.utils.official_analytics import user_official_insights_summary
 from app.utils.timezone import brt_now
 from core.database import get_db
@@ -577,12 +577,14 @@ def _dashboard_shell_context(chart_days: int) -> dict:
         "latest_log_id": 0,
         "accounts_data": [],
         "official": {"meta_accounts_count": 0, "account_rows": [], "reel_views_days": chart_days},
-        "globe_delivery": {
-            "period_days": chart_days,
-            "total_pubs": 0,
-            "total_views": 0,
-            "regions": [],
-        },
+        "globe_delivery": apply_globe_demo_if_empty(
+            {
+                "period_days": chart_days,
+                "total_pubs": 0,
+                "total_views": 0,
+                "regions": [],
+            }
+        ),
         "next_publications": [],
         "automation_account_counts": {},
     }
@@ -822,12 +824,14 @@ def _dashboard_context(db: Session, user: User, chart_days: int) -> dict:
             db.rollback()
         except Exception:
             pass
-        globe_delivery = {
-            "period_days": chart_days,
-            "total_pubs": 0,
-            "total_views": 0,
-            "regions": [],
-        }
+        globe_delivery = apply_globe_demo_if_empty(
+            {
+                "period_days": chart_days,
+                "total_pubs": 0,
+                "total_views": 0,
+                "regions": [],
+            }
+        )
 
     return {
         "chart_days": chart_days,

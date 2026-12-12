@@ -64,7 +64,7 @@ def globe_delivery_for_accounts(
         "regions": [],
     }
     if not account_ids:
-        return empty
+        return apply_globe_demo_if_empty(empty)
 
     rows = db.execute(
         select(
@@ -124,9 +124,55 @@ def globe_delivery_for_accounts(
             )
 
     regions.sort(key=lambda r: (-r["pubs"], -r["views"], r["label"]))
+    return apply_globe_demo_if_empty(
+        {
+            "period_days": period_days,
+            "total_pubs": total_pubs,
+            "total_views": total_views,
+            "regions": regions[:12],
+        }
+    )
+
+
+def apply_globe_demo_if_empty(payload: dict) -> dict:
+    """Preview no globo quando ainda não há posts (some com dados reais)."""
+    if int(payload.get("total_pubs") or 0) > 0:
+        out = dict(payload)
+        out["demo"] = False
+        return out
+    days = int(payload.get("period_days") or 7)
     return {
-        "period_days": period_days,
-        "total_pubs": total_pubs,
-        "total_views": total_views,
-        "regions": regions[:12],
+        "period_days": days,
+        "total_pubs": 24,
+        "total_views": 11_800,
+        "demo": True,
+        "regions": [
+            {
+                "code": "BR",
+                "label": "Brasil",
+                "lat": _COUNTRY["BR"]["lat"],
+                "lon": _COUNTRY["BR"]["lon"],
+                "flag": "br",
+                "pubs": 16,
+                "views": 7200,
+            },
+            {
+                "code": "US",
+                "label": "EUA",
+                "lat": _COUNTRY["US"]["lat"],
+                "lon": _COUNTRY["US"]["lon"],
+                "flag": "us",
+                "pubs": 5,
+                "views": 2800,
+            },
+            {
+                "code": "PT",
+                "label": "Portugal",
+                "lat": _COUNTRY["PT"]["lat"],
+                "lon": _COUNTRY["PT"]["lon"],
+                "flag": "pt",
+                "pubs": 3,
+                "views": 1800,
+            },
+        ],
     }

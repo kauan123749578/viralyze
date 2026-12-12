@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=43" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=44" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -83,17 +83,19 @@
       </div>
     </div>
 
-    <div class="ib2-hero__globe">
-      <label class="ib2-globe-toggle" title="Girar o planeta o tempo todo">
-        <input type="checkbox" id="dash-globe-spin" />
-        <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
-        <span class="ib2-globe-toggle__label">Girar</span>
-      </label>
-      <div class="ib2-globe" id="dash-globe"
-           title="Onde suas contas publicam (geo do proxy) · arraste para girar"
-           data-delivery='{{ globe_delivery | tojson }}'>
-        <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
-        <div class="ib2-globe-flags" id="dash-globe-flags"></div>
+    <div class="ib2-hero__globe-wrap">
+      <div class="ib2-hero__globe">
+        <label class="ib2-globe-toggle" title="Girar o planeta o tempo todo">
+          <input type="checkbox" id="dash-globe-spin" />
+          <span class="ib2-globe-toggle__ui" aria-hidden="true"></span>
+          <span class="ib2-globe-toggle__label">Girar</span>
+        </label>
+        <div class="ib2-globe" id="dash-globe"
+             title="Onde suas contas publicam (geo do proxy) · arraste para girar"
+             data-delivery='{{ globe_delivery | tojson }}'>
+          <canvas id="dash-globe-canvas" width="640" height="640" aria-hidden="true"></canvas>
+          <div class="ib2-globe-flags" id="dash-globe-flags"></div>
+        </div>
       </div>
       <div class="ib2-globe-legend" id="dash-globe-legend" aria-live="polite"></div>
     </div>

@@ -389,11 +389,24 @@ body:has(.ib2) #privacy-blur-btn {
   letter-spacing: -0.03em;
 }
 
-.ib2-hero__globe {
+.ib2-hero__globe-wrap {
   position: relative;
   z-index: 2;
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  pointer-events: none;
+}
+.ib2-hero__globe {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -456,10 +469,11 @@ body:has(.ib2) #privacy-blur-btn {
   color: #e8e8e8;
 }
 
-/* Globo maior, encostado na base do card */
+/* Globo — tamanho fixo (não estica com a legenda) */
 .ib2-globe {
   position: relative;
-  width: min(100%, 480px);
+  width: min(100%, 380px);
+  max-height: min(52vh, 380px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -500,9 +514,11 @@ body:has(.ib2) #privacy-blur-btn {
 }
 
 .ib2-globe-legend {
-  width: min(100%, 340px);
-  margin: 10px auto 0;
-  padding: 12px 14px;
+  flex: 0 0 auto;
+  width: min(100%, 320px);
+  margin: 6px auto 0;
+  padding: 10px 12px;
+  pointer-events: auto;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.35);
@@ -548,6 +564,14 @@ body:has(.ib2) #privacy-blur-btn {
 }
 .ib2-globe-legend__empty {
   margin: 0;
+}
+.ib2-globe-legend__demo {
+  margin: 0 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a3a3a3;
 }
 .ib2-flag__code {
   display: inline-grid;
@@ -1157,14 +1181,21 @@ body:has(.ib2) #privacy-blur-btn {
     row-gap: 0;
     padding: 22px 20px 0;
   }
+  .ib2-hero__globe-wrap {
+    width: 100%;
+    height: auto;
+    padding-bottom: 8px;
+  }
   .ib2-hero__globe {
     width: 100%;
-    height: 320px;
+    height: 280px;
+    max-height: 280px;
     justify-content: center;
     align-items: flex-end;
   }
   .ib2-globe {
-    width: min(88%, 360px);
+    width: min(78%, 300px);
+    max-height: 300px;
     margin: 0 auto -2%;
   }
   .ib2-day,
