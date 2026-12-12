@@ -279,6 +279,11 @@
       window.location.href = url;
       return;
     }
+    const _navPathEarly = new URL(url, window.location.origin).pathname || "/";
+    if (_navPathEarly === "/accounts") {
+      window.location.href = url;
+      return;
+    }
     if (!appContent) { window.location.href = url; return; }
 
     // Cancela navegação SPA anterior (evita sidebar "travada" com fetch pendurado).

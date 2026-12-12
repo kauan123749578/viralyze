@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Adicionar conta — zayonflow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/login.css?v=13" />
+{% endblock %}
 {% block content %}
 <div class="page-header">
   <h2>Adicionar conta</h2>
@@ -107,18 +110,15 @@
 </div>
 </div>
 
-<aside class="accounts-connect-showcase" aria-hidden="true">
-  <div class="accounts-connect-showcase__inner">
-    <div class="accounts-connect-showcase__glow"></div>
-    <img src="/static/logo-star.svg?v=1" alt="" class="accounts-connect-showcase__logo" width="160" height="160">
-    <p class="accounts-connect-showcase__brand">zayonflow</p>
-    <p class="accounts-connect-showcase__tag muted">Automação Instagram · API oficial Meta</p>
-  </div>
-</aside>
+{% include "partials/auth_visual.html" %}
 </div>
 
 <p class="muted" style="font-size:13px">
   Quer ver as contas já conectadas? Acesse
   <a href="/accounts/connected" data-nav="/accounts/connected">Contas conectadas</a>.
 </p>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/login-fx.js?v=10"></script>
 {% endblock %}

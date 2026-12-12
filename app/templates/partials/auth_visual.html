@@ -1,0 +1,48 @@
+{# Mesmo cenário visual da tela de login (login.css + login-fx.js) #}
+<aside class="auth-visual auth-visual--embed" aria-hidden="true">
+  <div class="auth-visual__base"></div>
+  <div class="auth-visual__grid"></div>
+  <div class="auth-visual__grain"></div>
+  <div class="auth-visual__vignette"></div>
+  <div class="auth-visual__halo" id="auth-halo"></div>
+
+  <div class="auth-logo-stage" id="auth-logo-stage">
+    <canvas class="auth-orbit" id="auth-orbit" width="640" height="640"></canvas>
+  </div>
+  <canvas class="auth-dust" id="auth-dust" width="800" height="1200"></canvas>
+
+  <div class="auth-visual__top">
+    <span class="auth-mark" aria-hidden="true" title="zayonflow">
+      <svg class="auth-mark__star" viewBox="0 0 64 64" width="26" height="26" role="img">
+        <defs>
+          <clipPath id="auth-mark-clip">
+            <path d="M32 4
+              C34.2 22 42 30 60 32
+              C42 34 34.2 42 32 60
+              C29.8 42 22 34 4 32
+              C22 30 29.8 22 32 4Z"/>
+          </clipPath>
+          <pattern id="auth-mark-dots" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+            <circle cx="1.1" cy="1.1" r="0.85" fill="#fff"/>
+          </pattern>
+          <radialGradient id="auth-mark-glow" cx="38%" cy="32%" r="65%">
+            <stop offset="0%" stop-color="#fff" stop-opacity="1"/>
+            <stop offset="55%" stop-color="#d8d8d8" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#8a8a8a" stop-opacity="0.75"/>
+          </radialGradient>
+        </defs>
+        <path d="M32 4
+          C34.2 22 42 30 60 32
+          C42 34 34.2 42 32 60
+          C29.8 42 22 34 4 32
+          C22 30 29.8 22 32 4Z"
+          fill="url(#auth-mark-glow)" opacity="0.35"/>
+        <g clip-path="url(#auth-mark-clip)">
+          <rect width="64" height="64" fill="url(#auth-mark-dots)"/>
+        </g>
+      </svg>
+    </span>
+    <span class="auth-visual__brand-text">zayonflow</span>
+  </div>
+  <p class="auth-visual__tagline">Seus reels<br>no automático.</p>
+</aside>

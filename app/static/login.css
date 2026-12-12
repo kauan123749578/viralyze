@@ -518,3 +518,31 @@ html, body {
     animation: none !important;
   }
 }
+
+/* Visual do login embutido (Adicionar conta) */
+.auth-visual--embed {
+  min-height: min(calc(100dvh - 200px), 680px);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 1100px) {
+  .accounts-connect-layout {
+    grid-template-columns: 1fr;
+  }
+  .accounts-connect-layout .auth-visual--embed {
+    order: -1;
+    min-height: min(44vh, 340px);
+    border-radius: 16px;
+  }
+  .auth-visual--embed .auth-visual__tagline {
+    font-size: clamp(1.65rem, 7vw, 2.15rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .accounts-connect-layout .auth-visual--embed {
+    min-height: min(38vh, 280px);
+  }
+}
