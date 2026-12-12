@@ -209,6 +209,60 @@
   let navAbort = null;
   let navInFlight = null;
 
+  function syncTopbarFromPartial(doc) {
+    const pairs = [
+      [".topbar-left", ".topbar-left"],
+      [".topbar-center", ".topbar-center"],
+    ];
+    pairs.forEach(([sel]) => {
+      const remote = doc.querySelector(sel);
+      const local = document.querySelector(sel);
+      if (remote && local) local.innerHTML = remote.innerHTML;
+    });
+  }
+
+  function ensureStylesFromPartial(doc) {
+    doc.querySelectorAll("head link[rel='stylesheet']").forEach((link) => {
+      const href = link.getAttribute("href");
+      if (!href) return;
+      const exists = [...document.querySelectorAll("head link[rel='stylesheet']")].some(
+        (l) => l.getAttribute("href") === href
+      );
+      if (exists) return;
+      const el = document.createElement("link");
+      el.rel = "stylesheet";
+      el.href = href;
+      document.head.appendChild(el);
+    });
+  }
+
+  function runIb2DashboardBoot(root) {
+    const scope = root || document.getElementById("app-content") || document;
+    if (!scope.querySelector || !scope.querySelector(".ib2")) return;
+    const nodes = scope.querySelectorAll(".ib2 [data-count-up]");
+    if (!nodes.length) return;
+    function easeOut(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+    nodes.forEach((el) => {
+      const to = parseFloat(el.getAttribute("data-to") || "0");
+      const decimals = parseInt(el.getAttribute("data-decimals") || "0", 10);
+      const dur = 900;
+      const t0 = performance.now();
+      function tick(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const v = to * easeOut(p);
+        el.textContent = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  document.addEventListener("ib:page", () => {
+    runIb2DashboardBoot(document.getElementById("app-content") || document);
+  });
+
   async function navigateTo(url, push = true) {
     // Em "Ver como", força reload completo para todas as abas usarem o usuário alvo.
     if (document.body.classList.contains("is-view-as")) {
@@ -256,9 +310,21 @@
         }
         const newContent = doc.getElementById("app-content");
         if (!newContent) throw new Error("missing-app-content");
+        const navPath = new URL(url, window.location.origin).pathname || "/";
+        const dashHtml = newContent.innerHTML.trim();
+        if (
+          (navPath === "/" && !newContent.querySelector(".ib2")) ||
+          (navPath === "/" && !dashHtml)
+        ) {
+          window.location.href = url;
+          return;
+        }
         // Só aplica se esta ainda for a navegação vigente.
         if (abort && navAbort !== abort) return;
+        ensureStylesFromPartial(doc);
+        syncTopbarFromPartial(doc);
         appContent.innerHTML = newContent.innerHTML;
+        void appContent.offsetHeight;
         delete document.body.dataset.pageAccountsConnected;
         delete document.body.dataset.pageVault;
         delete document.body.dataset.pageCommentsReply;
@@ -281,6 +347,7 @@
         if (push) history.pushState({ url }, "", url);
         setActiveNav(new URL(url, window.location.origin).pathname);
         initPage(appContent);
+        document.dispatchEvent(new CustomEvent("ib:page"));
         closeDrawer();
         sidebar?.classList.remove("mobile-open");
       } catch (err) {
@@ -4090,9 +4157,10 @@
         initStoryMetaLinkHint();
         initAutomationPlaylistUploads();
       }
-      if (document.getElementById("dashActivityCard")) {
+      if (document.getElementById("dashActivityCard") || document.querySelector(".ib2")) {
         initOgDashboard();
         if (typeof window.initDashGlobe === "function") window.initDashGlobe();
+        else if (typeof window.initDashHeroFx === "function") window.initDashHeroFx();
       }
       if (document.getElementById("calendar-grid")) initCalendarPicker();
       if (document.querySelector("[data-calendar-times]")) initCalendarTimes();

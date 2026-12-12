@@ -1669,6 +1669,8 @@ tr.is-hidden-folder { display: none; }
 .auth-method-chip:has(input:checked) .auth-method-chip-desc { color: #F5E6A8; }
 .form-card:has(input[name="auth_method"][value="meta"]:checked) #non-meta-fields { display: none; }
 .form-card:has(input[name="auth_method"][value="meta"]:checked) #meta-wrap { display: block; }
+/* Página só Meta (sem radios auth_method) */
+.form-card--connect #meta-wrap { display: block; }
 
 .form-card--connect {
   margin-bottom: 24px;
@@ -1980,10 +1982,6 @@ tr.is-hidden-folder { display: none; }
 .drawer-logout .lucide { width: 16px; height: 16px; }
 
 .content-loading { opacity: 0.5; pointer-events: none; transition: opacity 0.2s; }
-#app-content {
-  contain: layout style;
-  transform: translateZ(0);
-}
 
 /* Modal 2FA */
 .modal-overlay {
