@@ -1,0 +1,14 @@
+---
+description: Ao terminar uma tarefa com mudanças no repo, fazer commit e push
+alwaysApply: true
+---
+
+# Commit e push ao concluir
+
+Quando o usuário pedir uma alteração de código/UI e a tarefa estiver **concluída**:
+
+1. Fazer **commit** apenas dos arquivos relevantes à tarefa (não incluir `.env`, credenciais, dumps locais ou `scripts/` de automação não solicitados).
+2. Fazer **push** para `origin` na branch em uso (em geral `main`), para o deploy no Railway atualizar.
+3. Mensagem de commit no estilo do repo: prefixo `ui:`, `fix:`, etc. + frase curta do porquê.
+
+Não deixar a tarefa “pronta só local” sem push, salvo se o push falhar (reportar o erro) ou o usuário pedir explicitamente para não publicar.
