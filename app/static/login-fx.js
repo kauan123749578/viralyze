@@ -11,6 +11,8 @@
   canvas.dataset.fx = "1";
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* login e cadastro: a estrela acompanha o tamanho do palco, sem o teto de 480px */
+  const fluid = !!canvas.closest("[data-star-fluid]");
   const embed = visual && visual.classList.contains("auth-visual--embed");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const mobile = window.matchMedia("(max-width: 900px)").matches;
@@ -51,7 +53,9 @@
     const size = Math.min(W, H) * 0.92;
     starPath = buildStarPath(cx, cy, size);
 
-    const step = embed ? (mobile ? 7.2 : 5.4) : (mobile ? 4.2 : 3.15);
+    /* no modo fluido, a malha cresce junto: mesmo desenho em qualquer tamanho */
+    const k = fluid ? W / (mobile ? 280 : 480) : 1;
+    const step = (embed ? (mobile ? 7.2 : 5.4) : (mobile ? 4.2 : 3.15)) * k;
     const hit = document.createElement("canvas").getContext("2d");
     dots = [];
     if (!hit) return;
@@ -80,7 +84,7 @@
           x: px,
           y: py,
           base: 0.22 + lit * 0.55 + edge * 0.2,
-          r: 0.75 + lit * 0.85,
+          r: (0.75 + lit * 0.85) * k,
           phase: (px * 0.07 + py * 0.05) % (Math.PI * 2),
         });
       }
@@ -160,7 +164,7 @@
   }
 
   function initDust() {
-    if (!dustCanvas || reduce || embed) return;
+    if (!dustCanvas || embed || (reduce && !fluid)) return;
     dustCtx = dustCanvas.getContext("2d", { alpha: true });
     if (!dustCtx || !visual) return;
     const rect = visual.getBoundingClientRect();
@@ -201,7 +205,8 @@
 
   function resize() {
     const stage = canvas.parentElement;
-    const css = Math.max(240, Math.min(stage ? stage.clientWidth : 480, 480));
+    const width = stage ? stage.clientWidth : 480;
+    const css = fluid ? Math.max(120, width) : Math.max(240, Math.min(width, 480));
     W = css;
     H = css;
     canvas.style.width = css + "px";
@@ -211,15 +216,17 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     rebuildDots();
     initDust();
+    if (reduce && fluid) drawDust(0); // poeira parada
   }
 
-  function drawDust() {
+  /* f = quadros de 60 Hz decorridos: mesma velocidade em 60, 120 e 144 Hz */
+  function drawDust(f) {
     if (!dustCtx || !stars.length) return;
     dustCtx.clearRect(0, 0, dustW, dustH);
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
-      s.tw += s.tws;
-      s.rot += s.tws * 0.15;
+      s.tw += s.tws * f;
+      s.rot += s.tws * 0.15 * f;
 
       if (mouse.active) {
         const dx = s.x - mouse.x;
@@ -227,15 +234,16 @@
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
         if (dist < 140) {
           const force = (1 - dist / 140) * 0.35;
-          s.vx += (dx / dist) * force * 0.15;
-          s.vy += (dy / dist) * force * 0.15;
+          s.vx += (dx / dist) * force * 0.15 * f;
+          s.vy += (dy / dist) * force * 0.15 * f;
         }
       }
 
-      s.vx *= 0.985;
-      s.vy *= 0.985;
-      s.x += s.vx + Math.sin(s.tw) * s.drift;
-      s.y += s.vy + Math.cos(s.tw * 0.85) * s.drift * 0.75;
+      const damp = Math.pow(0.985, f);
+      s.vx *= damp;
+      s.vy *= damp;
+      s.x += (s.vx + Math.sin(s.tw) * s.drift) * f;
+      s.y += (s.vy + Math.cos(s.tw * 0.85) * s.drift * 0.75) * f;
 
       if (s.x < -8) s.x = dustW + 8;
       if (s.x > dustW + 8) s.x = -8;
@@ -286,7 +294,7 @@
       ctx.fill();
     }
 
-    if (!reduce && !embed) drawDust();
+    if (!reduce && !embed) drawDust(dt * 60);
     if (!embed) requestAnimationFrame(draw);
   }
 

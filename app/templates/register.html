@@ -1,3 +1,4 @@
+{% from "partials/auth_icons.html" import icon %}
 <!doctype html>
 <html lang="pt-br">
 <head>
@@ -11,28 +12,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/login.css?v=24" />
+  <link rel="stylesheet" href="/static/auth-scene.css?v=1" />
   <meta name="csrf-token" content="{{ csrf_token or request.session.get('csrf_token', '') }}" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#060608" />
 </head>
-<body class="auth-body">
+<body class="auth-body auth-scene">
   <div class="auth-shell">
-    <aside class="auth-visual" aria-hidden="true">
-      <div class="auth-visual__base"></div>
-      <div class="auth-visual__grid"></div>
-      <div class="auth-visual__grain"></div>
-      <div class="auth-visual__vignette"></div>
-      <div class="auth-visual__halo" id="auth-halo"></div>
-
-      <div class="auth-logo-stage" id="auth-logo-stage">
-        <canvas class="auth-orbit" id="auth-orbit" width="640" height="640"></canvas>
-      </div>
-      <canvas class="auth-dust" id="auth-dust" width="800" height="1200"></canvas>
-
-      {% include "partials/auth_visual_identity.html" %}
-    </aside>
+    {% include "partials/auth_scene.html" %}
 
     <main class="auth-panel">
-      <div class="auth-panel__glow" aria-hidden="true"></div>
+      <svg class="as-curve" viewBox="0 0 62 660" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M28 0C45 60 58 120 58 190C58 300 4 400 4 510C4 570 13 620 20 660H62V0Z"/></svg>
       <div class="auth-panel__inner">
         <header class="auth-header">
           <h1>Criar conta</h1>
@@ -47,18 +36,19 @@
 
           <label class="auth-field">
             <span class="auth-field__label">Gmail</span>
-            <input type="email" name="email" required autofocus autocomplete="email"
-                   placeholder="seu@gmail.com" pattern=".+@gmail\.com">
+            <span class="as-input">{{ icon("mail") }}<input type="email" name="email" required autofocus autocomplete="email"
+                   placeholder="seu@gmail.com" pattern=".+@gmail\.com"></span>
           </label>
 
           <label class="auth-field">
             <span class="auth-field__label">Usuário</span>
-            <input type="text" name="username" required minlength="3" autocomplete="username" placeholder="escolha um usuário">
+            <span class="as-input">{{ icon("user") }}<input type="text" name="username" required minlength="3" autocomplete="username" placeholder="escolha um usuário"></span>
           </label>
 
           <div class="auth-field">
             <span class="auth-field__label">Senha</span>
             <div class="auth-password">
+              {{ icon("lock") }}
               <input type="password" name="password" id="reg-password" required minlength="8" autocomplete="new-password" placeholder="mín. 8 caracteres">
               <button type="button" class="auth-password__toggle" data-toggle-password="reg-password" aria-pressed="false">Mostrar</button>
             </div>
@@ -67,6 +57,7 @@
           <div class="auth-field">
             <span class="auth-field__label">Confirmar senha</span>
             <div class="auth-password">
+              {{ icon("lock") }}
               <input type="password" name="password_confirm" id="reg-password-confirm" required minlength="8" autocomplete="new-password" placeholder="repita a senha">
               <button type="button" class="auth-password__toggle" data-toggle-password="reg-password-confirm" aria-pressed="false">Mostrar</button>
             </div>
@@ -74,7 +65,7 @@
 
           <button type="submit" class="auth-submit">
             Começar grátis
-            <span aria-hidden="true">?</span>
+            <span aria-hidden="true">{{ icon("arrow") }}</span>
           </button>
         </form>
 
@@ -83,7 +74,8 @@
     </main>
   </div>
 
-  <script src="/static/login-fx.js?v=14"></script>
+  <script src="/static/login-fx.js?v=16"></script>
+  <script src="/static/auth-scene.js?v=1"></script>
   <script>
     (function () {
       async function buildFp() {
