@@ -63,22 +63,12 @@ html:has(.auth-scene), .auth-scene { background: #060608; }
 }
 .as-badge svg { width: 46%; height: 46%; }
 
+/* textura pontilhada original (login.css) nas duas linhas; aqui só muda o encaixe */
 .auth-scene .auth-visual__tagline {
   max-width: none;
+  padding-bottom: .1em;
   font-size: clamp(2rem, 3.75vw, 3.9rem); /* cabe antes da curva em qualquer largura */
-  background: none;
-  color: #fff;
-  -webkit-text-fill-color: #fff;
   white-space: nowrap;
-}
-.as-dotted {
-  display: inline-block;
-  padding: 0 .06em .1em 0;
-  background: #6e6e6e radial-gradient(circle, #f2f2f2 .85px, transparent .95px) 0 0 / 3px 3px;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
 }
 
 /* —— Painel branco —— */
