@@ -1,4 +1,4 @@
-/* Login e cadastro: painel preto com estrela e órbita + formulário branco com borda curva.
+/* Login e cadastro: painel preto com estrela e anéis + formulário branco com borda curva.
    Carregado depois de login.css, que continua servindo as outras telas. */
 html:has(.auth-scene), .auth-scene { background: #060608; }
 .auth-scene { overflow-x: clip; }
@@ -25,6 +25,7 @@ html:has(.auth-scene), .auth-scene { background: #060608; }
   flex: 1;
   place-items: center;
   min-height: 0;
+  margin-top: -40px; /* a ponta da estrela sobe ao lado da logo */
   container-type: size;
 }
 .as-stage {
@@ -32,7 +33,7 @@ html:has(.auth-scene), .auth-scene { background: #060608; }
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
 }
-.auth-scene .auth-visual__halo { top: 50%; width: 92%; height: 92%; }
+.auth-scene .auth-visual__halo { top: 50%; z-index: 2; width: 100%; height: 100%; }
 .as-ring {
   position: absolute;
   inset: 0;
@@ -41,27 +42,9 @@ html:has(.auth-scene), .auth-scene { background: #060608; }
   border-radius: 50%;
 }
 .as-ring--inner { inset: 23%; border-color: rgba(255, 255, 255, .11); }
-.as-star { position: absolute; inset: 0; z-index: 3; }
-
-.as-badge {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 2;
-  display: grid;
-  width: 58px;
-  height: 58px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, .25);
-  border-radius: 17px;
-  opacity: 0; /* auth-scene.js posiciona e revela */
-  background: rgba(255, 255, 255, .1);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: #fff;
-  will-change: transform, opacity;
-}
-.as-badge svg { width: 46%; height: 46%; }
+.as-cover, .as-star { position: absolute; inset: -8%; }
+.as-cover { z-index: 1; width: 116%; height: 116%; fill: #060608; stroke: #060608; stroke-width: .8; }
+.as-star { z-index: 3; }
 
 /* textura pontilhada original (login.css) nas duas linhas; aqui só muda o encaixe */
 .auth-scene .auth-visual__tagline {
@@ -129,7 +112,7 @@ html:has(.auth-scene), .auth-scene { background: #060608; }
     gap: 8px;
   }
   .auth-scene .auth-visual__tagline { font-size: clamp(1.3rem, 7vw, 2.15rem); }
-  .as-badge { width: 40px; height: 40px; border-radius: 12px; }
+  .as-area { margin-top: -14px; }
   .as-curve { display: none; }
   .auth-scene .auth-panel { border-top: 0; }
   .auth-scene .auth-field input { font-size: 16px; } /* evita o zoom automático do iPhone */
