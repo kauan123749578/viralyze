@@ -25,7 +25,8 @@ from app.utils.invite_codes import (
 )
 from app.utils.mail import email_configured, send_signup_approved_email
 from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
-from app.utils.timezone import BRT
+from app.utils.timezone import BRT, to_brt
+from app.utils.trial import trial_or_plan_expired
 from core.database import get_db
 from models.models import (
     Automation,
@@ -115,6 +116,7 @@ def _count_by_user(db: Session, column, user_col, *where) -> dict[int, int]:
 
 
 def _last_admin_payments(db: Session, user_ids: list[int]) -> dict[int, PlanPayment]:
+    """Última cobrança de plano por usuário; uma paga vale mais que um PIX novo em aberto."""
     if not user_ids:
         return {}
     ranked = (
@@ -122,10 +124,18 @@ def _last_admin_payments(db: Session, user_ids: list[int]) -> dict[int, PlanPaym
             PlanPayment.id,
             func.row_number().over(
                 partition_by=PlanPayment.user_id,
-                order_by=(PlanPayment.created_at.desc(), PlanPayment.id.desc()),
+                order_by=(
+                    PlanPayment.paid.desc(),
+                    func.coalesce(PlanPayment.paid_at, PlanPayment.created_at).desc(),
+                    PlanPayment.id.desc(),
+                ),
             ).label("position"),
         )
-        .where(PlanPayment.user_id.in_(user_ids), ~PlanPayment.external_id.startswith("admin-"))
+        .where(
+            PlanPayment.user_id.in_(user_ids),
+            ~PlanPayment.external_id.startswith("admin-"),
+            ~PlanPayment.plan_id.startswith("extra-"),
+        )
         .subquery()
     )
     return {
@@ -134,6 +144,37 @@ def _last_admin_payments(db: Session, user_ids: list[int]) -> dict[int, PlanPaym
             select(PlanPayment).join(ranked, ranked.c.id == PlanPayment.id).where(ranked.c.position == 1)
         )
     }
+
+
+def _payment_view(u: User, payment: PlanPayment | None) -> dict[str, str]:
+    """Situação de pagamento exibida no painel. state alimenta o filtro: paid, unpaid ou none."""
+
+    def view(state: str, label: str, tone: str = "", detail: str = "", title: str = "") -> dict[str, str]:
+        return {"state": state, "label": label, "tone": tone, "detail": detail, "title": title}
+
+    if _is_owner(u) or u.is_admin:
+        return view("none", "—")
+
+    amount = f"R$ {payment.amount.replace('.', ',')}" if payment and payment.amount else ""
+    expired = trial_or_plan_expired(u)
+    plan_id = u.plan_id or "free"
+    if plan_id in PAID_PLAN_IDS:
+        if expired:
+            return view("unpaid", "Vencido", "red", "renovação pendente")
+        if payment and payment.paid and payment.plan_id == plan_id:
+            paid_at = to_brt(payment.paid_at or payment.created_at, "%d/%m/%Y")
+            return view("paid", "Pago", "green", f"{amount} · {paid_at}" if amount else paid_at)
+        return view("paid", "Pago", "green", "via admin", "Plano liberado pelo painel, sem cobrança registrada no checkout")
+
+    if payment and not payment.paid:
+        expires_at = payment.expires_at
+        if expires_at and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=dt.timezone.utc)
+        waiting = payment.status in ("pending", "card_pending") and (
+            expires_at is None or expires_at > dt.datetime.now(dt.timezone.utc)
+        )
+        return view("unpaid", "Pendente" if waiting else "Não pago", "amber" if waiting else "", amount)
+    return view("none", "Teste vencido" if expired else "Grátis")
 
 
 @router.get("")
@@ -227,11 +268,8 @@ def admin_dashboard(
     last_pay_by_user = _last_admin_payments(db, [u.id for u in candidates]) if payment else {}
     filtered = []
     for u in candidates:
-        last_payment = last_pay_by_user.get(u.id)
-        if payment:
-            payment_state = "none" if last_payment is None else "paid" if last_payment.paid else "unpaid"
-            if payment != payment_state:
-                continue
+        if payment and payment != _payment_view(u, last_pay_by_user.get(u.id))["state"]:
+            continue
         for t in ADMIN_TABS:
             if _admin_tab_match(t, u):
                 tab_counts[t] += 1
@@ -262,7 +300,7 @@ def admin_dashboard(
             "ig_count": ig_counts.get(u.id, 0),
             "auto_count": auto_counts.get(u.id, 0),
             "limit": resolve_account_limit(u),
-            "last_payment": last_pay_by_user.get(u.id),
+            "payment": _payment_view(u, last_pay_by_user.get(u.id)),
             "email_fail_count": email_fail_by_user.get(u.id, 0),
         }
         for u in page_users
@@ -360,7 +398,6 @@ def manage_user_fragment(
     admin: User = Depends(get_admin_user),
 ):
     from app.billing.plans import PLANS
-    from app.utils.trial import trial_or_plan_expired
 
     target = _require_visible(admin, db.get(User, user_id))
     if target.is_demo or not _admin_can_moderate(admin, target):
@@ -375,11 +412,13 @@ def manage_user_fragment(
         values.update(accounts=accounts, ig_count=len(accounts))
         template = "partials/admin_manage_accounts.html"
     else:
+        payment = _last_admin_payments(db, [target.id]).get(target.id)
         values.update(
             admin=admin,
             plans=PLANS,
             ig_count=db.scalar(select(func.count()).select_from(accounts_query.subquery())) or 0,
-            payment=_last_admin_payments(db, [target.id]).get(target.id),
+            payment=payment,
+            payment_view=_payment_view(target, payment),
             subscription_status="Expirada" if trial_or_plan_expired(target) else "Vigente" if target.plan_paid_until else "Sem vencimento registrado",
         )
         template = "partials/admin_manage_content.html"

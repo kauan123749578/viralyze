@@ -2,7 +2,7 @@
 {% block title %}Painel Admin — ZayonFlow{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74">
-<link rel="stylesheet" href="/static/admin.css?v=1">
+<link rel="stylesheet" href="/static/admin.css?v=2">
 <link rel="stylesheet" href="/static/admin-manage.css?v=1">
 {% endblock %}
 {% block content %}
@@ -297,8 +297,8 @@
         <label>Status da conta
           <select name="account_status"><option value="">Todos</option><option value="active"{% if filters.account_status == 'active' %} selected{% endif %}>Ativo</option><option value="inactive"{% if filters.account_status == 'inactive' %} selected{% endif %}>Inativo</option></select>
         </label>
-        <label>Último pagamento
-          <select name="payment"><option value="">Todos</option>{% for value, label in [('paid', 'Pago'), ('unpaid', 'Não pago'), ('none', 'Sem registro')] %}<option value="{{ value }}"{% if filters.payment == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <label>Pagamento
+          <select name="payment"><option value="">Todos</option>{% for value, label in [('paid', 'Pago'), ('unpaid', 'Pendente ou vencido'), ('none', 'Grátis')] %}<option value="{{ value }}"{% if filters.payment == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </label>
         <label>Data de cadastro <input type="date" name="registered" value="{{ filters.registered }}"></label>
         <label>Ordenar
@@ -350,14 +350,8 @@
             {% endif %}
           </td>
           <td class="og-muted">
-            {% if row.last_payment %}
-              {% if row.last_payment.paid %}
-              <span class="ad-badge ad-badge-green">pago</span>
-              {% else %}
-              <span class="ad-badge">{{ row.last_payment.status }}</span>
-              {% endif %}
-              <div style="font-size:11px;opacity:.7">R$ {{ row.last_payment.amount }}</div>
-            {% else %}—{% endif %}
+            {% if row.payment.label == '—' %}—{% else %}<span class="ad-badge{% if row.payment.tone %} ad-badge-{{ row.payment.tone }}{% endif %}"{% if row.payment.title %} title="{{ row.payment.title }}"{% endif %}>{{ row.payment.label }}</span>{% endif %}
+            {% if row.payment.detail %}<div style="font-size:11px;opacity:.7">{{ row.payment.detail }}</div>{% endif %}
             {% if u.must_set_password %}
             <div><span class="ad-badge">aguardando senha</span></div>
             {% endif %}

@@ -72,6 +72,7 @@ body.premium-app .shark-content:has(.admin-ops) { background-color: #060608; }
 .admin-ops .ad-danger:hover { background: #2a151a; }
 .ad-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; line-height: 1.5; color: #d4d4d8; background: #202027; font-size: .6875rem; }
 .admin-ops .ad-badge-green { color: var(--ad-green); background: #10271a; }
+.admin-ops .ad-badge-amber { color: #fbbf24; background: #2b2110; }
 .admin-ops .ad-badge-red { color: #f87171; background: #2d151b; }
 .ad-users-head { padding: 12px 15px; border-bottom: 1px solid var(--ad-border); }
 .ad-users-head h2 svg { color: #e4e4e7; }

@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.main import app
+from app.routes.admin import _last_admin_payments, _payment_view
 from app.routes.dashboard import _top_platform_players, _viewer_rank_entry
 from app.security import hash_password
 from core.database import SessionLocal, init_db
@@ -115,3 +116,42 @@ def test_admin_filters_and_demo_isolation():
             assert response.headers["location"] == "/admin?ok=ban"
         with SessionLocal() as db:
             assert not db.get(User, paid_id).is_active
+
+
+def test_admin_payment_states():
+    init_db()
+    now = dt.datetime.now(dt.timezone.utc)
+    future, past = now + dt.timedelta(days=20), now - dt.timedelta(days=1)
+
+    def pay(name, plan="creator", paid=False, **extra):
+        return PlanPayment(
+            external_id=f"paystate-{name}", plan_id=plan, amount="199.90",
+            status="paid" if paid else "pending", paid=paid, **extra,
+        )
+
+    cases = {
+        # plano liberado pelo painel, sem checkout
+        "manual": ("creator", future, [], ("paid", "Pago", "via admin")),
+        # PIX novo em aberto não esconde o pagamento feito
+        "renewing": ("creator", future, [
+            pay("r1", paid=True, paid_at=dt.datetime(2026, 12, 20, 15, tzinfo=dt.timezone.utc),
+                created_at=now - dt.timedelta(days=6)),
+            pay("r2", created_at=now),
+        ], ("paid", "Pago", "R$ 199,90 · 20/12/2026")),
+        # contas extras não contam como pagamento do plano
+        "extra": ("creator", future, [pay("e1", plan="extra-2", paid=True)], ("paid", "Pago", "via admin")),
+        "late": ("creator", past, [pay("l1", paid=True)], ("unpaid", "Vencido", "renovação pendente")),
+        "waiting": ("free", future, [pay("w1", expires_at=future)], ("unpaid", "Pendente", "R$ 199,90")),
+        "abandoned": ("free", future, [pay("a1", expires_at=past)], ("unpaid", "Não pago", "R$ 199,90")),
+        "trial": ("free", future, [], ("none", "Grátis", "")),
+        "trial_over": ("free", past, [], ("none", "Teste vencido", "")),
+    }
+    with SessionLocal() as db:
+        for name, (plan, until, payments, expected) in cases.items():
+            user = User(username=f"paystate_{name}", password_hash="unused", plan_id=plan, plan_paid_until=until)
+            user.plan_payments = payments
+            db.add(user)
+            db.flush()
+            view = _payment_view(user, _last_admin_payments(db, [user.id]).get(user.id))
+            assert (view["state"], view["label"], view["detail"]) == expected, name
+        db.rollback()

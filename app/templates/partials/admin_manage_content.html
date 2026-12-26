@@ -58,11 +58,8 @@
         <div><i data-lucide="wallet" aria-hidden="true"></i><div><dt>Plano atual</dt><dd class="aum-accent">{{ user_plan_label(target) }}</dd></div></div>
         <div><i data-lucide="calendar" aria-hidden="true"></i><div><dt>Ciclo do último pagamento</dt><dd>{% if payment and payment.cycle in ('m', 'a') %}{{ 'Anual (365 dias)' if payment.cycle == 'a' else 'Mensal (30 dias)' }}{% else %}—{% endif %}</dd></div></div>
         <div><i data-lucide="instagram" aria-hidden="true"></i><div><dt>Limite de contas IG</dt><dd>{{ meter() }}</dd></div></div>
-        <div><i data-lucide="circle-check" aria-hidden="true"></i><div><dt>Último pagamento</dt><dd>
-          {% if payment %}
-            <span class="ad-badge{% if payment.paid %} ad-badge-green{% endif %}">{{ 'Pago' if payment.paid else payment.status }}</span>
-            {% if payment.paid and payment.amount %} R$ {{ payment.amount|replace('.', ',') }}{% endif %}
-          {% else %}Sem registro{% endif %}
+        <div><i data-lucide="circle-check" aria-hidden="true"></i><div><dt>Pagamento</dt><dd>
+          {% if payment_view.label == '—' %}—{% else %}<span class="ad-badge{% if payment_view.tone %} ad-badge-{{ payment_view.tone }}{% endif %}"{% if payment_view.title %} title="{{ payment_view.title }}"{% endif %}>{{ payment_view.label }}</span>{% endif %}{% if payment_view.detail %} {{ payment_view.detail }}{% endif %}
         </dd></div></div>
       </dl>
     </aside>
