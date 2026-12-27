@@ -1008,6 +1008,58 @@ def _postgres_migrate(bind=None) -> None:
             for tname, cols in by_table.items():
                 _add_columns_safe(conn, tname, cols)
 
+        # Aquecimento/aquecer-contas removido do produto (código já fora desde
+        # commit anterior). Limpa o que sobrou no schema: tabelas e colunas
+        # ficam órfãs, sem FK/leitura — drop seguro, uma vez, com lock curto.
+        def _drop_table_safe(conn, table: str) -> None:
+            if not _table_exists(conn, table):
+                return
+            conn.execute(text("SET LOCAL lock_timeout = '3000ms'"))
+            try:
+                conn.execute(text("SAVEPOINT sp_drop_table"))
+                conn.execute(text(f"DROP TABLE {table}"))
+                conn.execute(text("RELEASE SAVEPOINT sp_drop_table"))
+                log.info("migrate: dropped table %s (aquecimento removido)", table)
+            except Exception as exc:
+                log.warning("migrate: skip DROP TABLE %s — %s", table, exc)
+                try:
+                    conn.execute(text("ROLLBACK TO SAVEPOINT sp_drop_table"))
+                    conn.execute(text("RELEASE SAVEPOINT sp_drop_table"))
+                except Exception:
+                    pass
+
+        def _drop_columns_safe(conn, table: str, columns: list[str]) -> None:
+            if not _table_exists(conn, table):
+                return
+            existing = _column_names(conn, table)
+            present = [col for col in columns if col in existing]
+            if not present:
+                return
+            conn.execute(text("SET LOCAL lock_timeout = '3000ms'"))
+            for i, col in enumerate(present):
+                sp = f"sp_drop_col_{i}"
+                try:
+                    conn.execute(text(f"SAVEPOINT {sp}"))
+                    conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {col}"))
+                    conn.execute(text(f"RELEASE SAVEPOINT {sp}"))
+                    log.info("migrate: dropped %s.%s (aquecimento removido)", table, col)
+                except Exception as exc:
+                    log.warning("migrate: skip DROP COLUMN %s.%s — %s", table, col, exc)
+                    try:
+                        conn.execute(text(f"ROLLBACK TO SAVEPOINT {sp}"))
+                        conn.execute(text(f"RELEASE SAVEPOINT {sp}"))
+                    except Exception:
+                        pass
+
+        # warmup_logs antes de warmup_jobs (FK job_id -> warmup_jobs.id).
+        _drop_table_safe(conn, "warmup_logs")
+        _drop_table_safe(conn, "warmup_jobs")
+        _drop_columns_safe(
+            conn,
+            "instagram_accounts",
+            ["warmup_enabled", "warmup_days", "warmup_started_at"],
+        )
+
 def init_db() -> None:
     """Cria todas as tabelas (uso simples, sem Alembic).
 
