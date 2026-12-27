@@ -90,10 +90,10 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
 
 @pytest.mark.parametrize("every", [1, 2, 3, 4])
 def test_steady_rounds_draw_a_calm_line(every):
-    counts = [120 if hour % every == 0 else 0 for hour in range(27)]
+    counts = [120 if hour % every == 0 else 0 for hour in range(24 + dash._PACE_LEAD_HOURS)]
     pace = dash._smooth_hourly(counts)
     assert len(pace) == 24
-    assert max(pace[:21]) - min(pace[:21]) < 0.2
+    assert max(pace) - min(pace) < 0.2
     assert abs(pace[0] - 120 / every) < 0.2
     assert abs(pace[-1] - pace[0]) <= pace[0] * 0.2
     low, top = dash._chart_range(pace)
@@ -101,4 +101,13 @@ def test_steady_rounds_draw_a_calm_line(every):
 
 
 def test_empty_pace_starts_at_zero():
-    assert dash._chart_range(dash._smooth_hourly([0] * 27)) == (0, 4)
+    assert dash._chart_range(dash._smooth_hourly([0] * (24 + dash._PACE_LEAD_HOURS))) == (0, 4)
+
+
+def test_reels_chart_uses_observed_values_and_keeps_vertical_headroom():
+    counts = [60] * 29 + [84]
+    pace = dash._smooth_hourly(counts)
+    assert pace[-2:] == [60.0, 61.0]
+    low, top = dash._chart_range([54.5, 60, 64.5])
+    assert low < 54.5 < 64.5 < top
+    assert top - low <= 20

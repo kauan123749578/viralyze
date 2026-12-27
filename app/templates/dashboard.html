@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=93" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=94" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -96,8 +96,8 @@
         <div>
           <h2 class="og-card-title">Evolução dos Reels</h2>
           <p class="og-card-sub og-card-sub--caps">
-            {% if chart_days == 0 %}Ontem · média por hora
-            {% elif chart_days == 1 %}Últimas 24 horas · média por hora
+            {% if chart_days == 0 %}Ontem · média móvel de 7 h
+            {% elif chart_days == 1 %}Últimas 24 horas · média móvel de 7 h
             {% else %}Últimos {{ chart_days }} dias{% endif %}
           </p>
         </div>

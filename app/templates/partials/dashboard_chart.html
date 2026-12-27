@@ -11,8 +11,8 @@
     <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Evolução dos Reels, Reels publicados no período">
       <defs>
         <linearGradient id="ib2ChartFill" gradientUnits="userSpaceOnUse" x1="0" y1="45" x2="0" y2="195">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
-          <stop offset="55%" stop-color="#d4d4d8" stop-opacity="0.10"/>
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+          <stop offset="55%" stop-color="#d4d4d8" stop-opacity="0.07"/>
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
         </linearGradient>
       </defs>
@@ -22,8 +22,6 @@
       <line class="ib2-chart-grid" x1="0" y1="157.5" x2="700" y2="157.5"></line>
       <line class="ib2-chart-grid" x1="0" y1="195" x2="700" y2="195"></line>
       <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
-      <path class="ib2-chart-glow ib2-chart-glow--3" d="{{ R.chart_line_path }}"></path>
-      <path class="ib2-chart-glow ib2-chart-glow--2" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-glow ib2-chart-glow--1" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
       <line class="ib2-chart-hover" x1="0" y1="45" x2="0" y2="195" hidden></line>
@@ -47,7 +45,7 @@
       <strong class="ib2-chart-tooltip__time"></strong>
       <span class="ib2-chart-tooltip__row">Publicados <b></b></span>
       {% if R.period_key in ('today', 'yesterday') %}
-      <span class="ib2-chart-tooltip__row">Média por hora <b></b></span>
+      <span class="ib2-chart-tooltip__row">Média por hora (7 h) <b></b></span>
       {% endif %}
     </div>
   </div>

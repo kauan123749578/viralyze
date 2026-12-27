@@ -207,24 +207,16 @@ def _reels_metric_sums(
 
 # Médias de 2h, 3h e 4h combinadas: anula rodadas nesses intervalos, que virariam ondinhas.
 _PACE_WEIGHTS = (1, 3, 5, 6, 5, 3, 1)
-_PACE_LEAD_HOURS = 3
+_PACE_LEAD_HOURS = len(_PACE_WEIGHTS) - 1
 
 
 def _smooth_hourly(counts: list[int]) -> list[float]:
-    """Ritmo por hora sem o sobe-e-desce das rodadas.
-
-    Recebe 3 horas extras no começo e devolve len(counts) - 3 pontos.
-    """
+    """Média móvel ponderada das últimas sete horas observadas."""
     total = sum(_PACE_WEIGHTS)
-    out = [
-        sum(n * w for n, w in zip(counts[i - 3:i + 4], _PACE_WEIGHTS)) / total
-        for i in range(_PACE_LEAD_HOURS, len(counts) - 3)
+    return [
+        round(sum(n * w for n, w in zip(counts[i - _PACE_LEAD_HOURS : i + 1], _PACE_WEIGHTS)) / total, 1)
+        for i in range(_PACE_LEAD_HOURS, len(counts))
     ]
-    # As 3 últimas horas não têm futuro para a média: vão em linha até o ritmo recente.
-    recent = (sum(counts[-4:]) / 4 + sum(counts[-6:]) / 6) / 2
-    before = out[-1]
-    out += [before + (recent - before) * k / 3 for k in (1, 2, 3)]
-    return [round(value, 1) for value in out]
 
 
 def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
@@ -345,14 +337,16 @@ def _chart_range(values: list[float]) -> tuple[int, int]:
     peak = max(values, default=0)
     if peak < 8:
         return 0, _nice_chart_max(math.ceil(peak))
-    spread = max(peak - min(values), peak * 0.4)
-    low = max(0, min(values) - spread * 0.4)
-    step = max(1, math.ceil((peak - low) / 4))
+    minimum = min(values)
+    padding = max(1, (peak - minimum) * 0.12, peak * 0.035)
+    low = max(0, minimum - padding)
+    upper = peak + padding
+    step = max(1, math.ceil((upper - low) / 4))
     while True:
         grain = 5 if step >= 10 else 1
         step = math.ceil(step / grain) * grain
         base = int(low // step) * step
-        if base + step * 4 >= peak:
+        if base + step * 4 >= upper:
             return base, base + step * 4
         step += 1
 
