@@ -588,6 +588,12 @@ body:has(.ib2) #privacy-blur-btn {
   display: block;
   overflow: visible;
 }
+.ib2-chart-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  vector-effect: non-scaling-stroke;
+}
 .ib2-chart-hover {
   stroke: rgba(255, 255, 255, 0.28);
   stroke-width: 1;

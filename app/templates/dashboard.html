@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=91" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=92" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -301,7 +301,9 @@
               <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
               {% if log.automation %} · {{ log.automation.name }}{% endif %}
             </strong>
-            <span>{{ (log.error or 'Falha')[:120] }}</span>
+            {% set friendly = friendly_error(log.error) if log.error else none %}
+            <span title="{{ friendly.text if friendly else '' }}">{{ friendly.title if friendly else 'Falha' }}</span>
+            {% if friendly and friendly.action %}<span class="og-timeline-hint">{{ friendly.action }}</span>{% endif %}
           </div>
           <span class="og-badge badge-red">Erro</span>
         </li>

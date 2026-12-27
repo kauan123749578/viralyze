@@ -598,7 +598,8 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
 .og-timeline-icon .lucide { width: 14px; height: 14px; }
 .og-timeline-body { flex: 1; min-width: 0; padding-top: 2px; }
 .og-timeline-body strong { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.og-timeline-body span { font-size: 10px; color: var(--og-muted); }
+.og-timeline-body span { font-size: 10px; color: var(--og-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.og-timeline-body .og-timeline-hint { font-size: 9px; opacity: 0.75; margin-top: 1px; }
 .og-timeline-badge { align-self: center; flex-shrink: 0; }
 
 .og-empty {
