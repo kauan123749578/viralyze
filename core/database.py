@@ -452,12 +452,6 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN followers_updated_at DATETIME"))
             if "profile_pic_url" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN profile_pic_url VARCHAR(1024)"))
-            if "warmup_enabled" not in acols:
-                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN warmup_enabled BOOLEAN DEFAULT 0"))
-            if "warmup_days" not in acols:
-                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN warmup_days INTEGER DEFAULT 7"))
-            if "warmup_started_at" not in acols:
-                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN warmup_started_at DATETIME"))
             if "encrypted_totp_secret" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN encrypted_totp_secret TEXT"))
             if "login_email" not in acols:
@@ -569,14 +563,6 @@ def _sqlite_migrate(bind=None) -> None:
             ncols = {c["name"] for c in insp.get_columns("app_notifications")}
             if "publish_log_id" not in ncols:
                 conn.execute(text("ALTER TABLE app_notifications ADD COLUMN publish_log_id INTEGER"))
-        if "warmup_jobs" in insp.get_table_names():
-            wcols = {c["name"] for c in insp.get_columns("warmup_jobs")}
-            if "duration_minutes" not in wcols:
-                conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN duration_minutes INTEGER DEFAULT 60"))
-            if "ends_at" not in wcols:
-                conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN ends_at DATETIME"))
-            if "comments_json" not in wcols:
-                conn.execute(text("ALTER TABLE warmup_jobs ADD COLUMN comments_json TEXT DEFAULT '[]'"))
         if "instagram_accounts" in insp.get_table_names():
             conn.execute(_MOVE_LEGACY_EXPIRED_ACCOUNTS)
 
@@ -867,9 +853,6 @@ def _postgres_migrate(bind=None) -> None:
                 ("followers_count", "INTEGER"),
                 ("followers_updated_at", "TIMESTAMPTZ"),
                 ("profile_pic_url", "VARCHAR(1024)"),
-                ("warmup_enabled", "BOOLEAN DEFAULT FALSE"),
-                ("warmup_days", "INTEGER DEFAULT 7"),
-                ("warmup_started_at", "TIMESTAMPTZ"),
                 ("encrypted_totp_secret", "TEXT"),
                 ("login_email", "VARCHAR(255)"),
                 ("folder_id", "INTEGER"),
@@ -939,15 +922,6 @@ def _postgres_migrate(bind=None) -> None:
             conn,
             "app_notifications",
             [("publish_log_id", "INTEGER")],
-        )
-        _add_columns_safe(
-            conn,
-            "warmup_jobs",
-            [
-                ("duration_minutes", "INTEGER DEFAULT 60"),
-                ("ends_at", "TIMESTAMPTZ"),
-                ("comments_json", "TEXT DEFAULT '[]'"),
-            ],
         )
         if _table_exists(conn, "account_notes"):
             _create_indexes_safe(

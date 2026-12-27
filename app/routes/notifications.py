@@ -1,4 +1,4 @@
-"""Rotas Web Push + página de aquecimento de contas."""
+"""Rotas Web Push + notificações in-app."""
 from __future__ import annotations
 
 import asyncio
@@ -24,12 +24,10 @@ from models.models import (
     PublishLog,
     PushSubscription,
     User,
-    WarmupJob,
-    WarmupLog,
 )
 
 log = logging.getLogger(__name__)
-router = APIRouter(tags=["notifications-warmup"])
+router = APIRouter(tags=["notifications"])
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 
 # Evita spam de push quando vários abas fazem poll do mesmo log
@@ -42,7 +40,6 @@ _FALLBACK_PUSH_KINDS = frozenset({
     "warning",
     "error",
     "fail",
-    "warmup",
     "publish",
 })
 
@@ -140,7 +137,7 @@ def _maybe_push_for_new_logs(user_id: int, rows: list[PublishLog]) -> None:
 
 
 def _maybe_push_for_inapp_notifications(user_id: int, rows: list[AppNotification]) -> None:
-    """Fallback de push para offline/erros/warmup se o worker não tinha VAPID."""
+    """Fallback de push para offline/erros se o worker não tinha VAPID."""
     global _recent_push_notif_ids
     if not rows:
         return
@@ -471,182 +468,3 @@ def api_clear_notifications(
     db.commit()
     # Resposta imediata sem sync — o GET seguinte também não recria histórico
     return {"ok": True, "cleared": cleared, "items": [], "unread": 0}
-
-
-@router.get("/warmup")
-def warmup_page(
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User | None = Depends(maybe_current_user),
-    ok: str | None = None,
-    error: str | None = None,
-):
-    # Aquecimento removido do produto.
-    _ = (request, db, ok, error)
-    if user is None:
-        return RedirectResponse("/login", status_code=303)
-    return RedirectResponse("/dashboard", status_code=303)
-    accounts = db.scalars(
-        select(InstagramAccount)
-        .where(
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-            InstagramAccount.provider == "instagrapi",
-        )
-        .order_by(InstagramAccount.username.asc())
-    ).all()
-    jobs = db.scalars(
-        select(WarmupJob)
-        .where(WarmupJob.user_id == user.id)
-        .options(selectinload(WarmupJob.account))
-        .order_by(WarmupJob.created_at.desc())
-        .limit(20)
-    ).all()
-    return templates.TemplateResponse(
-        "warmup.html",
-        {
-            "request": request,
-            "user": user,
-            "accounts": accounts,
-            "jobs": jobs,
-            "ok": ok,
-            "error": error,
-            "vapid_ready": vapid_configured(),
-        },
-    )
-
-
-@router.post("/warmup/start")
-def warmup_start(
-    request: Request,
-    account_id: int = Form(...),
-    influencers: str = Form(""),
-    comments: str = Form(""),
-    actions_target: int = Form(80),
-    duration_minutes: int = Form(60),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    import datetime as dt
-
-    acc = db.get(InstagramAccount, account_id)
-    if (
-        acc is None
-        or acc.user_id != user.id
-        or acc.status == "deleted"
-        or (acc.provider or "instagrapi") != "instagrapi"
-    ):
-        return RedirectResponse("/warmup?error=conta", status_code=303)
-
-    names = []
-    for line in influencers.replace(",", "\n").splitlines():
-        u = line.strip().lstrip("@")
-        if u and u not in names:
-            names.append(u)
-    if len(names) < 1:
-        return RedirectResponse("/warmup?error=lista", status_code=303)
-
-    comment_lines: list[str] = []
-    for line in comments.replace(",", "\n").splitlines():
-        c = line.strip()
-        if c and c not in comment_lines:
-            comment_lines.append(c[:500])
-
-    allowed_durations = {5, 10, 15, 20, 30, 60, 120, 240, 480}
-    duration = int(duration_minutes or 60)
-    if duration not in allowed_durations:
-        duration = 60
-    # teto alto — o tempo é o limite principal
-    target = max(10, min(int(actions_target or 80), 500))
-    ends = dt.datetime.utcnow() + dt.timedelta(minutes=duration)
-    job = WarmupJob(
-        user_id=user.id,
-        account_id=acc.id,
-        influencers_json=json.dumps(names, ensure_ascii=False),
-        comments_json=json.dumps(comment_lines, ensure_ascii=False),
-        status="pending",
-        actions_target=target,
-        actions_done=0,
-        duration_minutes=duration,
-        ends_at=ends,
-    )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-
-    from celery_app.tasks.warmup import run_warmup_job
-
-    run_warmup_job.delay(job.id)
-    return RedirectResponse(f"/warmup?ok=started&job={job.id}", status_code=303)
-
-
-@router.post("/warmup/{job_id}/pause")
-def warmup_pause(
-    job_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    job = db.get(WarmupJob, job_id)
-    if job and job.user_id == user.id and job.status == "running":
-        job.status = "paused"
-        db.commit()
-    return RedirectResponse("/warmup", status_code=303)
-
-
-@router.post("/warmup/{job_id}/resume")
-def warmup_resume(
-    job_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    job = db.get(WarmupJob, job_id)
-    if job and job.user_id == user.id and job.status == "paused":
-        job.status = "pending"
-        db.commit()
-        from celery_app.tasks.warmup import run_warmup_job
-
-        run_warmup_job.delay(job.id)
-    return RedirectResponse("/warmup", status_code=303)
-
-
-@router.get("/warmup/{job_id}")
-def warmup_detail(
-    job_id: int,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User | None = Depends(maybe_current_user),
-):
-    if user is None:
-        return RedirectResponse("/login", status_code=303)
-    job = db.scalar(
-        select(WarmupJob)
-        .where(WarmupJob.id == job_id, WarmupJob.user_id == user.id)
-        .options(selectinload(WarmupJob.account))
-    )
-    if job is None:
-        return RedirectResponse("/warmup", status_code=303)
-    logs = db.scalars(
-        select(WarmupLog)
-        .where(WarmupLog.job_id == job.id)
-        .order_by(WarmupLog.created_at.desc())
-        .limit(100)
-    ).all()
-    try:
-        influencers = json.loads(job.influencers_json or "[]")
-    except json.JSONDecodeError:
-        influencers = []
-    try:
-        comment_pool = json.loads(getattr(job, "comments_json", None) or "[]")
-    except json.JSONDecodeError:
-        comment_pool = []
-    return templates.TemplateResponse(
-        "warmup_detail.html",
-        {
-            "request": request,
-            "user": user,
-            "job": job,
-            "logs": logs,
-            "influencers": influencers,
-            "comment_pool": comment_pool,
-        },
-    )

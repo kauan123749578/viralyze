@@ -710,7 +710,7 @@ body:has(.ib2) #privacy-blur-btn {
     grid-template-rows: none;
   }
   .ib2-bottom .og-panel-activity,
-  .ib2-bottom .og-warmup-panel,
+  .ib2-bottom .og-problems-panel,
   .ib2-bottom .og-top-players-shark {
     height: 320px;
     max-height: 320px;
@@ -1404,7 +1404,7 @@ body:has(.ib2) #privacy-blur-btn {
   align-items: stretch;
 }
 .ib2-bottom .og-panel-activity,
-.ib2-bottom .og-warmup-panel,
+.ib2-bottom .og-problems-panel,
 .ib2-bottom .og-top-players-shark,
 .ib2-bottom .og-panel-accounts,
 .ib2-bottom .og-failed-panel {
@@ -2156,7 +2156,7 @@ body:has(.ib2) #privacy-blur-btn {
     grid-template-rows: none;
   }
   .ib2-bottom .og-panel-activity,
-  .ib2-bottom .og-warmup-panel,
+  .ib2-bottom .og-problems-panel,
   .ib2-bottom .og-top-players-shark {
     height: 320px;
     max-height: 320px;

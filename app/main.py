@@ -27,7 +27,6 @@ from app.routes import (
     accounts_profile,
     accounts_comments,
     admin,
-    aquecimento,
     auth,
     authenticator,
     automations,
@@ -394,7 +393,6 @@ def create_app() -> FastAPI:
     app.include_router(extension_api.panel_router)
     app.include_router(meta_apps.router)
     app.include_router(automations.router)
-    app.include_router(aquecimento.router)
     app.include_router(camuflagem.router)
     app.include_router(chat.router)
     app.include_router(reels_editor.router)

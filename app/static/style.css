@@ -723,7 +723,6 @@ body.privacy-blur-handles .og-dash-list-body > strong:not(.ig-handle) {
 .notif-empty { text-align: center; color: var(--muted); font-size: 12px; padding: 32px 14px !important; }
 .notif-kind-metadata strong { color: #E5E5E5; }
 .notif-kind-publish strong { color: #86efac; }
-.notif-kind-warmup strong { color: #fbbf24; }
 .notif-kind-warning strong { color: #fca5a5; }
 
 .user-avatar {

@@ -324,7 +324,7 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
   flex-direction: column;
   box-sizing: border-box;
 }
-.og-warmup-panel {
+.og-problems-panel {
   grid-column: 2;
   grid-row: 1;
   min-height: 0;
@@ -1489,7 +1489,7 @@ body.premium-app .shark-content { padding: 24px 32px 80px; }
     max-height: 480px;
   }
   .og-panel-activity,
-  .og-warmup-panel,
+  .og-problems-panel,
   .og-failed-panel,
   .og-panel-accounts { grid-column: auto; grid-row: auto; height: auto; max-height: none; }
   .og-panel-activity { min-height: 260px; max-height: 320px; }

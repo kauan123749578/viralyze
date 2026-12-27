@@ -16,7 +16,6 @@ DEFAULT_BOOL_PREFS: dict[str, bool] = {
     "enabled": True,
     "publish": True,
     "account_offline": True,
-    "warmup": True,
     "errors": True,
     "desktop": True,
     "publish_show_username": False,
@@ -32,14 +31,12 @@ DEFAULT_PREFS: dict[str, Any] = {**DEFAULT_BOOL_PREFS, **DEFAULT_COPY}
 
 _KIND_TO_PREF: dict[str, str] = {
     "publish": "publish",
-    "warmup": "warmup",
     "error": "errors",
     "fail": "errors",
     "offline": "account_offline",
     "account": "account_offline",
     "warning": "errors",
     "metadata": "publish",
-    "success": "warmup",
 }
 
 _TITLE_MAX = 80

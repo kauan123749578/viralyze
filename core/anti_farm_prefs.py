@@ -1,4 +1,4 @@
-"""Preferências anti-farm / aquecimento Meta por usuário."""
+"""Preferências anti-farm por usuário."""
 from __future__ import annotations
 
 import json
@@ -24,13 +24,11 @@ DEFAULT_ANTI_FARM_PREFS: dict[str, Any] = {
     # Rotação de legenda removida — sempre OFF (legado no JSON é forçado)
     "caption_rotate_by_account": False,
     "caption_rotate_by_reel": False,
-    "meta_warmup_enabled": False,
 }
 
 BOOL_KEYS = (
     "stagger_enabled",
     "media_rotate_enabled",
-    "meta_warmup_enabled",
 )
 
 PREF_LABELS: dict[str, dict[str, str]] = {
@@ -47,13 +45,6 @@ PREF_LABELS: dict[str, dict[str, str]] = {
         "help": (
             "Se a playlist tiver 2 ou mais vídeos, cada conta do ciclo recebe um arquivo "
             "diferente (roda a lista). Com 1 vídeo só, todas usam o mesmo."
-        ),
-    },
-    "meta_warmup_enabled": {
-        "title": "Respeitar modo aquecimento das contas",
-        "help": (
-            "Se ligado, contas que VOCÊ colocar em aquecimento (abaixo) usam mínimo de 3 horas "
-            "entre posts. Contas sem aquecimento continuam com 1 hora."
         ),
     },
 }
@@ -87,11 +78,10 @@ def get_anti_farm_prefs(user: User | None) -> dict[str, Any]:
     )
     out["stagger_min_minutes"] = lo
     out["stagger_max_minutes"] = hi
-    # Sempre OFF — rotação de legenda e aquecimento Meta removidos do produto
+    # Sempre OFF — rotação de legenda removida do produto
     out["caption_rotate_by_account"] = False
     out["caption_rotate_by_reel"] = False
     out["caption_rotate_enabled"] = False
-    out["meta_warmup_enabled"] = False
     return out
 
 
@@ -109,15 +99,9 @@ def prefs_from_form(
     caption_rotate_by_account: str = "",
     caption_rotate_by_reel: str = "",
     caption_rotate_enabled: str = "",  # compat (ignorado)
-    meta_warmup_enabled: str = "",
 ) -> dict[str, Any]:
     lo, hi = clamp_stagger_minutes(stagger_min_minutes, stagger_max_minutes)
-    _ = (
-        caption_rotate_by_account,
-        caption_rotate_by_reel,
-        caption_rotate_enabled,
-        meta_warmup_enabled,
-    )
+    _ = (caption_rotate_by_account, caption_rotate_by_reel, caption_rotate_enabled)
     return {
         "stagger_enabled": _truthy(stagger_enabled),
         "stagger_min_minutes": lo,
@@ -125,7 +109,6 @@ def prefs_from_form(
         "media_rotate_enabled": _truthy(media_rotate_enabled),
         "caption_rotate_by_account": False,
         "caption_rotate_by_reel": False,
-        "meta_warmup_enabled": False,
     }
 
 
@@ -142,7 +125,6 @@ def save_anti_farm_prefs(db: Session, user: User, prefs: dict[str, Any]) -> dict
     normalized["stagger_max_minutes"] = hi
     normalized["caption_rotate_by_account"] = False
     normalized["caption_rotate_by_reel"] = False
-    normalized["meta_warmup_enabled"] = False
     user.anti_farm_prefs_json = json.dumps(normalized, ensure_ascii=False)
     db.add(user)
     return normalized

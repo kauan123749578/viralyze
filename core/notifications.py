@@ -18,7 +18,6 @@ log = logging.getLogger(__name__)
 # Kinds que disparam push no celular (respeitando prefs). metadata fica só no sino.
 _PUSH_KINDS = frozenset({
     "publish",
-    "warmup",
     "warning",
     "error",
     "fail",

@@ -286,12 +286,6 @@ class InstagramAccount(Base):
         DateTime(timezone=True), nullable=True
     )
     last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Aquecimento Meta manual (só se o usuário ativar)
-    warmup_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    warmup_days: Mapped[int] = mapped_column(Integer, default=7)
-    warmup_started_at: Mapped[Optional[dt.datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -530,7 +524,7 @@ class AppNotification(Base):
     title: Mapped[str] = mapped_column(String(255))
     body: Mapped[str] = mapped_column(Text, default="")
     kind: Mapped[str] = mapped_column(String(32), default="info")
-    # info | success | warning | metadata | warmup | publish
+    # info | success | warning | metadata | publish
     link: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     publish_log_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("publish_logs.id", ondelete="SET NULL"), nullable=True, index=True
@@ -707,56 +701,6 @@ class ProxyOrder(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="proxy_orders")
-
-
-class WarmupJob(Base):
-    """Aquecimento de conta: interações randomizadas com seguidores de influenciadores."""
-
-    __tablename__ = "warmup_jobs"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    account_id: Mapped[int] = mapped_column(
-        ForeignKey("instagram_accounts.id", ondelete="CASCADE"), index=True
-    )
-    influencers_json: Mapped[str] = mapped_column(Text, default="[]")  # ["user1","user2"]
-    comments_json: Mapped[str] = mapped_column(Text, default="[]")  # ["comentário1", ...]
-    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
-    # pending | running | paused | done | failed
-    actions_done: Mapped[int] = mapped_column(Integer, default=0)
-    actions_target: Mapped[int] = mapped_column(Integer, default=40)
-    duration_minutes: Mapped[int] = mapped_column(Integer, default=60)
-    ends_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_action: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    updated_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )
-
-    user: Mapped["User"] = relationship()
-    account: Mapped["InstagramAccount"] = relationship()
-
-
-class WarmupLog(Base):
-    __tablename__ = "warmup_logs"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    job_id: Mapped[int] = mapped_column(
-        ForeignKey("warmup_jobs.id", ondelete="CASCADE"), index=True
-    )
-    action: Mapped[str] = mapped_column(String(64))
-    target: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    ok: Mapped[bool] = mapped_column(Boolean, default=True)
-    detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    job: Mapped["WarmupJob"] = relationship()
-
 
 class AccountNote(Base):
     """Bloco de notas: user/senha/2FA guardados (não conecta a conta no painel)."""

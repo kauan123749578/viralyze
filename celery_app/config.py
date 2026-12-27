@@ -17,7 +17,6 @@ celery_app = Celery(
         "celery_app.tasks.publish",
         "celery_app.tasks.health",
         "celery_app.tasks.insights",
-        "celery_app.tasks.warmup",
         "celery_app.tasks.comments",
         "celery_app.tasks.demo_rank",
         "celery_app.beat",
@@ -28,7 +27,6 @@ celery_app = Celery(
 from celery_app.tasks import health as _health  # noqa: E402,F401
 from celery_app.tasks import insights as _insights  # noqa: E402,F401
 from celery_app.tasks import publish as _publish  # noqa: E402,F401
-from celery_app.tasks import warmup as _warmup  # noqa: E402,F401
 from celery_app.tasks import comments as _comments  # noqa: E402,F401
 from celery_app.tasks import demo_rank as _demo_rank  # noqa: E402,F401
 import celery_app.beat as _beat  # noqa: E402,F401
@@ -50,7 +48,6 @@ celery_conf: dict = {
         "celery_app.tasks.health.purge_old_publish_logs": {"queue": "health"},
         "celery_app.tasks.insights.sync_all_views": {"queue": "default"},
         "celery_app.tasks.insights.refresh_missing_profile_pics": {"queue": "default"},
-        "celery_app.tasks.warmup.run_warmup_job": {"queue": "default"},
         "celery_app.tasks.comments.poll_auto_replies": {"queue": "default"},
         "celery_app.tasks.demo_rank.grow_demo_posts": {"queue": "default"},
     },

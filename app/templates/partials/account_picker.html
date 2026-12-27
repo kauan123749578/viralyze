@@ -29,7 +29,6 @@
       <input type="checkbox" name="account_ids" value="{{ ac.id }}"
              data-provider="{{ ac.provider or 'instagrapi' }}"
              data-status="{{ st }}"
-             data-warmup-active="{{ '1' if ac.provider == 'meta' and ac.warmup_enabled else '0' }}"
              data-created-at="{{ ac.created_at.isoformat() if ac.created_at else '' }}"
              {% if on %}checked{% endif %}>
       <span class="acc-picker-dot" aria-hidden="true"></span>

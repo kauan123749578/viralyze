@@ -170,10 +170,7 @@
     <div id="interval-wrap">
       <label>Publicar a cada
         <select name="interval_minutes" id="interval-minutes-select"
-                data-meta-min="{{ meta_min_interval|default(60) }}"
-                data-meta-warmup-days="{{ meta_warmup_days|default(7) }}"
-                data-meta-warmup-min="{{ meta_warmup_min_interval|default(180) }}"
-                data-meta-warmup-enabled="{{ '1' if (anti_farm_prefs or {}).get('meta_warmup_enabled', true) else '0' }}">
+                data-meta-min="{{ meta_min_interval|default(60) }}">
           {% for m in intervals %}
           <option value="{{ m }}" data-minutes="{{ m }}">{{ interval_label(m) }}</option>
           {% endfor %}
@@ -182,9 +179,6 @@
           Contas API Meta: mínimo <strong>1 hora</strong> entre posts na <strong>mesma conta</strong>
           (limite diário ~25). Variação de horário não antecipa abaixo de 1h.
           Se ainda estiver cedo demais, o post é reagendado — não fica Ignorada.
-        </span>
-        <span class="muted" id="meta-warmup-hint" style="display:none;margin-top:6px;font-size:12px">
-          Contas Meta com menos de 7 dias usam mínimo 3h entre posts.
         </span>
       </label>
 

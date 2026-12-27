@@ -69,8 +69,6 @@ from app.utils.reel_video_limits import (
 from app.utils.intervals import (
     ALLOWED_INTERVALS,
     META_MIN_INTERVAL,
-    META_WARMUP_DAYS,
-    META_WARMUP_MIN_INTERVAL,
     interval_label,
     validate_interval_for_accounts,
 )
@@ -411,8 +409,6 @@ def list_automations(
                 "all_accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "captions_textarea_value": captions_textarea_value,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "reel_videos_used": quota["used"],
@@ -461,8 +457,6 @@ def new_automation_page(
                 "accounts": accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "content_types": CONTENT_TYPES,
                 "default_content_type": default_type,
@@ -506,8 +500,6 @@ def new_story_page(
                 "accounts": accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "content_types": CONTENT_TYPES,
                 "default_content_type": "story",
@@ -1313,7 +1305,6 @@ async def create_automation(
             iv_err = validate_interval_for_accounts(
                 interval_minutes,
                 accounts,
-                meta_warmup_enabled=get_anti_farm_prefs(user).get("meta_warmup_enabled", True),
             )
             if iv_err:
                 error = iv_err
@@ -1343,8 +1334,6 @@ async def create_automation(
                 "accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "content_types": CONTENT_TYPES,
                 "default_content_type": content_type if content_type in CONTENT_TYPES else "reel",
@@ -1379,8 +1368,6 @@ async def create_automation(
                 "accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "content_types": CONTENT_TYPES,
                 "default_content_type": content_type if content_type in CONTENT_TYPES else "reel",
@@ -1448,8 +1435,6 @@ async def create_automation(
                 "accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "content_types": CONTENT_TYPES,
                 "default_content_type": content_type if content_type in CONTENT_TYPES else "reel",
@@ -1531,8 +1516,6 @@ async def create_automation(
                     "accounts": all_accounts,
                     "intervals": ALLOWED_INTERVALS,
                     "meta_min_interval": META_MIN_INTERVAL,
-                    "meta_warmup_days": META_WARMUP_DAYS,
-                    "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                     "anti_farm_prefs": get_anti_farm_prefs(user),
                     "content_types": CONTENT_TYPES,
                     "default_content_type": content_type if content_type in CONTENT_TYPES else "reel",
@@ -1720,7 +1703,6 @@ async def create_reel_upload_draft(
         iv_err = validate_interval_for_accounts(
             interval_minutes,
             accounts,
-            meta_warmup_enabled=get_anti_farm_prefs(user).get("meta_warmup_enabled", True),
         )
         if iv_err:
             return JSONResponse({"error": iv_err}, status_code=400)
@@ -2361,8 +2343,6 @@ def edit_automation_page(
                 "all_accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,
-                "meta_warmup_days": META_WARMUP_DAYS,
-                "meta_warmup_min_interval": META_WARMUP_MIN_INTERVAL,
                 "anti_farm_prefs": get_anti_farm_prefs(user),
                 "reel_videos_used": quota["used"],
                 "reel_videos_limit": quota["limit"],
@@ -2449,7 +2429,6 @@ async def edit_automation(
     iv_err = validate_interval_for_accounts(
         interval_minutes,
         accounts,
-        meta_warmup_enabled=get_anti_farm_prefs(user).get("meta_warmup_enabled", True),
     )
     if iv_err:
         raise HTTPException(status_code=400, detail=iv_err)

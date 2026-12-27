@@ -1544,10 +1544,6 @@ def _execute_publish(
             _mapp = db.get(_UserMetaApp, user_meta_app_id)
             if _mapp is not None:
                 meta_config_id = (getattr(_mapp, "config_id", None) or "").strip() or None
-        account_created_at = account.created_at
-        account_warmup_enabled = bool(getattr(account, "warmup_enabled", False))
-        account_warmup_days = int(getattr(account, "warmup_days", 7) or 7)
-        account_warmup_started_at = getattr(account, "warmup_started_at", None)
         web_cookies = decrypt_web_cookies(account.encrypted_web_cookies)
         web_browser = decrypt_web_browser(
             getattr(account, "encrypted_web_browser", None)
@@ -1598,22 +1594,7 @@ def _execute_publish(
             if automation_id is not None:
                 auto_row = db.get(Automation, automation_id)
                 force_now = bool(auto_row and (auto_row.start_mode or "") == "now")
-            anti = get_anti_farm_prefs_by_id(db, owner_user_id) if owner_user_id else {}
-            # Aquecimento Meta removido do produto — nunca aplica intervalo extra.
-            warmup_on = False
-            _ = anti
-            meta_min_gap_min = meta_min_interval_for_account(
-                SimpleNamespace(
-                    provider="meta",
-                    warmup_enabled=account_warmup_enabled,
-                    warmup_days=account_warmup_days,
-                    warmup_started_at=account_warmup_started_at,
-                    created_at=account_created_at,
-                )
-            )
-            if not warmup_on:
-                from app.utils.intervals import META_MIN_INTERVAL as _META_FLOOR
-                meta_min_gap_min = _META_FLOOR
+            meta_min_gap_min = meta_min_interval_for_account(SimpleNamespace(provider="meta"))
             if force_now:
                 log.info(
                     "Meta interval bypass (Postar agora) automation=%s account=%s",
