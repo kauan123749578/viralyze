@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/new-automation.css?v=3">
+<link rel="stylesheet" href="/static/new-automation.css?v=4">
 {% endblock %}
 {% block content %}
 <div class="new-auto">
@@ -250,14 +250,14 @@
     </header>
     <p data-na-interval-note hidden>No calendário, os horários marcados são fixos. Variação de horário e descanso após lote valem no modo por intervalo.</p>
       <div class="na-rules">
-      <fieldset class="humanize-fieldset">
-        <legend>Espaçamento entre contas <span class="muted">(anti-farm)</span></legend>
+      <fieldset class="humanize-fieldset na-rule na-rule--spacing">
+        <legend><i data-lucide="users" aria-hidden="true"></i> Espaçamento entre contas</legend>
         <label class="checkbox-row" style="margin-bottom:8px">
           <input type="checkbox" name="stagger_enabled" value="1" id="stagger-enabled"
                  {% if (anti_farm_prefs or {}).get('stagger_enabled', true) %}checked{% endif %}>
-          Espalhar posts entre as contas do mesmo ciclo (não postar todas no mesmo minuto)
+          Distribuir os posts ao longo do ciclo
         </label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="na-rule-fields">
           <label>Mínimo entre contas (minutos)
             <input type="number" name="stagger_min_minutes" id="stagger-min" min="1" max="120"
                    value="{{ (anti_farm_prefs or {}).get('stagger_min_minutes', 2) }}">
@@ -268,13 +268,12 @@
           </label>
         </div>
         <span class="muted" style="display:block;margin-top:6px;font-size:12px">
-          Ex.: mín 3 e máx 10 → a 1ª conta posta já; a 2ª espera ~3–10 min; a 3ª ~6–20 min…
-          Assim a “1 por hora” não dispara 10 contas entre 02:14:27 e 02:14:58.
+          Exemplo: com 3 a 10 minutos, a primeira conta publica e a próxima aguarda de 3 a 10 minutos.
         </span>
       </fieldset>
 
-      <fieldset class="humanize-fieldset">
-        <legend>Variação de horário <span class="muted">(anti-ban)</span></legend>
+      <fieldset class="humanize-fieldset na-rule na-rule--variation">
+        <legend><i data-lucide="shuffle" aria-hidden="true"></i> Variação de horário</legend>
         <label class="checkbox-row" style="margin-bottom:8px">
           <input type="checkbox" name="jitter_enabled" value="1" id="jitter-enabled">
           Ativar variação aleatória no intervalo
@@ -282,35 +281,36 @@
         <label>Variação máxima (minutos)
           <input type="number" name="jitter_minutes" id="jitter-minutes" min="1" max="120" value="10">
           <span class="muted" style="display:block;margin-top:4px;font-size:12px">
-            Ex.: intervalo 60 min + variação 10 → posta entre ~50 e ~70 minutos (para cima ou para baixo).
+            Exemplo: intervalo de 60 minutos com variação de 10 pode gerar uma espera entre 50 e 70 minutos, respeitando o mínimo da conta.
           </span>
         </label>
       </fieldset>
 
-      <fieldset class="humanize-fieldset">
-        <legend>Descanso após lote</legend>
+      <fieldset class="humanize-fieldset na-rule na-rule--rest">
+        <legend><i data-lucide="coffee" aria-hidden="true"></i> Descanso após lote</legend>
+        <div class="na-rule-fields">
         <label>Posts por ciclo
           <input type="number" name="posts_per_batch" min="0" max="500" value="0">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = desligado. Ex.: 10 posts e depois descansa.</span>
         </label>
         <label>Minutos de descanso
           <input type="number" name="rest_minutes" min="0" max="10080" value="0">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">Após o lote, espera esse tempo e volta a postar.</span>
         </label>
+        </div>
+        <p class="na-rule-hint">Exemplo: 10 posts e 30 minutos de descanso. Use 0 em qualquer campo para deixar desligado.</p>
       </fieldset>
 
-      </div>
-      <fieldset class="humanize-fieldset" id="loop-fieldset" style="margin-top:14px">
-        <legend>Repetir playlist automaticamente <span class="muted">(loop)</span></legend>
+      <fieldset class="humanize-fieldset na-rule na-rule--loop" id="loop-fieldset">
+        <legend><i data-lucide="repeat" aria-hidden="true"></i> Repetir playlist</legend>
         <label class="checkbox-row" style="margin-bottom:8px">
           <input type="checkbox" name="loop_enabled" value="1">
-          Quando acabar o último vídeo, reiniciar sozinha e voltar a postar do primeiro
+          Voltar ao primeiro vídeo ao terminar a playlist
         </label>
         <label>Quantas vezes reiniciar
           <input type="number" name="loop_max" min="0" max="1000" value="0">
           <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = repete sem parar. Ex.: 2 → passa a playlist inteira mais 2 vezes e depois conclui.</span>
         </label>
       </fieldset>
+      </div>
   </section>
 
   <section class="na-card" id="na-accounts">

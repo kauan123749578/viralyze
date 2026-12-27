@@ -33,6 +33,24 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .na-content-fields,.na-media-fields,.na-rules { @apply grid min-w-0 gap-3; }
 .na-clear-media { order: 1; justify-self: start; }
 .na-rules { @apply mt-3; scroll-margin-top: 14px; }
+.new-auto .na-rule {
+  background: #101015;
+  border-color: color-mix(in srgb, var(--rule-accent) 27%, #272730);
+  padding: 12px;
+}
+.na-rule--spacing { --rule-accent: #86efac; --rule-wash: #12241c; }
+.na-rule--variation { --rule-accent: #93c5fd; --rule-wash: #142135; }
+.na-rule--rest { --rule-accent: #fcd58c; --rule-wash: #2b2114; }
+.na-rule--loop { --rule-accent: #99e6e1; --rule-wash: #112726; }
+.new-auto .na-rule legend {
+  @apply inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold;
+  color: var(--rule-accent);
+  background: var(--rule-wash);
+}
+.na-rule legend svg { @apply h-4 w-4 shrink-0; }
+.na-rule-fields { @apply grid grid-cols-1 gap-2 sm:grid-cols-2; }
+.new-auto .na-rule :is(.na-rule-hint, .muted) { @apply mt-2 block text-xs leading-relaxed; color: #d4d4dc; }
+.new-auto .na-rule .checkbox-row input[type="checkbox"]:checked { background: var(--rule-accent); border-color: var(--rule-accent); }
 .new-auto label { min-width: 0; font-size: .75rem; }
 .new-auto fieldset { @apply min-w-0 rounded-lg border border-[#22222c] p-2.5; }
 .new-auto fieldset legend { @apply px-1 text-xs font-medium; }
@@ -96,7 +114,6 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 @media (min-width: 640px) {
   .na-content-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .na-media-fields,.na-rules { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .na-rules > fieldset:last-child { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
   .na-layout { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); }
