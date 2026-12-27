@@ -18,7 +18,9 @@
 </head>
 <body class="auth-body auth-scene">
   <div class="auth-shell">
-    {% include "partials/auth_scene.html" %}
+    {% with use_tech_wordmark=true %}
+      {% include "partials/auth_scene.html" %}
+    {% endwith %}
 
     <main class="auth-panel">
       <svg class="as-curve" viewBox="0 0 62 660" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M28 0C45 60 58 120 58 190C58 300 4 400 4 510C4 570 13 620 20 660H62V0Z"/></svg>
