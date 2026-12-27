@@ -173,7 +173,9 @@
         <div class="topbar-slot topbar-left">
           <a href="/dashboard" class="topbar-mobile-brand" data-nav="/dashboard" title="ZayonFlow">
             <img src="/static/logo-star.svg?v=13" alt="" width="28" height="28">
-            <span>ZayonFlow</span>
+            {% with wordmark_width=102, wordmark_height=11 %}
+              {% include "partials/zayonflow_wordmark.html" %}
+            {% endwith %}
           </a>
           {% block topbar_left %}{% endblock %}
         </div>
@@ -244,7 +246,7 @@
       <div class="drawer-head">
         <a href="/dashboard" class="drawer-brand" data-nav="/dashboard">
           <img src="/static/logo-star.svg?v=13" alt="" class="drawer-brand-logo" width="28" height="28">
-          <span>ZayonFlow</span>
+          {% include "partials/zayonflow_wordmark.html" %}
         </a>
         <button type="button" class="drawer-close" id="drawer-close" aria-label="Fechar menu">
           <i data-lucide="x"></i>
