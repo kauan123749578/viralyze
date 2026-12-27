@@ -518,7 +518,7 @@ body:has(.ib2) #privacy-blur-btn {
   min-width: 0;
 }
 .ib2-reels-chart {
-  min-height: 390px;
+  min-height: 348px;
   overflow: visible;
 }
 .ib2-reels-live { overflow: hidden; }
@@ -553,7 +553,7 @@ body:has(.ib2) #privacy-blur-btn {
   flex-direction: column;
 }
 .ib2-chart-plot {
-  --ib2-plot-height: clamp(245px, 30vw, 308px);
+  --ib2-plot-height: 220px;
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
   gap: 8px;
@@ -571,14 +571,10 @@ body:has(.ib2) #privacy-blur-btn {
 }
 .ib2-chart-y span {
   position: absolute;
+  top: var(--chart-tick-y);
   right: 0;
   transform: translateY(-50%);
 }
-.ib2-chart-y span:nth-child(1) { top: 20.4545%; }
-.ib2-chart-y span:nth-child(2) { top: 37.5%; }
-.ib2-chart-y span:nth-child(3) { top: 54.5455%; }
-.ib2-chart-y span:nth-child(4) { top: 71.5909%; }
-.ib2-chart-y span:nth-child(5) { top: 88.6364%; }
 .ib2-chart-canvas {
   position: relative;
   min-width: 0;
@@ -590,7 +586,7 @@ body:has(.ib2) #privacy-blur-btn {
   overflow: visible;
 }
 .ib2-chart-grid {
-  stroke: rgba(255, 255, 255, 0.08);
+  stroke: rgba(255, 255, 255, 0.045);
   stroke-width: 1;
   stroke-dasharray: 2 6;
   vector-effect: non-scaling-stroke;
@@ -616,8 +612,9 @@ body:has(.ib2) #privacy-blur-btn {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.ib2-chart-glow--1 { stroke-width: 4px; stroke-opacity: 0.12; }
-.ib2-chart-line { stroke: #f4f4f5; stroke-width: 2px; }
+.ib2-chart-glow--wide { stroke-width: 9px; stroke-opacity: 0.09; filter: blur(2px); }
+.ib2-chart-glow--1 { stroke-width: 4.5px; stroke-opacity: 0.23; filter: blur(0.7px); }
+.ib2-chart-line { stroke: #fff; stroke-width: 2.15px; }
 .ib2-chart-cursor { stroke-width: 9px; }
 .ib2-chart-cursor[hidden] { display: none; }
 .ib2-chart-dot { fill: transparent; stroke: none; }

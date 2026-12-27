@@ -1,30 +1,31 @@
 {% set chart_max = (R.chart_max_val|default(0))|int %}
 {% set y_ticks = R.chart_y_ticks if R.chart_y_ticks is defined and R.chart_y_ticks else [chart_max, (chart_max * 3) // 4, chart_max // 2, chart_max // 4, 0] %}
+{% set grid_y = R.chart_grid_y|default([18, 63, 108, 153, 198]) %}
 {% if R.chart_line_path %}
 <div class="ib2-chart-plot">
   <div class="ib2-chart-y" aria-hidden="true">
     {% for tick in y_ticks %}
-    <span>{{ format_count(tick) }}</span>
+    <span style="--chart-tick-y: {{ grid_y[loop.index0] / 220 * 100 }}%">{{ format_count(tick) }}</span>
     {% endfor %}
   </div>
   <div class="ib2-chart-canvas">
     <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Evolução dos Reels, Reels publicados no período">
       <defs>
-        <linearGradient id="ib2ChartFill" gradientUnits="userSpaceOnUse" x1="0" y1="45" x2="0" y2="195">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
-          <stop offset="55%" stop-color="#d4d4d8" stop-opacity="0.07"/>
+        <linearGradient id="ib2ChartFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.44"/>
+          <stop offset="36%" stop-color="#ffffff" stop-opacity="0.23"/>
+          <stop offset="75%" stop-color="#ffffff" stop-opacity="0.06"/>
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <line class="ib2-chart-grid" x1="0" y1="45" x2="700" y2="45"></line>
-      <line class="ib2-chart-grid" x1="0" y1="82.5" x2="700" y2="82.5"></line>
-      <line class="ib2-chart-grid" x1="0" y1="120" x2="700" y2="120"></line>
-      <line class="ib2-chart-grid" x1="0" y1="157.5" x2="700" y2="157.5"></line>
-      <line class="ib2-chart-grid" x1="0" y1="195" x2="700" y2="195"></line>
+      {% for y in grid_y %}
+      <line class="ib2-chart-grid" x1="0" y1="{{ y }}" x2="700" y2="{{ y }}"></line>
+      {% endfor %}
       <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
+      <path class="ib2-chart-glow ib2-chart-glow--wide" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-glow ib2-chart-glow--1" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
-      <line class="ib2-chart-hover" x1="0" y1="45" x2="0" y2="195" hidden></line>
+      <line class="ib2-chart-hover" x1="0" y1="{{ grid_y[0] }}" x2="0" y2="{{ grid_y[-1] }}" hidden></line>
       {% for pt in R.chart %}
       <circle class="ib2-chart-dot" cx="{{ pt.x }}" cy="{{ pt.y }}" r="10"
         data-label="{{ pt.tip|default(pt.label) }}"

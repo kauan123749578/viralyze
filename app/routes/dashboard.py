@@ -384,7 +384,10 @@ def _build_reels_overview(
         chart = _reels_daily_views_chart(db, account_ids, start, end)
         values = [pt["reels"] for pt in chart]
         low, top = 0, _nice_chart_max(max(values, default=0))
-    line_path, area_path = attach_area_paths(chart, values, low=low, top=top)
+    plot_top, plot_bottom = 18, 198
+    line_path, area_path = attach_area_paths(
+        chart, values, low=low, top=top, max_h=plot_bottom - plot_top, base_y=plot_bottom,
+    )
 
     return {
         "period_key": period_key,
@@ -405,6 +408,7 @@ def _build_reels_overview(
         "chart_views_path": "",
         "chart_max_val": top,
         "chart_y_ticks": [low + (top - low) * k // 4 for k in (4, 3, 2, 1, 0)],
+        "chart_grid_y": [plot_top + (plot_bottom - plot_top) * k / 4 for k in range(5)],
     }
 
 
