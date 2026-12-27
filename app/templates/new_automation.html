@@ -1,19 +1,28 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/new-automation.css?v=1">
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/camuflagem.css?v=5" />
-<div class="page-header">
-  <h2>{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}</h2>
+<div class="new-auto">
+<header class="na-header">
+  <h1><img src="/static/logo-star.svg?v=13" width="18" height="18" alt=""> {% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}</h1>
   {% if default_content_type == 'story' %}
   <p class="muted page-header-sub">Agende ou poste Story (foto/vídeo).</p>
   {% else %}
   <p class="muted page-header-sub">Reels: selecione vários vídeos e uma capa única.</p>
   {% endif %}
-</div>
+</header>
+<nav class="na-nav" aria-label="Seções da automação">
+  <a href="#na-content">1. Conteúdo</a><a href="#na-media">2. Mídia</a>
+  <a href="#camouflage-wrap" data-na-reel-link>3. Camuflagem</a>
+  <a href="#na-schedule">4. Agendamento</a><a href="#na-rules" data-na-rules-link>5. Regras Anti-Ban</a>
+  <a href="#na-accounts">6. Contas</a>
+</nav>
 
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
 
-<form method="post" action="{% if default_content_type == 'story' %}/automations/new/story{% else %}/automations/new{% endif %}" enctype="multipart/form-data" class="form-card form-card--premium form-grid" id="automation-form"
+<form method="post" action="{% if default_content_type == 'story' %}/automations/new/story{% else %}/automations/new{% endif %}" enctype="multipart/form-data" class="na-layout" id="automation-form"
       data-reel-videos-used="{{ reel_videos_used|default(0) }}"
       data-reel-videos-limit="{{ reel_videos_limit|default(150) if reel_videos_limit is not none else '' }}"
       data-reel-videos-remaining="{{ reel_videos_remaining|default(150) if reel_videos_limit is not none else '' }}">
@@ -23,7 +32,8 @@
   <input type="hidden" name="content_type" value="story">
   {% endif %}
 
-  <section class="form-section">
+  <div class="na-main">
+  <section class="na-card" id="na-content">
     <header class="form-section-head">
       <i data-lucide="file-text"></i>
       <div>
@@ -31,6 +41,7 @@
         <p>Nome, tipo e legenda da publicação</p>
       </div>
     </header>
+    <div class="na-content-fields">
     <label>Nome da automação
       <input type="text" name="name" required placeholder="{% if default_content_type == 'story' %}Ex.: Story dias 1, 15 e 30{% else %}Ex.: Reels a cada 1 hora{% endif %}">
     </label>
@@ -46,16 +57,17 @@
 
     <div id="caption-wrap">
       <label>Legenda <span class="muted" id="caption-required-mark">(opcional)</span>
-        <textarea name="caption" id="caption-field" rows="10" placeholder="Cole aqui a legenda do Reel… (opcional)"></textarea>
+        <textarea name="caption" id="caption-field" rows="2" placeholder="Cole aqui a legenda do Reel… (opcional)"></textarea>
       </label>
       <p class="muted" style="margin:8px 0 0;font-size:13px">
-        Opcional. Fixa: todas as contas usam o mesmo texto quando preenchida.
+        Fixa: todas as contas usam o mesmo texto quando preenchida.
       </p>
     </div>
 
+    </div>
   </section>
 
-  <section class="form-section">
+  <section class="na-card" id="na-media">
     <header class="form-section-head">
       <i data-lucide="clapperboard"></i>
       <div>
@@ -63,6 +75,7 @@
         <p>Arquivos e capa enviados direto ao armazenamento</p>
       </div>
     </header>
+    <div class="na-media-fields">
     <label id="media-label" class="dropzone-field">Vídeos Reels (.mp4) <strong style="color:var(--red)">*</strong>
       <div class="dropzone">
         <i data-lucide="upload-cloud"></i>
@@ -83,15 +96,17 @@
           <span>Capa opcional (mesma imagem em todos os vídeos)</span>
           <input type="file" id="thumb-input" name="thumb" accept="image/jpeg,image/png,image/webp">
         </div>
-        <img id="thumb-preview" style="display:none;margin-top:8px;max-width:120px;border-radius:8px" alt="Preview">
       </label>
     </div>
 
-    <div id="camouflage-wrap" class="camu-auto-block">
-      <header class="form-section-head" style="margin:18px 0 10px">
+    </div>
+  </section>
+
+  <section id="camouflage-wrap" class="na-card">
+      <header class="form-section-head">
         <i data-lucide="shield"></i>
         <div>
-          <h3 style="margin:0;font-size:15px">Camuflagem do Reel</h3>
+          <h3>Camuflagem do Reel</h3>
           <p class="muted" style="margin:4px 0 0;font-size:12px">
             A mesma imagem é misturada em <strong>todos</strong> os Reels no momento do post.
           </p>
@@ -101,8 +116,8 @@
         <input type="checkbox" id="camouflage-enabled" name="camouflage_enabled" value="1">
         <strong>Aplicar camuflagem</strong> em todos os Reels desta automação
       </label>
-      <div id="camouflage-options" style="display:none">
-        <label class="dropzone-field">Imagem de camuflagem <strong style="color:var(--red)">*</strong>
+      <div id="camouflage-options" class="na-media-fields" hidden>
+        <label class="dropzone-field">Imagem de camuflagem (anti-ban) <strong style="color:var(--red)">*</strong>
           <div class="dropzone dropzone--sm">
             <i data-lucide="image"></i>
             <span id="camouflage-cover-label">Escolha a imagem que vai por cima de cada Reel</span>
@@ -111,29 +126,18 @@
         </label>
         <label style="margin-top:12px;display:block">Opacidade (recomendado 20–30%)
           <div style="display:flex;align-items:center;gap:12px">
-            <input type="range" id="camouflage-opacity" name="camouflage_opacity_pct" min="5" max="40" value="25" style="flex:1">
-            <strong id="camouflage-opacity-val" style="min-width:42px;color:var(--primary-hover,#E8C547)">25%</strong>
+            <input type="range" id="camouflage-opacity" name="camouflage_opacity_pct" min="5" max="40" value="25" >
+            <strong id="camouflage-opacity-val" >25%</strong>
           </div>
         </label>
-        <div class="camu-phone" style="margin-top:14px">
-          <div class="camu-phone-notch"></div>
-          <div class="camu-phone-screen" id="camouflage-preview">
-            <div class="camu-preview-empty" id="camouflage-preview-empty">
-              <strong>Preview</strong>
-              Selecione um vídeo + imagem de camuflagem.
-            </div>
-          </div>
-        </div>
-        <p class="muted" id="camouflage-preview-meta" style="text-align:center;font-size:12px;margin-top:8px"></p>
       </div>
-    </div>
   </section>
 
-  <section class="form-section">
+  <section class="na-card" id="na-schedule">
     <header class="form-section-head">
       <i data-lucide="clock-3"></i>
       <div>
-        <h3>Agendamento</h3>
+        <h3>Agendamento &amp; Frequência</h3>
         <p>Quando e com que frequência publicar</p>
       </div>
     </header>
@@ -182,7 +186,8 @@
         </span>
       </label>
 
-      <fieldset class="humanize-fieldset" style="margin-top:14px">
+      <div id="na-rules" class="na-rules">
+      <fieldset class="humanize-fieldset">
         <legend>Espaçamento entre contas <span class="muted">(anti-farm)</span></legend>
         <label class="checkbox-row" style="margin-bottom:8px">
           <input type="checkbox" name="stagger_enabled" value="1" id="stagger-enabled"
@@ -205,7 +210,7 @@
         </span>
       </fieldset>
 
-      <fieldset class="humanize-fieldset" style="margin-top:14px">
+      <fieldset class="humanize-fieldset">
         <legend>Variação de horário <span class="muted">(anti-ban)</span></legend>
         <label class="checkbox-row" style="margin-bottom:8px">
           <input type="checkbox" name="jitter_enabled" value="1" id="jitter-enabled">
@@ -219,7 +224,7 @@
         </label>
       </fieldset>
 
-      <fieldset class="humanize-fieldset" style="margin-top:14px">
+      <fieldset class="humanize-fieldset">
         <legend>Descanso após lote</legend>
         <label>Posts por ciclo
           <input type="number" name="posts_per_batch" min="0" max="500" value="0">
@@ -231,7 +236,9 @@
         </label>
       </fieldset>
 
-      <fieldset class="calendar-fieldset" id="interval-start-wrap" style="margin-top:14px">
+      </div>
+      <details class="na-start"><summary>Definir início da rotina (opcional)</summary>
+      <fieldset class="calendar-fieldset" id="interval-start-wrap">
         <legend>Começar a partir de</legend>
         <p class="muted" style="margin:0 0 8px;font-size:12px">
           Opcional. Escolha o dia e o horário em que o intervalo começa. Sem dia marcado, começa agora.
@@ -251,6 +258,7 @@
           <input type="time" name="interval_start_time" id="interval-start-time" value="10:00">
         </label>
       </fieldset>
+      </details>
     </div>
 
     <div id="calendar-wrap"{% if default_content_type != 'story' %} style="display:none"{% endif %}>
@@ -297,7 +305,7 @@
       </fieldset>
   </section>
 
-  <section class="form-section">
+  <section class="na-card" id="na-accounts">
     <header class="form-section-head">
       <i data-lucide="users"></i>
       <div>
@@ -319,8 +327,33 @@
     </fieldset>
   </section>
 
-  <button type="submit" class="btn btn-primary btn-gradient-lg" id="submit-btn">
-    {% if default_content_type == 'story' %}Agendar Story{% else %}Criar automação{% endif %}
-  </button>
+  </div>
+  <aside class="na-card na-preview" aria-label="Prévia e resumo">
+    <h3 id="na-preview-title">Preview do Reel (9:16)</h3>
+    <div class="na-phone">
+      <span class="na-notch" aria-hidden="true"></span>
+      <div class="na-screen">
+        <p data-na-placeholder>Selecione uma mídia para visualizar</p>
+        <img data-na-image hidden alt="Prévia da mídia selecionada">
+        <video data-na-video hidden playsinline muted controls preload="metadata" aria-label="Prévia do vídeo"></video>
+        <img data-na-overlay hidden alt="">
+        <div class="na-phone-icons" aria-hidden="true"><i data-lucide="heart"></i><i data-lucide="message-circle"></i><i data-lucide="send"></i></div>
+        <p data-na-caption hidden></p>
+      </div>
+    </div>
+    <dl class="na-summary">
+      <div><dt>Tipo</dt><dd data-na-type>—</dd></div>
+      <div><dt>Frequência</dt><dd data-na-frequency>—</dd></div>
+      <div><dt>Anti-Ban</dt><dd data-na-rules>—</dd></div>
+      <div><dt>Loop</dt><dd data-na-loop>—</dd></div>
+    </dl>
+    <div class="na-actions">
+      <button type="submit" class="btn na-submit" id="submit-btn">
+        <i data-lucide="check" aria-hidden="true"></i> <span data-submit-label>{% if default_content_type == 'story' %}Agendar Story{% else %}Criar automação{% endif %}</span>
+      </button>
+      <a href="/automations" data-nav="/automations" class="btn na-cancel">Cancelar</a>
+    </div>
+  </aside>
 </form>
+</div>
 {% endblock %}

@@ -1,0 +1,92 @@
+﻿/* Build: tailwindcss -i app/static/new-automation.tailwind.css -o app/static/new-automation.css --minify --content app/templates/new_automation.html */
+body.premium-app:has(.new-auto) .shark-content { @apply min-w-0 overflow-x-hidden; background: #060608; }
+body.premium-app:has(.new-auto) .sidebar { background: #09090c; border-right: 1px solid #1c1c24; }
+body.premium-app:has(.new-auto) .ambient-grid { display: none; }
+.new-auto { @apply min-w-0 w-full tabular-nums; color: #fafafa; font-family: Inter, "SF Pro Display", system-ui, sans-serif; }
+.new-auto [hidden] { display: none !important; }
+.na-header h1 { @apply m-0 flex items-center gap-2 text-xl font-semibold; }
+.na-header h1 img { flex: none; }
+.na-header p { @apply mb-0 mt-1 text-xs; }
+.na-nav { @apply mb-4 mt-3 flex flex-wrap gap-x-4 gap-y-1 border-b border-[#1e1e26] pb-2; }
+.new-auto .na-nav a { @apply text-xs no-underline; color: #a1a1aa; }
+.new-auto .na-nav a:hover { color: #fff; }
+.na-layout { @apply grid grid-cols-1 items-start gap-4; }
+.na-main { @apply grid min-w-0 gap-4; }
+.na-card { @apply min-w-0 rounded-[14px] border border-[#1e1e26] bg-[#0b0b0e] p-4; scroll-margin-top: 14px; }
+.new-auto .form-section-head { @apply mb-2 flex items-center gap-2; }
+.new-auto .form-section-head p { @apply m-0 text-xs; color: #a1a1aa; }
+.new-auto :is(.form-section-head h3,.na-preview h3) { @apply m-0 text-sm font-semibold; }
+.new-auto .form-section-head svg { @apply h-4 w-4 shrink-0; color: #d4d4d8; }
+.na-content-fields,.na-media-fields,.na-rules { @apply grid min-w-0 gap-3; }
+.na-rules { @apply mt-3; scroll-margin-top: 14px; }
+.new-auto label { min-width: 0; font-size: .75rem; }
+.new-auto fieldset { @apply min-w-0 rounded-lg border border-[#22222c] p-2.5; }
+.new-auto fieldset legend { @apply px-1 text-xs font-medium; }
+.new-auto :is(input:not([type="radio"],[type="checkbox"],[type="hidden"],[type="file"],[type="range"]), select,textarea) {
+  @apply mt-1 block w-full min-w-0 rounded-md border border-[#22222c] bg-[#07070a] px-2 py-1.5 text-xs text-zinc-100;
+  color-scheme: dark;
+  font-family: inherit;
+}
+.new-auto :is(input,select,textarea,summary,a,button):focus-visible { outline: 1px solid #e4e4e7; outline-offset: 2px; }
+.new-auto textarea { min-height: 42px; resize: vertical; }
+.new-auto :is(input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color: #e4e4e7; color-scheme: dark; }
+.new-auto input[type="range"] { min-width: 0; flex: 1; cursor: pointer; }
+.new-auto .checkbox-row { @apply flex items-center gap-2; }
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]) {
+  @apply shrink-0 rounded-full border border-[#45454f];
+  appearance: none; width: 30px; height: 17px; background: #27272f; cursor: pointer;
+}
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"])::before {
+  content: ""; display: block; border-radius: 100%; width: 11px; height: 11px; margin: 2px; background: #e4e4e7;
+}
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]):checked { background: #e4e4e7; }
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]):checked::before { margin-left: 15px; background: #18181b; }
+.new-auto .dropzone { @apply relative mt-1 flex min-h-9 min-w-0 items-center gap-2 rounded-lg border border-dashed border-[#303039] bg-[#07070a] px-2.5 py-2; }
+.new-auto .dropzone > input[type="file"] { @apply absolute inset-0 h-full w-full cursor-pointer opacity-0; }
+.new-auto .dropzone:focus-within { border-color: #e4e4e7; }
+.new-auto .dropzone svg { @apply h-4 w-4 shrink-0; }
+.new-auto .dropzone span { overflow-wrap: anywhere; color: #a1a1aa; }
+.new-auto .radio-row { @apply flex flex-wrap gap-2; }
+.new-auto .radio-pill { @apply flex items-center gap-1 rounded-lg border border-[#22222c] bg-[#07070a] px-2 py-1.5; }
+.new-auto .radio-pill:has(:checked) { background: #222228; }
+.new-auto #interval-wrap > label, .new-auto #calendar-wrap > label { display: block; margin-top: 10px; }
+.na-start { @apply mt-3 rounded-lg border border-[#22222c] px-2.5 py-2 text-xs; }
+.na-start > summary { cursor: pointer; }
+.na-start > fieldset { @apply mt-2; }
+.na-preview { @apply grid gap-3; }
+.na-phone {
+  @apply relative mx-auto overflow-hidden;
+  width: min(100%, 190px, 29vh); aspect-ratio: 9 / 17.8; padding: 15px 4px;
+  min-width: 108px; border: 2px solid #48484e; border-radius: 24px; background: #07070a;
+}
+.na-notch { @apply absolute left-1/2 top-1 -translate-x-1/2 rounded-full bg-black; width: 32%; height: 8px; }
+.na-screen { @apply relative grid h-full w-full place-items-center overflow-hidden bg-[#1a1a1f]; }
+.na-screen > :is(img,video) { @apply absolute inset-0 h-full w-full; object-fit: cover; }
+.na-screen > video { z-index: 1; }
+.na-screen [data-na-overlay] { z-index: 2; pointer-events: none; }
+.na-screen [data-na-placeholder] { @apply m-2 text-center text-xs text-zinc-400; }
+.na-phone-icons { @apply pointer-events-none absolute right-2 flex flex-col gap-2 text-white; z-index: 3; bottom: 23%; }
+.na-phone-icons svg { @apply h-3 w-3; }
+.na-screen [data-na-caption] { @apply pointer-events-none absolute inset-x-0 bottom-9 m-0 break-words bg-black/65 p-1.5 text-[10px] text-white; z-index: 3; max-height: 30%; overflow: hidden; white-space: pre-wrap; }
+.na-summary { @apply m-0 grid grid-cols-2 gap-2 rounded-lg border border-[#22222c] bg-[#101014] p-2.5; }
+.na-summary dt { @apply text-[11px] text-zinc-400; }
+.na-summary dd { @apply m-0 break-words text-xs font-medium; }
+.na-actions { @apply grid gap-2; }
+.new-auto .na-actions .btn { @apply min-h-9 w-full justify-center rounded-lg; }
+.new-auto .na-submit { background: #fff; color: #060608; border-color: #fff; font-weight: 600; }
+.new-auto .na-submit:hover { background: #e4e4e7; color: #060608; }
+.new-auto .na-cancel { background: #0e0e12; border-color: #262630; color: #fafafa; }
+.na-submit svg { @apply h-4 w-4; }
+@media (min-width: 640px) {
+  .na-content-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .na-media-fields,.na-rules { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .na-rules > fieldset:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .na-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .na-preview { position: sticky; top: 24px; }
+}
+@media (max-width: 1023px) {
+  .na-preview { grid-row: 1; }
+  .na-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

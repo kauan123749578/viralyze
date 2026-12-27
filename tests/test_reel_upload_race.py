@@ -156,6 +156,15 @@ def test_unlimited_user_can_create_and_finish_reel_draft_without_instagram_accou
     monkeypatch.setitem(app.dependency_overrides, automations_routes.get_effective_user, lambda: user)
     with TestClient(app) as client:
         headers = {"X-CSRF-Token": _csrf(client)}
+        creation = client.get("/automations/new")
+        assert creation.status_code == 200
+        assert "na-preview" in creation.text
+        assert 'name="calendar_times"' in creation.text
+        assert 'name="camouflage_opacity_pct"' in creation.text
+        story = client.get("/automations/new/story")
+        assert story.status_code == 200
+        assert 'action="/automations/new/story"' in story.text
+        assert 'name="content_type" value="story"' in story.text
         empty = client.get("/automations")
         assert empty.status_code == 200
         assert "Nenhuma automação ativa no momento" in empty.text

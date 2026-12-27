@@ -304,7 +304,7 @@
     scroller.addEventListener("touchend", finish);
     scroller.addEventListener("touchcancel", finish);
     function syncPullToRefresh() {
-      pullEnabled = mobile.matches && !scroller.querySelector("[data-page-automations]");
+      pullEnabled = mobile.matches && !scroller.querySelector("[data-page-automations], .new-auto");
       if (pullEnabled) {
         scroller.addEventListener("touchmove", move, { passive: false });
       } else {
@@ -1577,7 +1577,7 @@
     const modeCalendar = document.getElementById("mode-calendar");
     const intervalWrap = document.getElementById("interval-wrap");
     const calendarWrap = document.getElementById("calendar-wrap");
-    const submitBtn = document.getElementById("submit-btn");
+    const submitBtn = document.querySelector("#submit-btn [data-submit-label]") || document.getElementById("submit-btn");
     const contentType = document.getElementById("content-type");
     if (!modeNow && !modeCalendar) return;
 
@@ -3072,7 +3072,7 @@
     function setSubmitState(disabled, text) {
       if (!submitBtn) return;
       submitBtn.disabled = disabled;
-      submitBtn.textContent = text;
+      (submitBtn.querySelector("[data-submit-label]") || submitBtn).textContent = text;
     }
 
     async function postForm(url, data, label) {
@@ -3417,7 +3417,7 @@
 
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = "Criando automação…";
+        (submitBtn.querySelector("[data-submit-label]") || submitBtn).textContent = "Criando automação…";
       }
     });
   }
@@ -4603,7 +4603,14 @@
       if (document.querySelector("#interval-minutes-select, .interval-minutes-select")) initMetaIntervalFilter();
       if (document.getElementById("automation-form") || document.querySelector("[data-playlist-upload-form]")) {
         initAutomationForm();
-        initAutomationCamouflagePreview();
+        const newAutomation = root.querySelector(".new-auto");
+        if (newAutomation) {
+          import("/static/new-automation.js?v=1").then(({ mountNewAutomation }) => {
+            if (newAutomation.isConnected) mountNewAutomation(newAutomation);
+          }).catch(() => {});
+        } else {
+          initAutomationCamouflagePreview();
+        }
         initStoryMetaLinkHint();
         initAutomationPlaylistUploads();
       }
