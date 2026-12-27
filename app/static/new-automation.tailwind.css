@@ -7,14 +7,27 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .na-header h1 { @apply m-0 flex items-center gap-2 text-xl font-semibold; }
 .na-header h1 img { flex: none; }
 .na-header p { @apply mb-0 mt-1 text-xs; }
-.na-nav { @apply mb-4 mt-3 flex flex-wrap gap-x-4 gap-y-1 border-b border-[#1e1e26] pb-2; }
-.new-auto .na-nav a { @apply text-xs no-underline; color: #a1a1aa; }
-.new-auto .na-nav a:hover { color: #fff; }
+.new-auto .muted, .new-auto .form-section-head p { color: #c5c5cf; }
+.new-auto :is(input,textarea)::placeholder { color: #a1a1aa; opacity: 1; }
+.na-nav { @apply mb-4 mt-3 flex flex-wrap gap-1 rounded-xl border border-[#262630] bg-[#0e0e12] p-1; }
+.new-auto .na-nav a { @apply rounded-lg border border-transparent px-3 py-2 text-xs font-medium no-underline; color: #e4e4ed; }
+.new-auto .na-nav a:hover { background: #1b1b22; color: #fff; }
+.new-auto .na-nav a[aria-selected="true"] { background: #ececf0; color: #060608; border-color: #fff; }
 .na-layout { @apply grid grid-cols-1 items-start gap-4; }
 .na-main { @apply grid min-w-0 gap-4; }
 .na-card { @apply min-w-0 rounded-[14px] border border-[#1e1e26] bg-[#0b0b0e] p-4; scroll-margin-top: 14px; }
+.na-card:not(.na-preview) { position: relative; }
+.na-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: conic-gradient(from var(--og-beam-angle, 210deg), transparent 0%, transparent 78%, #fff 89%, #9b9ba5 94%, transparent 100%);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude; pointer-events: none; opacity: .45;
+  animation: og-beam-pulse 9s ease-in-out infinite;
+}
+.na-preview::after { animation-delay: -3s; }
+@media (prefers-reduced-motion: reduce) { .na-card::after { animation: none; opacity: .3; } }
 .new-auto .form-section-head { @apply mb-2 flex items-center gap-2; }
-.new-auto .form-section-head p { @apply m-0 text-xs; color: #a1a1aa; }
+.new-auto .form-section-head p { @apply m-0 text-xs; }
 .new-auto :is(.form-section-head h3,.na-preview h3) { @apply m-0 text-sm font-semibold; }
 .new-auto .form-section-head svg { @apply h-4 w-4 shrink-0; color: #d4d4d8; }
 .na-content-fields,.na-media-fields,.na-rules { @apply grid min-w-0 gap-3; }
@@ -29,6 +42,8 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 }
 .new-auto :is(input,select,textarea,summary,a,button):focus-visible { outline: 1px solid #e4e4e7; outline-offset: 2px; }
 .new-auto textarea { min-height: 42px; resize: vertical; }
+.new-auto #caption-wrap { grid-column: 1 / -1; }
+.new-auto #caption-field { min-height: 145px; font-size: .875rem; padding: 10px 12px; }
 .new-auto :is(input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color: #e4e4e7; color-scheme: dark; }
 .new-auto input[type="range"] { min-width: 0; flex: 1; cursor: pointer; }
 .new-auto .checkbox-row { @apply flex items-center gap-2; }
@@ -53,7 +68,7 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .na-start { @apply mt-3 rounded-lg border border-[#22222c] px-2.5 py-2 text-xs; }
 .na-start > summary { cursor: pointer; }
 .na-start > fieldset { @apply mt-2; }
-.na-preview { @apply grid gap-3; }
+.na-preview { @apply relative grid gap-3; }
 .na-phone {
   @apply relative mx-auto overflow-hidden;
   width: min(100%, 190px, 29vh); aspect-ratio: 9 / 17.8; padding: 15px 4px;
@@ -78,7 +93,7 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .new-auto .na-cancel { background: #0e0e12; border-color: #262630; color: #fafafa; }
 .na-submit svg { @apply h-4 w-4; }
 @media (min-width: 640px) {
-  .na-content-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .na-content-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .na-media-fields,.na-rules { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .na-rules > fieldset:last-child { grid-column: 1 / -1; }
 }
@@ -87,6 +102,5 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
   .na-preview { position: sticky; top: 24px; }
 }
 @media (max-width: 1023px) {
-  .na-preview { grid-row: 1; }
   .na-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

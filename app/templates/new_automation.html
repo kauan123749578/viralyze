@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/new-automation.css?v=1">
+<link rel="stylesheet" href="/static/new-automation.css?v=2">
 {% endblock %}
 {% block content %}
 <div class="new-auto">
@@ -16,7 +16,7 @@
 <nav class="na-nav" aria-label="Seções da automação">
   <a href="#na-content">1. Conteúdo</a><a href="#na-media">2. Mídia</a>
   <a href="#camouflage-wrap" data-na-reel-link>3. Camuflagem</a>
-  <a href="#na-schedule">4. Agendamento</a><a href="#na-rules" data-na-rules-link>5. Regras Anti-Ban</a>
+  <a href="#na-schedule">4. Agendamento</a><a href="#na-rules">5. Regras Anti-Ban</a>
   <a href="#na-accounts">6. Contas</a>
 </nav>
 
@@ -57,7 +57,7 @@
 
     <div id="caption-wrap">
       <label>Legenda <span class="muted" id="caption-required-mark">(opcional)</span>
-        <textarea name="caption" id="caption-field" rows="2" placeholder="Cole aqui a legenda do Reel… (opcional)"></textarea>
+        <textarea name="caption" id="caption-field" rows="6" placeholder="Cole aqui a legenda do Reel… (opcional)"></textarea>
       </label>
       <p class="muted" style="margin:8px 0 0;font-size:13px">
         Fixa: todas as contas usam o mesmo texto quando preenchida.
@@ -116,7 +116,7 @@
         <input type="checkbox" id="camouflage-enabled" name="camouflage_enabled" value="1">
         <strong>Aplicar camuflagem</strong> em todos os Reels desta automação
       </label>
-      <div id="camouflage-options" class="na-media-fields" hidden>
+      <div id="camouflage-options" class="na-media-fields">
         <label class="dropzone-field">Imagem de camuflagem (anti-ban) <strong style="color:var(--red)">*</strong>
           <div class="dropzone dropzone--sm">
             <i data-lucide="image"></i>
@@ -186,57 +186,6 @@
         </span>
       </label>
 
-      <div id="na-rules" class="na-rules">
-      <fieldset class="humanize-fieldset">
-        <legend>Espaçamento entre contas <span class="muted">(anti-farm)</span></legend>
-        <label class="checkbox-row" style="margin-bottom:8px">
-          <input type="checkbox" name="stagger_enabled" value="1" id="stagger-enabled"
-                 {% if (anti_farm_prefs or {}).get('stagger_enabled', true) %}checked{% endif %}>
-          Espalhar posts entre as contas do mesmo ciclo (não postar todas no mesmo minuto)
-        </label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <label>Mínimo entre contas (minutos)
-            <input type="number" name="stagger_min_minutes" id="stagger-min" min="1" max="120"
-                   value="{{ (anti_farm_prefs or {}).get('stagger_min_minutes', 2) }}">
-          </label>
-          <label>Máximo entre contas (minutos)
-            <input type="number" name="stagger_max_minutes" id="stagger-max" min="1" max="120"
-                   value="{{ (anti_farm_prefs or {}).get('stagger_max_minutes', 8) }}">
-          </label>
-        </div>
-        <span class="muted" style="display:block;margin-top:6px;font-size:12px">
-          Ex.: mín 3 e máx 10 → a 1ª conta posta já; a 2ª espera ~3–10 min; a 3ª ~6–20 min…
-          Assim a “1 por hora” não dispara 10 contas entre 02:14:27 e 02:14:58.
-        </span>
-      </fieldset>
-
-      <fieldset class="humanize-fieldset">
-        <legend>Variação de horário <span class="muted">(anti-ban)</span></legend>
-        <label class="checkbox-row" style="margin-bottom:8px">
-          <input type="checkbox" name="jitter_enabled" value="1" id="jitter-enabled">
-          Ativar variação aleatória no intervalo
-        </label>
-        <label>Variação máxima (minutos)
-          <input type="number" name="jitter_minutes" id="jitter-minutes" min="1" max="120" value="10">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">
-            Ex.: intervalo 60 min + variação 10 → posta entre ~50 e ~70 minutos (para cima ou para baixo).
-          </span>
-        </label>
-      </fieldset>
-
-      <fieldset class="humanize-fieldset">
-        <legend>Descanso após lote</legend>
-        <label>Posts por ciclo
-          <input type="number" name="posts_per_batch" min="0" max="500" value="0">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = desligado. Ex.: 10 posts e depois descansa.</span>
-        </label>
-        <label>Minutos de descanso
-          <input type="number" name="rest_minutes" min="0" max="10080" value="0">
-          <span class="muted" style="display:block;margin-top:4px;font-size:12px">Após o lote, espera esse tempo e volta a postar.</span>
-        </label>
-      </fieldset>
-
-      </div>
       <details class="na-start"><summary>Definir início da rotina (opcional)</summary>
       <fieldset class="calendar-fieldset" id="interval-start-wrap">
         <legend>Começar a partir de</legend>
@@ -292,6 +241,65 @@
       </label>
     </div>
 
+  </section>
+
+  <section class="na-card" id="na-rules">
+    <header class="form-section-head">
+      <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+      <div><h3>Regras Anti-Ban</h3><p>Espaçamento, variação, descanso e repetição da playlist</p></div>
+    </header>
+    <p data-na-interval-note hidden>Escolha o modo por intervalo na aba Agendamento para configurar espaçamento, variação e descanso.</p>
+      <div class="na-rules" data-na-interval-rules>
+      <fieldset class="humanize-fieldset">
+        <legend>Espaçamento entre contas <span class="muted">(anti-farm)</span></legend>
+        <label class="checkbox-row" style="margin-bottom:8px">
+          <input type="checkbox" name="stagger_enabled" value="1" id="stagger-enabled"
+                 {% if (anti_farm_prefs or {}).get('stagger_enabled', true) %}checked{% endif %}>
+          Espalhar posts entre as contas do mesmo ciclo (não postar todas no mesmo minuto)
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <label>Mínimo entre contas (minutos)
+            <input type="number" name="stagger_min_minutes" id="stagger-min" min="1" max="120"
+                   value="{{ (anti_farm_prefs or {}).get('stagger_min_minutes', 2) }}">
+          </label>
+          <label>Máximo entre contas (minutos)
+            <input type="number" name="stagger_max_minutes" id="stagger-max" min="1" max="120"
+                   value="{{ (anti_farm_prefs or {}).get('stagger_max_minutes', 8) }}">
+          </label>
+        </div>
+        <span class="muted" style="display:block;margin-top:6px;font-size:12px">
+          Ex.: mín 3 e máx 10 → a 1ª conta posta já; a 2ª espera ~3–10 min; a 3ª ~6–20 min…
+          Assim a “1 por hora” não dispara 10 contas entre 02:14:27 e 02:14:58.
+        </span>
+      </fieldset>
+
+      <fieldset class="humanize-fieldset">
+        <legend>Variação de horário <span class="muted">(anti-ban)</span></legend>
+        <label class="checkbox-row" style="margin-bottom:8px">
+          <input type="checkbox" name="jitter_enabled" value="1" id="jitter-enabled">
+          Ativar variação aleatória no intervalo
+        </label>
+        <label>Variação máxima (minutos)
+          <input type="number" name="jitter_minutes" id="jitter-minutes" min="1" max="120" value="10">
+          <span class="muted" style="display:block;margin-top:4px;font-size:12px">
+            Ex.: intervalo 60 min + variação 10 → posta entre ~50 e ~70 minutos (para cima ou para baixo).
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset class="humanize-fieldset">
+        <legend>Descanso após lote</legend>
+        <label>Posts por ciclo
+          <input type="number" name="posts_per_batch" min="0" max="500" value="0">
+          <span class="muted" style="display:block;margin-top:4px;font-size:12px">0 = desligado. Ex.: 10 posts e depois descansa.</span>
+        </label>
+        <label>Minutos de descanso
+          <input type="number" name="rest_minutes" min="0" max="10080" value="0">
+          <span class="muted" style="display:block;margin-top:4px;font-size:12px">Após o lote, espera esse tempo e volta a postar.</span>
+        </label>
+      </fieldset>
+
+      </div>
       <fieldset class="humanize-fieldset" id="loop-fieldset" style="margin-top:14px">
         <legend>Repetir playlist automaticamente <span class="muted">(loop)</span></legend>
         <label class="checkbox-row" style="margin-bottom:8px">

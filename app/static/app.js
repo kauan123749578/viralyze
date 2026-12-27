@@ -4603,12 +4603,7 @@
       if (document.querySelector("#interval-minutes-select, .interval-minutes-select")) initMetaIntervalFilter();
       if (document.getElementById("automation-form") || document.querySelector("[data-playlist-upload-form]")) {
         initAutomationForm();
-        const newAutomation = root.querySelector(".new-auto");
-        if (newAutomation) {
-          import("/static/new-automation.js?v=1").then(({ mountNewAutomation }) => {
-            if (newAutomation.isConnected) mountNewAutomation(newAutomation);
-          }).catch(() => {});
-        } else {
+        if (!root.querySelector(".new-auto")) {
           initAutomationCamouflagePreview();
         }
         initStoryMetaLinkHint();
