@@ -86,7 +86,7 @@
       const stagger = form.elements.stagger_enabled;
       const jitter = form.elements.jitter_enabled;
       const timing = [
-        mode === "recurring" && stagger.checked && `+${form.elements.stagger_min_minutes.value}–${form.elements.stagger_max_minutes.value} min`,
+        stagger.checked && `+${form.elements.stagger_min_minutes.value}–${form.elements.stagger_max_minutes.value} min`,
         mode === "recurring" && jitter.checked && `±${form.elements.jitter_minutes.value} min`,
       ].filter(Boolean);
       root.querySelector("[data-na-rules]").textContent = timing.length ? `Ativo (${timing.join(", ")})` : "—";
@@ -96,8 +96,11 @@
           ? (loops ? `${loops} reinícios` : "Infinito") : "Desligado";
       root.querySelector("[data-na-reel-link]").hidden = !isReel;
       if (active.hidden) activate(tabs[0]);
-      root.querySelector("[data-na-interval-rules]").hidden = mode !== "recurring";
-      root.querySelector("[data-na-interval-note]").hidden = mode === "recurring";
+      const note = root.querySelector("[data-na-interval-note]");
+      note.hidden = mode === "recurring";
+      note.textContent = mode === "calendar"
+        ? "No calendário, os horários marcados são fixos. Variação de horário e descanso após lote valem no modo por intervalo."
+        : "Variação de horário e descanso após lote valem no modo por intervalo.";
     }
 
     listen(root, "change", (event) => {

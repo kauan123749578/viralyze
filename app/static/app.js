@@ -3059,6 +3059,7 @@
     const videoInput = document.getElementById("video-input");
     const videoName = document.getElementById("video-file-name");
     const videoList = document.getElementById("video-file-list");
+    const clearMedia = form.querySelector("[data-na-clear-media]");
     const submitBtn = document.getElementById("submit-btn");
 
     const videoExt = /\.(mp4|mov|webm|m4v|mkv)$/i;
@@ -3177,6 +3178,7 @@
 
     function updateVideoLabel() {
       const files = videoInput?.files ? Array.from(videoInput.files) : [];
+      if (clearMedia) clearMedia.hidden = !files.length;
       const isReel = contentType?.value === "reel";
       const countInput = document.getElementById("video-count-input");
       if (countInput) countInput.value = String(files.length);
@@ -3253,6 +3255,13 @@
 
     // O input nativo troca a seleção a cada abertura; para Reels/fotos as escolhas somam.
     let pickedFiles = [];
+    clearMedia?.addEventListener("click", () => {
+      pickedFiles = [];
+      videoInput.value = "";
+      updateVideoLabel();
+      document.dispatchEvent(new CustomEvent("automation-media-changed"));
+      videoInput.focus();
+    });
     const pickedKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
     const accumulates = () => contentType?.value === "reel" || contentType?.value === "photo";
 

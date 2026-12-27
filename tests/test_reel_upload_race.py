@@ -161,6 +161,9 @@ def test_unlimited_user_can_create_and_finish_reel_draft_without_instagram_accou
         assert "na-preview" in creation.text
         assert 'name="calendar_times"' in creation.text
         assert 'name="camouflage_opacity_pct"' in creation.text
+        assert 'id="video-file-list"' not in creation.text
+        for option in ('stagger_enabled', 'jitter_enabled', 'posts_per_batch', 'rest_minutes'):
+            assert f'name="{option}"' in creation.text
         story = client.get("/automations/new/story")
         assert story.status_code == 200
         assert 'action="/automations/new/story"' in story.text

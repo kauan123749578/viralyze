@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/new-automation.css?v=2">
+<link rel="stylesheet" href="/static/new-automation.css?v=3">
 {% endblock %}
 {% block content %}
 <div class="new-auto">
@@ -83,11 +83,11 @@
         <input type="file" id="video-input" name="videos" accept="video/mp4,video/quicktime,video/webm" multiple>
       </div>
       <span id="video-file-name" class="muted" style="display:block;margin-top:4px;font-size:12px">Nenhum vídeo selecionado</span>
-      <span id="reel-upload-help" class="muted" style="display:block;margin-top:4px;font-size:12px">Pode escolher os vídeos em várias vezes: eles vão somando na lista abaixo.{% if reel_videos_limit is not none %} Limite: {{ reel_videos_used|default(0) }}/{{ reel_videos_limit|default(150) }} mídias (Reels + fotos) nesta conta ({{ reel_videos_remaining|default(150) }} restantes).{% endif %}</span>
+      <span id="reel-upload-help" class="muted" style="display:block;margin-top:4px;font-size:12px">Você pode adicionar vídeos em várias seleções.{% if reel_videos_limit is not none %} Limite: {{ reel_videos_used|default(0) }}/{{ reel_videos_limit|default(150) }} mídias (Reels + fotos) nesta conta ({{ reel_videos_remaining|default(150) }} restantes).{% endif %}</span>
       <span id="photo-upload-help" class="muted" style="display:none;margin-top:4px;font-size:12px">Selecione uma ou várias fotos — a automação publica uma por ciclo. A Meta aceita JPEG; PNG/WebP são convertidos.{% if reel_videos_limit is not none %} Limite: {{ reel_videos_used|default(0) }}/{{ reel_videos_limit|default(150) }} mídias nesta conta.{% endif %}</span>
       <span id="carousel-upload-help" class="muted" style="display:none;margin-top:4px;font-size:12px">Selecione de 2 a 20 fotos ou vídeos. Cada ciclo publica um carrossel com todos esses arquivos.</span>
-      <ul id="video-file-list" class="video-file-list muted" style="display:none;margin:6px 0 0;padding-left:18px;font-size:12px"></ul>
     </label>
+    <button type="button" class="btn btn-sm na-clear-media" data-na-clear-media hidden>Limpar seleção de mídia</button>
 
     <div id="thumb-wrap">
       <label class="dropzone-field">Capa para <strong>todos</strong> os Reels (.jpg/.png — 9:16)
@@ -248,8 +248,8 @@
       <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
       <div><h3>Regras Anti-Ban</h3><p>Espaçamento, variação, descanso e repetição da playlist</p></div>
     </header>
-    <p data-na-interval-note hidden>Escolha o modo por intervalo na aba Agendamento para configurar espaçamento, variação e descanso.</p>
-      <div class="na-rules" data-na-interval-rules>
+    <p data-na-interval-note hidden>No calendário, os horários marcados são fixos. Variação de horário e descanso após lote valem no modo por intervalo.</p>
+      <div class="na-rules">
       <fieldset class="humanize-fieldset">
         <legend>Espaçamento entre contas <span class="muted">(anti-farm)</span></legend>
         <label class="checkbox-row" style="margin-bottom:8px">

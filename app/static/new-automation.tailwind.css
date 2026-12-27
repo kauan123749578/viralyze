@@ -31,6 +31,7 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .new-auto :is(.form-section-head h3,.na-preview h3) { @apply m-0 text-sm font-semibold; }
 .new-auto .form-section-head svg { @apply h-4 w-4 shrink-0; color: #d4d4d8; }
 .na-content-fields,.na-media-fields,.na-rules { @apply grid min-w-0 gap-3; }
+.na-clear-media { order: 1; justify-self: start; }
 .na-rules { @apply mt-3; scroll-margin-top: 14px; }
 .new-auto label { min-width: 0; font-size: .75rem; }
 .new-auto fieldset { @apply min-w-0 rounded-lg border border-[#22222c] p-2.5; }
@@ -71,7 +72,7 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .na-preview { @apply relative grid gap-3; }
 .na-phone {
   @apply relative mx-auto overflow-hidden;
-  width: min(100%, 190px, 29vh); aspect-ratio: 9 / 17.8; padding: 15px 4px;
+  width: min(100%, 248px, 36vh); aspect-ratio: 9 / 17.8; padding: 15px 4px;
   min-width: 108px; border: 2px solid #48484e; border-radius: 24px; background: #07070a;
 }
 .na-notch { @apply absolute left-1/2 top-1 -translate-x-1/2 rounded-full bg-black; width: 32%; height: 8px; }
@@ -98,7 +99,7 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
   .na-rules > fieldset:last-child { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  .na-layout { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .na-layout { grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); }
   .na-preview { position: sticky; top: 24px; }
 }
 @media (max-width: 1023px) {
