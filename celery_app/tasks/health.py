@@ -5,10 +5,18 @@ import datetime as dt
 import logging
 
 import requests
-from sqlalchemy import select, text
+from sqlalchemy import case, select, text
 
 from app.security import decrypt_secret, encrypt_secret
-from app.utils.auth_failures import auth_status_reason, latest_auth_failure_reason
+from app.utils.auth_failures import (
+    META_ACCESS_PENDING_PREFIX,
+    META_DEAD_TOKEN_CODES,
+    auth_status_reason,
+    expire_meta_accounts_from_logs,
+    latest_auth_failure_reason,
+    meta_access_denied,
+)
+from app.utils.error_messages import friendly_error
 from app.utils.proxy import clean_sessionid
 from app.utils.totp import TotpError, current_totp_code, normalize_totp_secret
 from celery_app.config import celery_app
@@ -39,11 +47,6 @@ from models.models import Automation, InstagramAccount, PublishLog
 log = logging.getLogger(__name__)
 
 OFFLINE_STATUSES = frozenset({"needs_login", "expired", "proxy_down", "banned"})
-
-# Token morto: precisa reconectar.
-META_DEAD_TOKEN_CODES = frozenset({102, 190})
-# Marca a 1ª recusa de acesso; a conta só expira se a próxima checagem recusar de novo.
-META_ACCESS_PENDING_PREFIX = "Acesso recusado pela Meta (confirmando na próxima checagem): "
 
 # Recovery one-shot após bug health+Phantom / insights host errado (needs_login à toa).
 RECOVER_REDIS_KEY = "recover:post_phantom_publish_v2"
@@ -283,7 +286,7 @@ def _notify_offline_if_changed(
     create_notification(
         user_id,
         f"Conta @{username} fora do ar",
-        reason[:200],
+        friendly_error(reason, fallback=reason[:200]).text,
         kind="offline",
         link="/accounts",
     )
@@ -295,14 +298,6 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
     if app is None:
         return False
     return bool((getattr(app, "config_id", None) or "").strip())
-
-
-def _meta_access_denied(exc: MetaInstagramError) -> bool:
-    """Conta bloqueada, removida ou sem permissão (não inclui limite/instabilidade da Meta)."""
-    code = exc.code
-    if code is None:
-        return False
-    return code == 10 or 200 <= code <= 299 or (code == 100 and exc.subcode == 33)
 
 
 def _validate_meta_access(
@@ -374,7 +369,6 @@ def _clear_meta_publish_locks(account_id: int) -> None:
         for prefix in (
             "meta:cooldown:",
             "meta:inflight:",
-            "meta:defer_sched:",
         ):
             try:
                 r.delete(f"{prefix}{account_id}")
@@ -569,14 +563,38 @@ def check_all_accounts() -> dict:
     except Exception as exc:
         log.warning("enqueue recover_publish_after_phantom: %s", exc)
 
+    # Publicações recusadas já provam a queda: não espera a vez da conta na fila.
+    try:
+        with session_scope() as db:
+            expired = [
+                (acc.user_id, acc.username, acc.last_error or "")
+                for acc in expire_meta_accounts_from_logs(db)
+            ]
+        for uid, uname, reason in expired:
+            _notify_offline_if_changed(
+                new_status="needs_login",
+                reason=reason,
+                prev_status="active",
+                user_id=uid,
+                username=uname,
+            )
+        if expired:
+            log.warning("health: %s conta(s) Meta expiradas pelos logs", len(expired))
+    except Exception:
+        log.exception("expire_meta_accounts_from_logs falhou")
+
     limit = 100
     with session_scope() as db:
-        # Quem está há mais tempo sem checagem vai primeiro, seja qual for o status.
+        # Quem aguarda confirmação vai primeiro; depois, quem está há mais tempo sem checagem.
         account_ids = list(
             db.scalars(
                 select(InstagramAccount.id)
                 .where(InstagramAccount.status.notin_(("paused", "expired", "deleted")))
                 .order_by(
+                    case(
+                        (InstagramAccount.last_error.startswith(META_ACCESS_PENDING_PREFIX), 0),
+                        else_=1,
+                    ),
                     InstagramAccount.last_health_check_at.asc().nullsfirst(),
                     InstagramAccount.id.asc(),
                 )
@@ -676,7 +694,7 @@ def check_account_health(account_id: int) -> dict:
                 "unified": meta_unified,
             }
         except MetaInstagramError as exc:
-            denied = _meta_access_denied(exc)
+            denied = meta_access_denied(exc.code, exc.subcode)
             confirmed = denied and (last_error or "").startswith(META_ACCESS_PENDING_PREFIX)
             if exc.code not in META_DEAD_TOKEN_CODES and not confirmed:
                 log.warning(

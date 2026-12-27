@@ -1321,21 +1321,22 @@
       const feedback = panel.querySelector("[data-copy-feedback]");
       try {
         await navigator.clipboard.writeText(trace.textContent);
-        feedback.textContent = "Trace copiado.";
+        feedback.textContent = "Detalhes copiados.";
         button.textContent = "Copiado!";
         button.setAttribute("data-copied", "");
         setTimeout(() => {
-          button.textContent = "Copiar trace";
+          button.textContent = "Copiar detalhes";
           button.removeAttribute("data-copied");
           feedback.textContent = "";
         }, 1800);
       } catch (_) {
+        trace.closest("details").open = true;
         const range = document.createRange();
         range.selectNodeContents(trace);
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        feedback.textContent = "Trace selecionado. Use Ctrl+C ou Cmd+C para copiar.";
+        feedback.textContent = "Detalhes selecionados. Use Ctrl+C ou Cmd+C para copiar.";
         button.textContent = "Copie a seleção";
       }
     });
@@ -3309,7 +3310,7 @@
         : "";
       const err =
         item.status === "failed" && item.error
-          ? " — " + escapeHtml(String(item.error).slice(0, 72))
+          ? " — " + escapeHtml(String(item.error))
           : "";
       const st = item.status || "skipped";
       li.innerHTML =

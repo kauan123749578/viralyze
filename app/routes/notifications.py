@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import settings
 from app.deps import get_current_user, maybe_current_user
 from app.templating import automation_preview_media, templates
+from app.utils.error_messages import friendly_error
 from core.database import SessionLocal, get_db
 from core.webpush import send_test_push, vapid_configured
 from models.models import (
@@ -278,7 +279,7 @@ def _serialize_log_item(r: PublishLog) -> dict:
         "content_type": r.content_type
         or (r.automation.content_type if r.automation else None)
         or "reel",
-        "error": (r.error or "")[:200],
+        "error": friendly_error(r.error).title if r.error else "",
         "media_url": r.media_url,
         "thumb_url": thumb["url"] if thumb else None,
         "thumb_kind": thumb["kind"] if thumb else None,

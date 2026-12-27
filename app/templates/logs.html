@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Logs de publicação{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/publication-logs.css?v=1">
+<link rel="stylesheet" href="/static/publication-logs.css?v=2">
 {% endblock %}
 {% macro number(value) -%}
 {{ "{:,}".format(value).replace(",", ".") }}
@@ -34,7 +34,7 @@
     <div class="pl-card">
       <dt>Erro</dt>
       <dd>{{ number(counts.get('failed', 0)) }}</dd>
-      <dd class="pl-hint pl-failed"><span class="pl-dot" aria-hidden="true"></span> {% if rate_limit %}Rate limit #4{% elif counts.get('failed') %}Falhas de publicação{% else %}Sem erros{% endif %}</dd>
+      <dd class="pl-hint pl-failed"><span class="pl-dot" aria-hidden="true"></span> {% if rate_limit %}Limite da Meta atingido{% elif counts.get('failed') %}Falhas de publicação{% else %}Sem erros{% endif %}</dd>
     </div>
     <div class="pl-card">
       <dt>Ignoradas</dt>
@@ -104,7 +104,15 @@
             <td><span class="pl-status pl-{{ log.status }}">{{ status_label(log.status) }}</span></td>
             <td>
               {% if log.error %}
-              <span class="pl-trace" data-log-trace>{{ log.error }}</span>
+              {% set message = friendly_error(log.error) %}
+              <strong class="pl-error-title">{{ message.title }}</strong>
+              <span class="pl-error-action">{{ message.action }}</span>
+              {% if log.status == 'failed' %}
+              <details class="pl-details">
+                <summary>Detalhes técnicos</summary>
+                <span class="pl-trace" data-log-trace>{{ log.error | safe_error_detail }}</span>
+              </details>
+              {% endif %}
               {% endif %}
               {% if post_url %}
               <a class="pl-post" href="{{ post_url }}" target="_blank" rel="noopener noreferrer">Abrir post <span aria-hidden="true">↗</span></a>
@@ -114,7 +122,7 @@
             </td>
             <td>
               {% if log.status == 'failed' and log.error %}
-              <button type="button" class="pl-button" data-copy-trace>Copiar trace</button>
+              <button type="button" class="pl-button" data-copy-trace title="Copia o erro original para enviar ao suporte">Copiar detalhes</button>
               {% elif log.status == 'success' and post_url %}
               <a class="pl-button" href="{{ post_url }}" target="_blank" rel="noopener noreferrer">Ver post</a>
               {% else %}—{% endif %}

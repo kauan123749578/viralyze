@@ -10,6 +10,7 @@ from app.config import settings
 from app.utils.automation_schedule import compute_next_run_after_dispatch
 from app.utils.calendar_schedule import next_calendar_run, parse_calendar_days
 from app.utils.intervals import META_MIN_INTERVAL
+from app.utils.publish_cycle import remaining_accounts
 from celery_app.config import celery_app
 from celery_app.tasks.publish import execute_automation
 from core.database import session_scope
@@ -51,6 +52,7 @@ def tick(self) -> dict:
     now = dt.datetime.utcnow()
     dispatched: list[int] = []
     healed = 0
+    held = 0
     # (automation_id, scheduled_at ISO) — scheduled_at = slot que disparou
     to_run: list[tuple[int, str | None]] = []
 
@@ -133,6 +135,20 @@ def tick(self) -> dict:
                 deferred_due = max(0, int(deferred_due) - len(due))
 
             for a in due:
+                # Só avança a playlist quando todas as contas da rodada terminaram.
+                # Calendário tem horário fixo e não espera.
+                if (a.schedule_type or "") != "calendar":
+                    missing = remaining_accounts(client, a.id)
+                    if missing:
+                        db.execute(
+                            text("UPDATE automations SET next_run_at = :nxt WHERE id = :id"),
+                            {"nxt": now + dt.timedelta(minutes=2), "id": a.id},
+                        )
+                        held += 1
+                        log.info(
+                            "tick: automation=%s aguarda %s conta(s) da rodada atual", a.id, missing
+                        )
+                        continue
                 scheduled_at = _as_naive_utc(a.next_run_at)
                 calendar_next = None
                 if a.schedule_type == "calendar" and a.calendar_days and a.calendar_time:
@@ -200,6 +216,7 @@ def tick(self) -> dict:
             "now": now.isoformat(),
             "dispatched": dispatched,
             "healed": healed,
+            "held": held,
             "deferred_due": deferred_due,
             "max_dispatch": max_dispatch,
         }

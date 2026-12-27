@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
+from app.utils.error_messages import friendly_error
 from app.utils.globe_delivery import globe_delivery_for_accounts
 from app.utils.timezone import MONTHS_PT, brt_now
 from models.models import Automation, InstagramAccount, PublishLog
@@ -323,8 +324,8 @@ def build_realtime_meta_context(db: Session, user) -> dict:
                 detail = f"@{uname} · {ctype}"
                 icon = "check-circle"
             elif st == "failed":
-                title = "Falha na API"
-                detail = f"@{uname} · {(pl.error or 'erro')[:48]}"
+                title = "Falha ao publicar"
+                detail = f"@{uname} · {friendly_error(pl.error).title}"
                 icon = "alert-circle"
             else:
                 title = "Evento"

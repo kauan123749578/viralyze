@@ -13,6 +13,7 @@ import datetime as dt
 import logging
 import shutil
 import tempfile
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -31,8 +32,10 @@ from app.utils.anti_farm import (
     stagger_spread_cap_seconds,
 )
 from app.utils.auth_failures import (
+    META_ACCESS_PENDING_PREFIX,
     auth_status_reason,
     latest_auth_failure_reason,
+    meta_access_denied,
     looks_auth_required,
 )
 from app.utils.automation_videos import (
@@ -41,7 +44,14 @@ from app.utils.automation_videos import (
     playlist_items,
     resolve_video_key,
 )
+from app.utils.error_messages import friendly_error
 from app.utils.intervals import meta_min_interval_for_account
+from app.utils.publish_cycle import (
+    finish_account,
+    is_waiting,
+    postpone_account,
+    start_cycle,
+)
 from celery_app.config import celery_app
 from core.anti_farm_prefs import get_anti_farm_prefs_by_id
 from core.capacity_metrics import (
@@ -127,8 +137,43 @@ def _meta_inflight_key(account_id: int) -> str:
     return f"meta:inflight:{int(account_id)}"
 
 
-def _meta_defer_sched_key(account_id: int) -> str:
-    return f"meta:defer_sched:{int(account_id)}"
+def _meta_defer_sched_key(account_id: int, automation_id: int | None = None) -> str:
+    # Por automação: o retry de uma não pode cancelar o da outra na mesma conta.
+    return f"meta:defer_sched:{int(account_id)}:{int(automation_id or 0)}"
+
+
+# Limite de chamadas da Meta (#4 = app inteiro): esperar, nunca descartar o post.
+META_RATE_LIMIT_CODES = frozenset({4, 17, 32, 613})
+META_RATE_LIMIT_WAIT_SEC = 300
+META_RATE_LIMIT_MAX_EXTRA_SEC = 3 * 3600
+
+
+def _meta_app_limited_key(meta_app_id: int) -> str:
+    return f"meta:app_limited:{int(meta_app_id)}"
+
+
+def _note_meta_rate_limit(exc: MetaInstagramError, meta_app_id: int | None) -> bool:
+    """True se a Meta recusou por excesso de chamadas; #4 pausa o app todo."""
+    if exc.code not in META_RATE_LIMIT_CODES:
+        return False
+    client = _redis()
+    if exc.code == 4 and meta_app_id and client is not None:
+        try:
+            client.set(_meta_app_limited_key(meta_app_id), "1", ex=META_RATE_LIMIT_WAIT_SEC)
+        except Exception as err:
+            log.warning("note_meta_rate_limit falhou app=%s: %s", meta_app_id, err)
+    return True
+
+
+def _meta_app_limited_wait(meta_app_id: int | None) -> int:
+    """Segundos até o app poder chamar a Meta de novo (0 = liberado)."""
+    client = _redis()
+    if client is None or not meta_app_id:
+        return 0
+    try:
+        return max(0, int(client.ttl(_meta_app_limited_key(meta_app_id)) or 0))
+    except Exception:
+        return 0
 
 
 def _parse_scheduled_at(raw: str | dt.datetime | None) -> dt.datetime | None:
@@ -233,7 +278,8 @@ def _meta_global_active_key() -> str:
 META_INFLIGHT_TTL_SEC = 720
 META_GLOBAL_SLOT_TTL_SEC = 720
 META_PENDING_TTL_SEC = 900
-_META_POLL_BACKOFF = (5, 10, 20, 30)
+# Cada consulta gasta o limite do app: com 100+ contas, consultar menos evita o #4.
+_META_POLL_BACKOFF = (15, 20, 30, 45)
 
 
 def _meta_global_max_concurrent() -> int:
@@ -585,6 +631,7 @@ def _schedule_meta_defer_once(
     account_id: int,
     wait: int,
     schedule_fn,
+    automation_id: int | None = None,
 ) -> bool:
     """Agenda no máximo 1 retry deferido por conta (evita storm de apply_async)."""
     wait = max(60, min(int(wait), 6 * 3600))
@@ -592,9 +639,10 @@ def _schedule_meta_defer_once(
     if client is None:
         schedule_fn(wait)
         return True
-    key = _meta_defer_sched_key(account_id)
+    key = _meta_defer_sched_key(account_id, automation_id)
     try:
-        if client.set(key, "1", nx=True, ex=wait):
+        # Expira um pouco antes do retry, para ele poder se reagendar.
+        if client.set(key, "1", nx=True, ex=wait - 5):
             schedule_fn(wait)
             return True
         log.info(
@@ -1059,8 +1107,8 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
     )
     use_stagger = stagger_enabled
 
-    for i, account_id in enumerate(account_ids):
-        countdown = (
+    countdowns = {
+        account_id: (
             account_publish_countdown(
                 i,
                 n_accounts,
@@ -1071,6 +1119,14 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
             if use_stagger
             else 0
         )
+        for i, account_id in enumerate(account_ids)
+    }
+    cycle_id = uuid.uuid4().hex[:12]
+    if not start_cycle(_redis(), automation_id, cycle_id, countdowns):
+        cycle_id = None
+
+    for i, account_id in enumerate(account_ids):
+        countdown = countdowns[account_id]
         if rotate:
             acc_index = (int(queue_index) + i) % len(rotate_keys)
             acc_video_key = rotate_keys[acc_index] or video_key
@@ -1086,6 +1142,7 @@ def execute_automation(self, automation_id: int, scheduled_at: str | None = None
                 "scheduled_at": scheduled_at,
                 "enqueued_at": dt.datetime.utcnow().isoformat(),
                 "dispatch_countdown": countdown,
+                "cycle_id": cycle_id,
             },
             countdown=countdown,
         )
@@ -1194,10 +1251,19 @@ def publish_to_account(
     scheduled_at: str | None = None,
     enqueued_at: str | None = None,
     dispatch_countdown: int = 0,
+    cycle_id: str | None = None,
     **_compat_kwargs,
 ) -> dict:
     # _compat_kwargs: ignora caption_by_* de mensagens antigas na fila (não quebra o worker)
     started_at = dt.datetime.utcnow()
+    if not is_waiting(_redis(), automation_id, cycle_id, account_id):
+        log.info(
+            "publish skipped duplicado automation=%s account=%s cycle=%s",
+            automation_id,
+            account_id,
+            cycle_id,
+        )
+        return {"skipped": True, "reason": "already_done_in_cycle"}
     # Sessão CURTA: só lê/copia. Rede Meta/proxy fica FORA (evita idle in transaction).
     with session_scope() as db:
         automation = db.get(Automation, automation_id)
@@ -1210,6 +1276,7 @@ def publish_to_account(
                 automation is None,
                 account is None,
             )
+            finish_account(_redis(), automation_id, cycle_id, account_id)
             return {"error": "not_found"}
 
         if automation.status == "paused":
@@ -1219,6 +1286,7 @@ def publish_to_account(
                 status="skipped",
                 error="automation_paused",
             ))
+            finish_account(_redis(), automation_id, cycle_id, account_id)
             return {"skipped": True}
         # video_key explícito = ciclo já escolhido (claim pode ter marcado completed)
         if video_key is None and automation.status != "active":
@@ -1228,6 +1296,7 @@ def publish_to_account(
                 status="skipped",
                 error="automation_not_active",
             ))
+            finish_account(_redis(), automation_id, cycle_id, account_id)
             return {"skipped": True}
 
         items = playlist_items(automation)
@@ -1322,6 +1391,7 @@ def publish_to_account(
             started_at=started_at,
             enqueued_at=enqueued_at,
             dispatch_countdown=dispatch_countdown,
+            cycle_id=cycle_id,
         )
     except Exception as exc:
         # Abort de legenda: NÃO retentar a task — cria outro Reel no ar
@@ -1336,11 +1406,14 @@ def publish_to_account(
             )
             _trip_meta_caption_circuit(ttl_sec=600)
             _mark_now_automation_failed(automation_id)
+            finish_account(_redis(), automation_id, cycle_id, account_id)
             return {"error": "caption_missing_abort", "detail": msg[:500]}
         if self.request.retries < self.max_retries:
             countdown = min(60 * (2 ** self.request.retries), 600)
+            postpone_account(_redis(), automation_id, cycle_id, account_id, countdown)
             raise self.retry(exc=exc, countdown=countdown)
         _mark_now_automation_failed(automation_id)
+        finish_account(_redis(), automation_id, cycle_id, account_id)
         _notify_publish_failure_once(
             account_id=account_id,
             owner_user_id=owner_user_id,
@@ -1373,6 +1446,7 @@ def publish_to_account(
                 kwargs={
                     "account_slot": int(account_slot) if account_slot is not None else 0,
                     "scheduled_at": retry_scheduled_at,
+                    "cycle_id": cycle_id,
                 },
                 countdown=countdown,
             )
@@ -1381,8 +1455,17 @@ def publish_to_account(
             account_id=account_id,
             wait=wait,
             schedule_fn=_sched_acct,
+            automation_id=automation_id,
         )
+        postpone_account(_redis(), automation_id, cycle_id, account_id, wait)
         return {**result, "countdown": wait, "defer_scheduled": scheduled}
+    if result.get("submitted"):
+        # A Meta ainda processa: meta_poll_container encerra a conta na rodada.
+        postpone_account(
+            _redis(), automation_id, cycle_id, account_id, _meta_poll_timeout_sec()
+        )
+    else:
+        finish_account(_redis(), automation_id, cycle_id, account_id)
     return result
 
 
@@ -1403,6 +1486,7 @@ def _execute_publish(
     started_at: dt.datetime | None = None,
     enqueued_at: str | dt.datetime | None = None,
     dispatch_countdown: int = 0,
+    cycle_id: str | None = None,
 ) -> dict:
     storage = get_storage()
     started_at = started_at or dt.datetime.utcnow()
@@ -1624,6 +1708,17 @@ def _execute_publish(
                 username,
             )
 
+        limited_wait = _meta_app_limited_wait(user_meta_app_id)
+        if limited_wait:
+            return {
+                "deferred": True,
+                # Espalha a volta para não estourar o limite de novo.
+                "wait_seconds": limited_wait + 10 + int(account_id) % 120,
+                "reason": "meta_rate_limit:app",
+                "account_id": account_id,
+                "automation_id": automation_id,
+            }
+
         cooldown_sec = max(60, int(meta_min_gap_min or 60) * 60)
         can_pub, wait_sec, claim_reason = _claim_meta_publish_slot(
             account_id, cooldown_sec, user_id=owner_user_id
@@ -1768,7 +1863,6 @@ def _execute_publish(
                 use_async = bool(getattr(settings, "meta_async_submit_poll", True))
                 if use_async:
                     import time as _time
-                    import uuid
 
                     t0 = _time.perf_counter()
                     if (content_type or "") == "carousel":
@@ -1801,6 +1895,8 @@ def _execute_publish(
                             account_id,
                             {
                                 "job_token": job_token,
+                                "cycle_id": cycle_id,
+                                "user_meta_app_id": user_meta_app_id,
                                 "container_id": str(submitted.get("container_id") or ""),
                                 "automation_id": automation_id,
                                 "account_id": account_id,
@@ -1889,6 +1985,21 @@ def _execute_publish(
                 )
             except MetaInstagramError as exc:
                 _release_meta_inflight(account_id, owner_user_id)
+                # Só no modo async: aqui nada foi publicado ainda, então repetir é seguro.
+                if use_async and _note_meta_rate_limit(exc, user_meta_app_id):
+                    log.warning(
+                        "META limite de chamadas account=%s @%s code=%s — reagendado",
+                        account_id,
+                        username,
+                        exc.code,
+                    )
+                    return {
+                        "deferred": True,
+                        "wait_seconds": META_RATE_LIMIT_WAIT_SEC + 10 + int(account_id) % 120,
+                        "reason": f"meta_rate_limit:{exc.code}",
+                        "account_id": account_id,
+                        "automation_id": automation_id,
+                    }
                 # notify=False: evita spam no celular a cada retry do Celery.
                 # A notificação final fica em publish_to_account / dedupe Redis.
                 _log_failure(
@@ -1911,6 +2022,10 @@ def _execute_publish(
                 if exc.code in (102, 190):
                     _mark_account_needs_login(account_id, str(exc))
                     return {"error": "meta_auth"}
+                if meta_access_denied(exc.code, exc.subcode) and _confirm_meta_denied(
+                    account_id, str(exc)
+                ):
+                    return {"error": "meta_access_denied"}
                 # Conta IG restringida / checkpoint pela Meta (API code 25 / 2207050)
                 if exc.code == 25 or exc.subcode == 2207050 or _meta_user_restricted(exc):
                     _mark_account_meta_restricted(account_id, str(exc))
@@ -2685,7 +2800,7 @@ def _notify_publish_failure_once(
     create_notification(
         owner_user_id,
         f"Erro ao publicar {label}",
-        f"@{username or '?'}: {error[:180]}",
+        f"@{username or '?'}: {friendly_error(error).text}",
         kind="warning",
         link="/logs",
     )
@@ -2728,6 +2843,19 @@ def _mark_account_meta_restricted(account_id: int, reason: str) -> None:
         )
 
 
+def _confirm_meta_denied(account_id: int, reason: str) -> bool:
+    """1ª recusa só anota; a 2ª seguida (sucesso limpa last_error) expira a conta."""
+    with session_scope() as db:
+        acc = db.get(InstagramAccount, account_id)
+        if not acc or acc.status != "active":
+            return False
+        if not (acc.last_error or "").startswith(META_ACCESS_PENDING_PREFIX):
+            acc.last_error = f"{META_ACCESS_PENDING_PREFIX}{reason}"[:1000]
+            return False
+    _mark_account_needs_login(account_id, reason)
+    return True
+
+
 def _mark_account_needs_login(account_id: int, reason: str) -> None:
     from core.notifications import create_notification
 
@@ -2744,7 +2872,10 @@ def _mark_account_needs_login(account_id: int, reason: str) -> None:
         create_notification(
             uid,
             f"Sessão expirada: @{uname}",
-            reason[:200] or "A conta precisa ser reconectada para voltar a publicar.",
+            friendly_error(
+                reason,
+                fallback=reason[:200] or "A conta precisa ser reconectada para voltar a publicar.",
+            ).text,
             kind="offline",
             link="/accounts/connected",
         )
@@ -2766,7 +2897,10 @@ def _mark_account_proxy_down(account_id: int, reason: str) -> None:
         create_notification(
             uid,
             f"Proxy fora: @{uname}",
-            reason[:200] or "Proxy inválido ou fora do ar — atualize em Contas conectadas.",
+            friendly_error(
+                reason,
+                fallback=reason[:200] or "Proxy inválido ou fora do ar — atualize em Contas conectadas.",
+            ).text,
             kind="offline",
             link="/accounts/connected",
         )
@@ -2785,6 +2919,7 @@ def _fail_meta_pending_job(
     username = job.get("username")
     content_type = job.get("content_type") or "reel"
     _clear_meta_pending(account_id)
+    finish_account(_redis(), automation_id, job.get("cycle_id"), account_id)
     _cleanup_temp_camu_key(job.get("temp_camu_key"))
     _cleanup_temp_media_keys(job.get("temp_media_keys"))
     _release_meta_inflight(account_id, owner_user_id if owner_user_id else None)
@@ -2809,6 +2944,19 @@ def _fail_meta_pending_job(
     return {"error": "meta_poll_failed", "detail": error[:300], "timed_out": timed_out}
 
 
+def _wait_meta_rate_limit(account_id: int, job: dict, wait: int) -> dict:
+    """Mantém o vídeo já enviado e volta a consultar quando o limite da Meta liberar."""
+    wait = max(30, int(wait)) + int(account_id) % 60
+    job["rate_limited_sec"] = int(job.get("rate_limited_sec") or 0) + wait
+    _save_meta_pending(account_id, job)
+    postpone_account(
+        _redis(), job.get("automation_id"), job.get("cycle_id"), account_id, wait
+    )
+    meta_poll_container.apply_async(args=[account_id, job["job_token"]], countdown=wait)
+    log.warning("META poll aguardando limite account=%s wait=%ss", account_id, wait)
+    return {"ok": True, "processing": True, "status": "RATE_LIMITED", "countdown": wait}
+
+
 def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) -> dict:
     """Persistência + cooldown após media_publish async.
 
@@ -2819,6 +2967,8 @@ def _complete_meta_pending_success(*, account_id: int, job: dict, result: dict) 
         automation_id = int(automation_id) if automation_id is not None else None
     except (TypeError, ValueError):
         automation_id = None
+    # O post já está no ar: encerra a conta na rodada antes de qualquer outra falha.
+    finish_account(_redis(), automation_id, job.get("cycle_id"), account_id)
     owner_user_id = job.get("owner_user_id")
     try:
         owner_user_id = int(owner_user_id) if owner_user_id is not None else None
@@ -3027,7 +3177,9 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
 
     submitted_at = _parse_scheduled_at(job.get("submitted_at")) or dt.datetime.utcnow()
     age = (dt.datetime.utcnow() - submitted_at).total_seconds()
-    timeout = _meta_poll_timeout_sec()
+    timeout = _meta_poll_timeout_sec() + min(
+        int(job.get("rate_limited_sec") or 0), META_RATE_LIMIT_MAX_EXTRA_SEC
+    )
     if age > timeout:
         return _fail_meta_pending_job(
             account_id=account_id,
@@ -3039,6 +3191,10 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
     owner_user_id = job.get("owner_user_id")
     meta_proxy = job.get("meta_proxy") or None
     _refresh_meta_slots(account_id, owner_user_id)
+
+    limited_wait = _meta_app_limited_wait(job.get("user_meta_app_id"))
+    if limited_wait:
+        return _wait_meta_rate_limit(account_id, job, limited_wait)
 
     with session_scope() as db:
         acc = db.get(InstagramAccount, account_id)
@@ -3066,6 +3222,8 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
                 container_id, token, proxy=meta_proxy if meta_proxy else None
             )
         except MetaInstagramError as exc:
+            if _note_meta_rate_limit(exc, job.get("user_meta_app_id")):
+                return _wait_meta_rate_limit(account_id, job, META_RATE_LIMIT_WAIT_SEC)
             if exc.code in (102, 190):
                 _mark_account_needs_login(account_id, str(exc))
             return _fail_meta_pending_job(
@@ -3144,8 +3302,13 @@ def meta_poll_container(self, account_id: int, job_token: str) -> dict:
                 allow_not_ready=True,
             )
         except MetaInstagramError as exc:
+            # Publicação recusada pelo limite: o vídeo continua pronto na Meta.
+            if _note_meta_rate_limit(exc, job.get("user_meta_app_id")):
+                return _wait_meta_rate_limit(account_id, job, META_RATE_LIMIT_WAIT_SEC)
             if exc.code in (102, 190):
                 _mark_account_needs_login(account_id, str(exc))
+            elif exc.code != 100 and meta_access_denied(exc.code, exc.subcode):
+                _confirm_meta_denied(account_id, str(exc))
             if exc.code == 25 or exc.subcode == 2207050 or _meta_user_restricted(exc):
                 _mark_account_meta_restricted(account_id, str(exc))
             return _fail_meta_pending_job(

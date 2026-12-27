@@ -39,7 +39,7 @@
     {% for acc in offline_accounts %}
     <li>
       <strong class="ig-handle">@{{ acc.username }}</strong> · {{ status_label(acc.status) }}
-      {% if acc.last_error %}<span class="muted">— {{ acc.last_error[:120] }}</span>{% endif %}
+      {% if acc.last_error %}<span class="muted">— {{ friendly_error(acc.last_error, fallback=acc.last_error[:120]).text }}</span>{% endif %}
     </li>
     {% endfor %}
   </ul>

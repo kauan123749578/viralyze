@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session
 
 from models.models import EXPIRED_ACCOUNT_STATUSES, InstagramAccount, PublishLog
@@ -15,6 +16,66 @@ AUTH_REQUIRED_MARKERS = (
     "session expired",
     "sessão expirada",
 )
+
+# Marca a 1ª recusa de acesso da Meta; a conta só expira se houver outra sem sucesso no meio.
+META_ACCESS_PENDING_PREFIX = "Acesso recusado pela Meta (confirmando na próxima checagem): "
+META_DEAD_TOKEN_CODES = frozenset({102, 190})
+
+
+def meta_access_denied(code: int | None, subcode: int | None = None) -> bool:
+    """Conta bloqueada, removida ou sem permissão (não inclui limite/instabilidade da Meta)."""
+    if code is None:
+        return False
+    return code == 10 or 200 <= code <= 299 or (code == 100 and subcode == 33)
+
+
+def expire_meta_accounts_from_logs(
+    db: Session, *, user_id: int | None = None, max_age_hours: int = 24
+) -> list[InstagramAccount]:
+    """Expira contas Meta cujas publicações vêm sendo recusadas desde o último sucesso/login.
+
+    Um token morto basta; recusa de acesso precisa aparecer 2 vezes.
+    """
+    stmt = (
+        select(InstagramAccount, PublishLog.error)
+        .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
+        .where(
+            InstagramAccount.provider == "meta",
+            InstagramAccount.status == "active",
+            PublishLog.status == "failed",
+            PublishLog.error.contains("code="),
+            PublishLog.created_at >= dt.datetime.utcnow() - dt.timedelta(hours=max_age_hours),
+            or_(
+                InstagramAccount.last_login_at.is_(None),
+                PublishLog.created_at > InstagramAccount.last_login_at,
+            ),
+        )
+        .order_by(PublishLog.created_at)
+    )
+    if user_id is not None:
+        stmt = stmt.where(InstagramAccount.user_id == user_id)
+    denials: dict[int, int] = {}
+    expired: dict[int, InstagramAccount] = {}
+    for account, error in db.execute(stmt):
+        code_match = re.search(r"\bcode=(\d+)", error)
+        if not code_match:
+            continue
+        code = int(code_match.group(1))
+        sub_match = re.search(r"\bsubcode=(\d+)", error)
+        subcode = int(sub_match.group(1)) if sub_match else None
+        # Ao consultar o vídeo, 100/33 fala do container vencido, não da conta.
+        about_container = error.startswith(("poll status", "finalize")) and code == 100
+        if code not in META_DEAD_TOKEN_CODES:
+            if about_container or not meta_access_denied(code, subcode):
+                continue
+            denials[account.id] = denials.get(account.id, 0) + 1
+            if denials[account.id] < 2:
+                continue
+        account.last_error = error[:1000]
+        expired[account.id] = account
+    for account in expired.values():
+        account.status = "needs_login"
+    return list(expired.values())
 
 
 def looks_auth_required(value: object) -> bool:

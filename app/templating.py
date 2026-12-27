@@ -17,6 +17,7 @@ from app.utils.avatars import user_avatar_url, user_display_name
 from app.utils.proxy import account_proxy_ip, proxy_label, proxy_to_raw
 from app.utils.intervals import interval_label
 from app.utils.calendar_schedule import format_calendar_times_label
+from app.utils.error_messages import friendly_error, safe_error_detail
 from app.utils.formatters import format_count, format_interval, status_badge_class, status_label
 from app.utils.comment_auto_reply import messages_for_textarea as comment_reply_messages_text
 from app.utils.timezone import (
@@ -160,6 +161,8 @@ templates.env.globals["user_display_name"] = user_display_name
 templates.env.globals["format_interval"] = format_interval
 templates.env.globals["format_count"] = format_count
 templates.env.globals["status_label"] = status_label
+templates.env.globals["friendly_error"] = friendly_error
+templates.env.filters["safe_error_detail"] = safe_error_detail
 templates.env.globals["status_badge_class"] = status_badge_class
 templates.env.globals["automation_video_count"] = automation_video_count
 templates.env.globals["automation_playlist_names"] = automation_playlist_names

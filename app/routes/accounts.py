@@ -43,7 +43,10 @@ from app.utils.account_limits import (
     can_add_instagram_account,
     resolve_account_limit,
 )
-from app.utils.auth_failures import mark_accounts_from_latest_auth_failures
+from app.utils.auth_failures import (
+    expire_meta_accounts_from_logs,
+    mark_accounts_from_latest_auth_failures,
+)
 from app.utils.instagrapi_access import (
     can_use_instagrapi,
     fake_instagrapi_login_delay,
@@ -1175,7 +1178,8 @@ def connected_accounts(
 ):
     """Página de gestão das contas já conectadas."""
     accounts = _load_user_accounts(db, user)
-    if mark_accounts_from_latest_auth_failures(db, accounts):
+    expired_meta = expire_meta_accounts_from_logs(db, user_id=user.id)
+    if mark_accounts_from_latest_auth_failures(db, accounts) or expired_meta:
         db.commit()
     _backfill_proxy_meta(db, accounts)
     ok_key = request.query_params.get("ok")

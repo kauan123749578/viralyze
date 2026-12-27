@@ -44,8 +44,9 @@ def test_logs_keep_filters_and_use_global_kpis_with_row_actions():
         assert "Mostrando 1-5 de 6 resultados" in response.text
         assert "<dd>8</dd>" in response.text
         assert "12,5% taxa" in response.text
-        assert "Rate limit #4" in response.text
-        assert response.text.count("Copiar trace") == 5
+        assert "Limite da Meta atingido" in response.text
+        assert response.text.count("Copiar detalhes") == 5
+        assert response.text.count("Limite de uso da Meta atingido.") == 5
         assert trace in response.text
         assert "outro usuário" not in response.text
 
@@ -58,7 +59,7 @@ def test_logs_keep_filters_and_use_global_kpis_with_row_actions():
         }
         second = client.get(next_link)
         assert "Mostrando 6-6 de 6 resultados" in second.text
-        assert second.text.count("Copiar trace") == 1
+        assert second.text.count("Copiar detalhes") == 1
 
         success = client.get("/logs", params={"status": "success", "watch": "1"})
         assert f'href="{post}"' in success.text
