@@ -1,6 +1,7 @@
 import datetime as dt
 import re
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.routes.dashboard as dash
@@ -87,10 +88,17 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
     assert result["chart_line_path"].count("C") == 23
 
 
-def test_hourly_pace_does_not_zigzag_between_rounds():
-    pace = dash._smooth_hourly([115, 0] * 13)
+@pytest.mark.parametrize("every", [1, 2, 3, 4])
+def test_steady_rounds_draw_a_calm_line(every):
+    counts = [120 if hour % every == 0 else 0 for hour in range(27)]
+    pace = dash._smooth_hourly(counts)
     assert len(pace) == 24
-    assert min(pace) > 50 and max(pace) < 65
+    assert max(pace[:21]) - min(pace[:21]) < 0.2
+    assert abs(pace[0] - 120 / every) < 0.2
+    assert abs(pace[-1] - pace[0]) <= pace[0] * 0.2
     low, top = dash._chart_range(pace)
-    assert 0 < low < min(pace) and top >= max(pace)
-    assert dash._chart_range([0] * 24) == (0, 4)
+    assert low < min(pace) and top >= max(pace)
+
+
+def test_empty_pace_starts_at_zero():
+    assert dash._chart_range(dash._smooth_hourly([0] * 27)) == (0, 4)

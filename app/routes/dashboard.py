@@ -205,30 +205,34 @@ def _reels_metric_sums(
         return {"views": 0, "likes": 0, "reels": 0}
 
 
-def _smooth_hourly(counts: list[int]) -> list[float]:
-    """Ritmo por hora: média ponderada com as horas vizinhas.
+# Médias de 2h, 3h e 4h combinadas: anula rodadas nesses intervalos, que virariam ondinhas.
+_PACE_WEIGHTS = (1, 3, 5, 6, 5, 3, 1)
+_PACE_LEAD_HOURS = 3
 
-    Rodadas a cada 2h dariam 115, 0, 115, 0… na contagem crua. Recebe 2 horas
-    extras no começo e devolve len(counts) - 2 pontos.
+
+def _smooth_hourly(counts: list[int]) -> list[float]:
+    """Ritmo por hora sem o sobe-e-desce das rodadas.
+
+    Recebe 3 horas extras no começo e devolve len(counts) - 3 pontos.
     """
-    out = []
-    last = len(counts) - 1
-    for i in range(2, len(counts)):
-        if i <= last - 2:
-            around, weights = counts[i - 2:i + 3], (1, 2, 3, 2, 1)
-        elif i == last - 1:
-            around, weights = counts[i - 1:i + 2], (1, 2, 1)
-        else:
-            around, weights = counts[i - 1:], (1, 1)
-        out.append(round(sum(n * w for n, w in zip(around, weights)) / sum(weights), 1))
-    return out
+    total = sum(_PACE_WEIGHTS)
+    out = [
+        sum(n * w for n, w in zip(counts[i - 3:i + 4], _PACE_WEIGHTS)) / total
+        for i in range(_PACE_LEAD_HOURS, len(counts) - 3)
+    ]
+    # As 3 últimas horas não têm futuro para a média: vão em linha até o ritmo recente.
+    recent = (sum(counts[-4:]) / 4 + sum(counts[-6:]) / 6) / 2
+    before = out[-1]
+    out += [before + (recent - before) * k / 3 for k in (1, 2, 3)]
+    return [round(value, 1) for value in out]
 
 
 def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
     """24 faixas completas de 1h terminando em `end` (BRT)."""
     hour = dt.timedelta(hours=1)
-    start = end - hour * 26
-    counts = [0] * 26
+    hours = 24 + _PACE_LEAD_HOURS
+    start = end - hour * hours
+    counts = [0] * hours
     if account_ids:
         try:
             rows = db.scalars(
@@ -250,9 +254,9 @@ def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> l
         for created_at in rows:
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=dt.timezone.utc)
-            counts[min(25, max(0, int((created_at - start) / hour)))] += 1
+            counts[min(hours - 1, max(0, int((created_at - start) / hour)))] += 1
     out = []
-    for i, pace in enumerate(_smooth_hourly(counts), start=2):
+    for i, pace in enumerate(_smooth_hourly(counts), start=_PACE_LEAD_HOURS):
         since = (start + hour * i).astimezone(BRT)
         out.append({
             "label": (since + hour).strftime("%Hh"),
@@ -341,7 +345,7 @@ def _chart_range(values: list[float]) -> tuple[int, int]:
     peak = max(values, default=0)
     if peak < 8:
         return 0, _nice_chart_max(math.ceil(peak))
-    spread = max(peak - min(values), peak * 0.25)
+    spread = max(peak - min(values), peak * 0.4)
     low = max(0, min(values) - spread * 0.4)
     step = max(1, math.ceil((peak - low) / 4))
     while True:
