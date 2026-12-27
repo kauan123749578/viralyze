@@ -37,15 +37,6 @@ def smooth_line_path(
     return " ".join(d)
 
 
-def series_paths(points: list[dict], *, max_h: float, base_y: float) -> tuple[str, str]:
-    """(linha, área) para pontos que já têm x/y."""
-    if not points:
-        return "", ""
-    xy = [(float(pt["x"]), float(pt["y"])) for pt in points]
-    line = smooth_line_path(xy, y_min=base_y - max_h, y_max=base_y)
-    return line, f"{line} L {xy[-1][0]:.2f},{base_y:.2f} L {xy[0][0]:.2f},{base_y:.2f} Z"
-
-
 def attach_chart_paths(
     chart: list[dict],
     *,

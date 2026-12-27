@@ -19,7 +19,7 @@ from app.deps import get_current_user, maybe_current_user, maybe_effective_user
 from app.media_access import signed_media_path
 from app.templating import templates
 from app.config import settings
-from app.utils.charts import attach_chart_paths, series_paths
+from app.utils.charts import attach_chart_paths
 from app.utils.official_analytics import user_official_insights_summary
 from app.utils.timezone import brt_now
 from core.database import get_db
@@ -250,6 +250,46 @@ def _reels_hourly_chart(db: Session, account_ids: list[int], day: dt.date) -> li
     return out
 
 
+def _reels_last_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
+    """8 faixas completas de 3h terminando em `end` (BRT)."""
+    span = dt.timedelta(hours=3)
+    start = end - span * 8
+    counts = [0] * 8
+    if account_ids:
+        try:
+            rows = db.scalars(
+                select(PublishLog.created_at).where(
+                    PublishLog.account_id.in_(account_ids),
+                    PublishLog.status == "success",
+                    PublishLog.content_type == "reel",
+                    PublishLog.created_at >= _utc_naive(start),
+                    PublishLog.created_at < _utc_naive(end),
+                )
+            ).all()
+        except OperationalError as exc:
+            log.warning("reels 24h chart timeout: %s", exc)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            rows = []
+        for created_at in rows:
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=dt.timezone.utc)
+            counts[min(7, max(0, int((created_at - start) / span)))] += 1
+    out = []
+    for i, n in enumerate(counts):
+        since = (start + span * i).astimezone(BRT)
+        until = since + span
+        out.append({
+            "label": until.strftime("%Hh"),
+            "tip": f"{since:%H:%M} às {until:%H:%M}",
+            "reels": n,
+            "success": n,
+        })
+    return out
+
+
 def _reels_daily_views_chart(
     db: Session, account_ids: list[int], start: dt.date, end: dt.date
 ) -> list[dict]:
@@ -346,7 +386,12 @@ def _build_reels_overview(
     prev_eng = round(prev["likes"] / prev["views"] * 100, 1) if prev["views"] else 0.0
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
 
-    if period_key in ("today", "yesterday"):
+    if period_key == "today":
+        # Últimas 24h: zerar à meia-noite deixava o gráfico vazio de madrugada.
+        now = brt_now()
+        chart_raw = _reels_last_24h_chart(db, account_ids, now)
+        prev_raw = _reels_last_24h_chart(db, account_ids, now - dt.timedelta(days=1))
+    elif period_key == "yesterday":
         chart_raw = _reels_hourly_chart(db, account_ids, start)
         prev_raw = _reels_hourly_chart(db, account_ids, prev_end)
     else:
@@ -385,16 +430,6 @@ def _build_reels_overview(
         pt["prev"] = int(prev_pt.get("reels") or 0) if prev_pt else 0
         pt["prev_y"] = prev_pt.get("y") if prev_pt else 195
 
-    # Hoje: a linha para na faixa atual; hora que ainda não chegou não é "zero posts".
-    if period_key == "today":
-        elapsed = brt_now().hour // 3 + 1
-        for pt in chart[elapsed:]:
-            pt["future"] = True
-        line_path, area_path = series_paths(chart[:elapsed], max_h=150, base_y=195)
-        mark = chart[elapsed - 1]
-    else:
-        mark = None
-
     return {
         "period_key": period_key,
         "views_total": cur["views"],
@@ -412,7 +447,6 @@ def _build_reels_overview(
         "chart_area_path": area_path,
         "chart_eng_path": "",
         "chart_views_path": prev_line,
-        "chart_mark": mark,
         "chart_max_val": int(max_val or scale_max),
         "chart_y_ticks": [
             int(scale_max),

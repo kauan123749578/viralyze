@@ -666,14 +666,6 @@ body:has(.ib2) #privacy-blur-btn {
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
-.ib2-chart-now {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 7px;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
-}
 .ib2-chart-dot {
   fill: transparent;
   stroke: transparent;
@@ -683,10 +675,6 @@ body:has(.ib2) #privacy-blur-btn {
   fill: #ffffff;
   stroke: #0b0b0d;
   stroke-width: 2;
-}
-.ib2-chart-dot.is-future.is-active {
-  fill: transparent;
-  stroke: transparent;
 }
 .ib2-chart-tooltip {
   position: absolute;

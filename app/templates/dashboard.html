@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=89" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=90" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -97,13 +97,13 @@
           <h2 class="og-card-title">Evolução dos Reels</h2>
           <p class="og-card-sub og-card-sub--caps">
             {% if chart_days == 0 %}Ontem · BRT
-            {% elif chart_days == 1 %}Hoje · BRT
+            {% elif chart_days == 1 %}Últimas 24 horas · BRT
             {% else %}Últimos {{ chart_days }} dias{% endif %}
           </p>
         </div>
         <div class="ib2-chart-legend" aria-hidden="true">
-          <span><i class="ib2-chart-legend__views"></i> Hoje</span>
-          <span><i class="ib2-chart-legend__eng"></i> Anterior</span>
+          <span><i class="ib2-chart-legend__views"></i> {{ {0: 'Ontem', 1: 'Últimas 24h'}.get(chart_days, 'Atual') }}</span>
+          <span><i class="ib2-chart-legend__eng"></i> {{ {0: 'Anteontem', 1: 'Dia anterior'}.get(chart_days, 'Anterior') }}</span>
         </div>
       </div>
       <div class="ib2-chart-wrap" id="dash-chart-mount">

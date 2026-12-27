@@ -60,20 +60,27 @@ def test_cleared_logs_can_be_shown_again_and_support_sees_everything():
         assert "Mostrando 1-5 de 7 resultados" in seen
 
 
-def test_today_line_stops_at_current_hour(monkeypatch):
-    def overview(hour, days=1):
-        monkeypatch.setattr(dash, "brt_now", lambda: dt.datetime(2026, 12, 27, hour, 24, tzinfo=dash.BRT))
-        return dash._build_reels_overview(
-            None, None, chart_days=days, account_ids=[], active_automations=0,
+def test_today_chart_covers_last_24_hours(monkeypatch):
+    init_db()
+    now = dt.datetime(2026, 12, 27, 0, 37, tzinfo=dash.BRT)
+    monkeypatch.setattr(dash, "brt_now", lambda: now)
+    with SessionLocal() as db:
+        user = User(username="chart_24h", password_hash="unused", plan_id="pro")
+        db.add(user)
+        db.flush()
+        account = InstagramAccount(user_id=user.id, username="conta_24h")
+        db.add(account)
+        db.flush()
+        for minutes in (10, 60, 200, 1430, 1450, 3000):
+            created = (now - dt.timedelta(minutes=minutes)).astimezone(dt.timezone.utc).replace(tzinfo=None)
+            db.add(PublishLog(account_id=account.id, status="success", content_type="reel", created_at=created))
+        db.flush()
+        result = dash._build_reels_overview(
+            db, user, chart_days=1, account_ids=[account.id], active_automations=0,
             comment_replies_total=0, total_followers=None,
         )
-
-    midnight = overview(0)
-    assert "C" not in midnight["chart_line_path"]
-    assert midnight["chart_mark"]["x"] == 0
-    assert [bool(pt.get("future")) for pt in midnight["chart"]] == [False] + [True] * 7
-    assert overview(10)["chart_line_path"].count("C") == 3
-    assert overview(23)["chart_line_path"].count("C") == 7
-    yesterday = overview(0, days=0)
-    assert yesterday["chart_line_path"].count("C") == 7
-    assert yesterday["chart_mark"] is None
+    assert [pt["reels"] for pt in result["chart"]] == [1, 0, 0, 0, 0, 0, 1, 2]
+    assert [pt["prev"] for pt in result["chart"]] == [0, 0, 0, 0, 0, 0, 0, 1]
+    assert result["chart"][-1]["label"] == "00h"
+    assert result["chart"][-1]["tip"] == "21:37 às 00:37"
+    assert result["chart_line_path"].count("C") == 7
