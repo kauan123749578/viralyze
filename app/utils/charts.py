@@ -37,6 +37,50 @@ def smooth_line_path(
     return " ".join(d)
 
 
+def monotone_path(points: list[tuple[float, float]]) -> str:
+    """Curva suave que passa pelos pontos sem inventar picos ou vales entre eles."""
+    if not points:
+        return ""
+    slopes = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(points, points[1:])]
+    tangents = [0.0] * len(points)
+    if slopes:
+        tangents[0], tangents[-1] = slopes[0], slopes[-1]
+    for i, (a, b) in enumerate(zip(slopes, slopes[1:]), start=1):
+        tangents[i] = 2 * a * b / (a + b) if a * b > 0 else 0.0
+    path = [f"M {points[0][0]:.2f},{points[0][1]:.2f}"]
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        third = (b[0] - a[0]) / 3
+        path.append(
+            f"C {a[0] + third:.2f},{a[1] + tangents[i] * third:.2f} "
+            f"{b[0] - third:.2f},{b[1] - tangents[i + 1] * third:.2f} {b[0]:.2f},{b[1]:.2f}"
+        )
+    return " ".join(path)
+
+
+def attach_area_paths(
+    chart: list[dict],
+    values: list[float],
+    *,
+    low: float,
+    top: float,
+    width: float = 700,
+    max_h: float = 150,
+    base_y: float = 195,
+) -> tuple[str, str]:
+    """Põe x/y em cada ponto e devolve (linha, área) na escala low→top."""
+    if not chart:
+        return "", ""
+    step = width / max(1, len(chart) - 1)
+    span = (top - low) or 1
+    points = []
+    for i, (pt, value) in enumerate(zip(chart, values)):
+        x, y = i * step, base_y - (value - low) / span * max_h
+        pt["x"], pt["y"] = round(x, 2), round(y, 2)
+        points.append((x, y))
+    line = monotone_path(points)
+    return line, f"{line} L {points[-1][0]:.2f},{base_y:.2f} L 0.00,{base_y:.2f} Z"
+
+
 def attach_chart_paths(
     chart: list[dict],
     *,

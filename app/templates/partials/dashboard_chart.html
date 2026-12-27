@@ -8,7 +8,7 @@
     {% endfor %}
   </div>
   <div class="ib2-chart-canvas">
-    <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Evolução dos Reels, período atual e anterior">
+    <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Evolução dos Reels, Reels publicados no período">
       <defs>
         <linearGradient id="ib2ChartFill" gradientUnits="userSpaceOnUse" x1="0" y1="45" x2="0" y2="195">
           <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
@@ -16,40 +16,34 @@
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <line class="ib2-chart-grid" x1="0" y1="45" x2="700" y2="45"></line>
-      <line class="ib2-chart-grid" x1="0" y1="82.5" x2="700" y2="82.5"></line>
-      <line class="ib2-chart-grid" x1="0" y1="120" x2="700" y2="120"></line>
-      <line class="ib2-chart-grid" x1="0" y1="157.5" x2="700" y2="157.5"></line>
-      <line class="ib2-chart-grid" x1="0" y1="195" x2="700" y2="195"></line>
-      {% if R.chart_views_path %}
-      <path class="ib2-chart-prev" d="{{ R.chart_views_path }}"></path>
-      {% endif %}
       <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
-      <path class="ib2-chart-line-glow" d="{{ R.chart_line_path }}"></path>
+      <path class="ib2-chart-glow ib2-chart-glow--3" d="{{ R.chart_line_path }}"></path>
+      <path class="ib2-chart-glow ib2-chart-glow--2" d="{{ R.chart_line_path }}"></path>
+      <path class="ib2-chart-glow ib2-chart-glow--1" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
       <line class="ib2-chart-hover" x1="0" y1="45" x2="0" y2="195" hidden></line>
       {% for pt in R.chart %}
       <circle class="ib2-chart-dot" cx="{{ pt.x }}" cy="{{ pt.y }}" r="10"
         data-label="{{ pt.tip|default(pt.label) }}"
-        data-now="{{ pt.reels|default(0) }}"
-        data-prev="{{ pt.prev|default(0) }}"></circle>
-      {% if pt.prev_y is defined %}
-      <circle class="ib2-chart-prev-dot" cx="{{ pt.x }}" cy="{{ pt.prev_y }}" r="3.2"></circle>
-      {% endif %}
+        data-now="{{ pt.reels|default(0) }}"{% if pt.pace is defined %}
+        data-pace="{{ pt.pace|string|replace(".", ",") }}"{% endif %}></circle>
       {% endfor %}
+      <path class="ib2-chart-cursor" hidden></path>
     </svg>
     <div class="ib2-chart-axis">
       {% set axis_step = (((R.chart|length - 1) / 6)|round(0, 'ceil')|int) if R.chart|length > 8 else 1 %}
       {% for pt in R.chart %}
-      {% if loop.first or loop.last or (loop.index0 % axis_step == 0 and loop.revindex > axis_step) %}
+      {% if loop.first or loop.last or (loop.index0 % axis_step == 0 and loop.revindex >= axis_step) %}
       <span style="--tick-offset: {{ pt.x|float / 7 }}%">{{ pt.label }}</span>
       {% endif %}
       {% endfor %}
     </div>
     <div class="ib2-chart-tooltip" hidden>
       <strong class="ib2-chart-tooltip__time"></strong>
-      <span class="ib2-chart-tooltip__row"><i class="ib2-chart-tooltip__now"></i>{{ {'today': 'Últimas 24h', 'yesterday': 'Ontem'}.get(R.period_key, 'Atual') }} <b></b></span>
-      <span class="ib2-chart-tooltip__row"><i class="ib2-chart-tooltip__prev"></i>{{ {'today': 'Dia anterior', 'yesterday': 'Anteontem'}.get(R.period_key, 'Anterior') }} <b></b></span>
+      <span class="ib2-chart-tooltip__row">Publicados <b></b></span>
+      {% if R.period_key in ('today', 'yesterday') %}
+      <span class="ib2-chart-tooltip__row">Média por hora <b></b></span>
+      {% endif %}
     </div>
   </div>
 </div>

@@ -3527,11 +3527,9 @@
 
     function clearChartHover(canvas) {
       if (!canvas) return;
-      canvas.querySelectorAll(".ib2-chart-dot.is-active, .ib2-chart-prev-dot.is-active").forEach((dot) => {
-        dot.classList.remove("is-active");
+      canvas.querySelectorAll(".ib2-chart-hover, .ib2-chart-cursor").forEach((el) => {
+        el.setAttribute("hidden", "");
       });
-      const guide = canvas.querySelector(".ib2-chart-hover");
-      if (guide) guide.setAttribute("hidden", "");
     }
 
     mount.addEventListener("mousemove", (event) => {
@@ -3562,10 +3560,11 @@
         }
       });
       clearChartHover(canvas);
-      dot.classList.add("is-active");
-      const prevDots = canvas.querySelectorAll(".ib2-chart-prev-dot");
-      const prevDot = prevDots[dots.indexOf(dot)];
-      if (prevDot) prevDot.classList.add("is-active");
+      const cursor = canvas.querySelector(".ib2-chart-cursor");
+      if (cursor) {
+        cursor.setAttribute("d", `M ${dot.getAttribute("cx")},${dot.getAttribute("cy")} h 0.01`);
+        cursor.removeAttribute("hidden");
+      }
       const guide = canvas.querySelector(".ib2-chart-hover");
       if (guide) {
         const cx = dot.getAttribute("cx") || "0";
@@ -3574,12 +3573,12 @@
         guide.setAttribute("x2", cx);
       }
       const now = dot.getAttribute("data-now") || "0";
-      const prev = Number(dot.getAttribute("data-prev") || 0);
+      const pace = dot.getAttribute("data-pace") || "0";
       const timeEl = tip.querySelector(".ib2-chart-tooltip__time");
       const rows = tip.querySelectorAll(".ib2-chart-tooltip__row b");
       if (timeEl) timeEl.textContent = dot.getAttribute("data-label") || "";
       if (rows[0]) rows[0].textContent = now;
-      if (rows[1]) rows[1].textContent = String(prev);
+      if (rows[1]) rows[1].textContent = pace;
       tip.hidden = false;
       const rect = canvas.getBoundingClientRect();
       const tipW = tip.offsetWidth || 160;

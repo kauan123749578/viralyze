@@ -545,33 +545,6 @@ body:has(.ib2) #privacy-blur-btn {
   margin-top: 4px;
   color: #8d8d93;
 }
-.ib2-chart-legend {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  font-size: 12px;
-  color: #c8c8cc;
-}
-.ib2-chart-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.ib2-chart-legend__views,
-.ib2-chart-legend__eng {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  display: inline-block;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
-}
-.ib2-chart-legend__eng {
-  background: #8e8e93;
-  box-shadow: none;
-  outline: 1px dashed rgba(190, 190, 196, 0.7);
-  outline-offset: 2px;
-}
 .ib2-chart-wrap {
   margin-top: 4px;
   flex: 1 1 auto;
@@ -615,12 +588,6 @@ body:has(.ib2) #privacy-blur-btn {
   display: block;
   overflow: visible;
 }
-.ib2-chart-grid {
-  stroke: rgba(255, 255, 255, 0.10);
-  stroke-width: 1;
-  stroke-dasharray: 2 7;
-  vector-effect: non-scaling-stroke;
-}
 .ib2-chart-hover {
   stroke: rgba(255, 255, 255, 0.28);
   stroke-width: 1;
@@ -632,50 +599,23 @@ body:has(.ib2) #privacy-blur-btn {
   fill: url(#ib2ChartFill);
   stroke: none;
 }
-.ib2-chart-prev {
-  fill: none;
-  stroke: rgba(198, 198, 204, 0.72);
-  stroke-width: 1.15px;
-  stroke-dasharray: 5 6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.ib2-chart-prev-dot {
-  fill: rgba(198, 198, 204, 0.95);
-  stroke: none;
-  pointer-events: none;
-  opacity: 0;
-}
-.ib2-chart-prev-dot.is-active {
-  opacity: 1;
-}
-.ib2-chart-line-glow {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.08);
-  stroke-width: 2px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.ib2-chart-line {
+.ib2-chart-glow,
+.ib2-chart-line,
+.ib2-chart-cursor {
   fill: none;
   stroke: #ffffff;
-  stroke-width: 1.15px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
-.ib2-chart-dot {
-  fill: transparent;
-  stroke: transparent;
-  cursor: crosshair;
-}
-.ib2-chart-dot.is-active {
-  fill: #ffffff;
-  stroke: #0b0b0d;
-  stroke-width: 2;
-}
+.ib2-chart-glow--3 { stroke-width: 13px; stroke-opacity: 0.04; }
+.ib2-chart-glow--2 { stroke-width: 8px; stroke-opacity: 0.09; }
+.ib2-chart-glow--1 { stroke-width: 4.5px; stroke-opacity: 0.2; }
+.ib2-chart-line { stroke: #f4f4f5; stroke-width: 2px; }
+.ib2-chart-cursor { stroke-width: 9px; }
+.ib2-chart-cursor[hidden] { display: none; }
+.ib2-chart-dot { fill: transparent; stroke: none; }
 .ib2-chart-tooltip {
   position: absolute;
   z-index: 3;
@@ -709,17 +649,6 @@ body:has(.ib2) #privacy-blur-btn {
   color: #ffffff;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-.ib2-chart-tooltip__now,
-.ib2-chart-tooltip__prev {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #ffffff;
-  flex: 0 0 auto;
-}
-.ib2-chart-tooltip__prev {
-  background: #9a9aa0;
 }
 .ib2-chart-axis {
   position: relative;
@@ -800,7 +729,6 @@ body:has(.ib2) #privacy-blur-btn {
     flex-direction: row;
     align-items: flex-start;
   }
-  .ib2-chart-legend { flex-shrink: 0; }
   .ib2-chart-plot { grid-template-columns: 34px minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

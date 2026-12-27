@@ -19,7 +19,7 @@ from app.deps import get_current_user, maybe_current_user, maybe_effective_user
 from app.media_access import signed_media_path
 from app.templating import templates
 from app.config import settings
-from app.utils.charts import attach_chart_paths
+from app.utils.charts import attach_area_paths, attach_chart_paths
 from app.utils.official_analytics import user_official_insights_summary
 from app.utils.timezone import brt_now
 from core.database import get_db
@@ -205,56 +205,30 @@ def _reels_metric_sums(
         return {"views": 0, "likes": 0, "reels": 0}
 
 
-def _reels_hourly_chart(db: Session, account_ids: list[int], day: dt.date) -> list[dict]:
-    """Buckets 00/03/06/…/21 de views (play_count) no dia BRT."""
-    hours = list(range(0, 24, 3))
-    buckets = {h: 0 for h in hours}
-    reel_buckets = {h: 0 for h in hours}
-    if not account_ids:
-        return [{"label": f"{h:02d}h", "views": 0, "eng": 0, "reels": 0, "success": 0} for h in hours]
-    start, end = _brt_day_bounds(day)
-    try:
-        rows = db.execute(
-            select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(
-                PublishLog.account_id.in_(account_ids),
-                PublishLog.status == "success",
-                PublishLog.content_type == "reel",
-                PublishLog.created_at >= _utc_naive(start),
-                PublishLog.created_at < _utc_naive(end),
-            )
-        ).all()
-    except OperationalError as exc:
-        log.warning("reels hourly chart timeout: %s", exc)
-        try:
-            db.rollback()
-        except Exception:
-            pass
-        rows = []
-    likes_buckets = {h: 0 for h in hours}
-    for created_at, plays, likes in rows:
-        if created_at is None:
-            continue
-        local = created_at.replace(tzinfo=dt.timezone.utc) if created_at.tzinfo is None else created_at
-        local = local.astimezone(BRT)
-        h = (local.hour // 3) * 3
-        buckets[h] = buckets.get(h, 0) + int(plays or 0)
-        likes_buckets[h] = likes_buckets.get(h, 0) + int(likes or 0)
-        reel_buckets[h] = reel_buckets.get(h, 0) + 1
+def _smooth_hourly(counts: list[int]) -> list[float]:
+    """Ritmo por hora: média ponderada com as horas vizinhas.
+
+    Rodadas a cada 2h dariam 115, 0, 115, 0… na contagem crua. Recebe 2 horas
+    extras no começo e devolve len(counts) - 2 pontos.
+    """
     out = []
-    for h in hours:
-        v = buckets[h]
-        lk = likes_buckets[h]
-        eng = round(lk / v * 100, 1) if v else 0.0
-        n = reel_buckets[h]
-        out.append({"label": f"{h:02d}h", "views": v, "eng": eng, "reels": n, "success": n})
+    last = len(counts) - 1
+    for i in range(2, len(counts)):
+        if i <= last - 2:
+            around, weights = counts[i - 2:i + 3], (1, 2, 3, 2, 1)
+        elif i == last - 1:
+            around, weights = counts[i - 1:i + 2], (1, 2, 1)
+        else:
+            around, weights = counts[i - 1:], (1, 1)
+        out.append(round(sum(n * w for n, w in zip(around, weights)) / sum(weights), 1))
     return out
 
 
-def _reels_last_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
-    """8 faixas completas de 3h terminando em `end` (BRT)."""
-    span = dt.timedelta(hours=3)
-    start = end - span * 8
-    counts = [0] * 8
+def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
+    """24 faixas completas de 1h terminando em `end` (BRT)."""
+    hour = dt.timedelta(hours=1)
+    start = end - hour * 26
+    counts = [0] * 26
     if account_ids:
         try:
             rows = db.scalars(
@@ -276,16 +250,15 @@ def _reels_last_24h_chart(db: Session, account_ids: list[int], end: dt.datetime)
         for created_at in rows:
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=dt.timezone.utc)
-            counts[min(7, max(0, int((created_at - start) / span)))] += 1
+            counts[min(25, max(0, int((created_at - start) / hour)))] += 1
     out = []
-    for i, n in enumerate(counts):
-        since = (start + span * i).astimezone(BRT)
-        until = since + span
+    for i, pace in enumerate(_smooth_hourly(counts), start=2):
+        since = (start + hour * i).astimezone(BRT)
         out.append({
-            "label": until.strftime("%Hh"),
-            "tip": f"{since:%H:%M} às {until:%H:%M}",
-            "reels": n,
-            "success": n,
+            "label": (since + hour).strftime("%Hh"),
+            "tip": f"{since:%H:%M} às {since + hour:%H:%M}",
+            "reels": counts[i],
+            "pace": pace,
         })
     return out
 
@@ -363,6 +336,23 @@ def _nice_chart_max(raw: int) -> int:
     return int(step * 4)
 
 
+def _chart_range(values: list[float]) -> tuple[int, int]:
+    """(base, topo) do eixo. Ritmo alto e estável não começa do zero, senão vira uma reta."""
+    peak = max(values, default=0)
+    if peak < 8:
+        return 0, _nice_chart_max(math.ceil(peak))
+    spread = max(peak - min(values), peak * 0.25)
+    low = max(0, min(values) - spread * 0.4)
+    step = max(1, math.ceil((peak - low) / 4))
+    while True:
+        grain = 5 if step >= 10 else 1
+        step = math.ceil(step / grain) * grain
+        base = int(low // step) * step
+        if base + step * 4 >= peak:
+            return base, base + step * 4
+        step += 1
+
+
 def _build_reels_overview(
     db: Session,
     user: User,
@@ -386,49 +376,17 @@ def _build_reels_overview(
     prev_eng = round(prev["likes"] / prev["views"] * 100, 1) if prev["views"] else 0.0
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
 
-    if period_key == "today":
-        # Últimas 24h: zerar à meia-noite deixava o gráfico vazio de madrugada.
-        now = brt_now()
-        chart_raw = _reels_last_24h_chart(db, account_ids, now)
-        prev_raw = _reels_last_24h_chart(db, account_ids, now - dt.timedelta(days=1))
-    elif period_key == "yesterday":
-        chart_raw = _reels_hourly_chart(db, account_ids, start)
-        prev_raw = _reels_hourly_chart(db, account_ids, prev_end)
+    if period_key in ("today", "yesterday"):
+        # Janela de 24h: zerar à meia-noite deixava o gráfico vazio de madrugada.
+        window_end = brt_now() if period_key == "today" else _brt_day_bounds(start)[1]
+        chart = _reels_24h_chart(db, account_ids, window_end)
+        values = [pt["pace"] for pt in chart]
+        low, top = _chart_range(values)
     else:
-        chart_raw = _reels_daily_views_chart(db, account_ids, start, end)
-        prev_raw = _reels_daily_views_chart(db, account_ids, prev_start, prev_end)
-
-    # Curva branca: Reels do período. Tracejada cinza: o período anterior, na mesma escala.
-    peak = 0
-    for pt in chart_raw:
-        peak = max(peak, int(pt.get("reels") or 0))
-    for pt in prev_raw:
-        peak = max(peak, int(pt.get("reels") or 0))
-    scale_max = _nice_chart_max(peak)
-    chart, line_path, area_path, max_val = attach_chart_paths(
-        chart_raw,
-        value_key="reels",
-        width=700,
-        max_h=150,
-        base_y=195,
-        scale_max=scale_max,
-    )
-    prev_series = [
-        {"label": pt.get("label"), "reels": int(pt.get("reels") or 0)}
-        for pt in prev_raw
-    ]
-    prev_chart, prev_line, _, _ = attach_chart_paths(
-        prev_series,
-        value_key="reels",
-        width=700,
-        max_h=150,
-        base_y=195,
-        scale_max=scale_max,
-    )
-    for i, pt in enumerate(chart):
-        prev_pt = prev_chart[i] if i < len(prev_chart) else None
-        pt["prev"] = int(prev_pt.get("reels") or 0) if prev_pt else 0
-        pt["prev_y"] = prev_pt.get("y") if prev_pt else 195
+        chart = _reels_daily_views_chart(db, account_ids, start, end)
+        values = [pt["reels"] for pt in chart]
+        low, top = 0, _nice_chart_max(max(values, default=0))
+    line_path, area_path = attach_area_paths(chart, values, low=low, top=top)
 
     return {
         "period_key": period_key,
@@ -446,15 +404,9 @@ def _build_reels_overview(
         "chart_line_path": line_path,
         "chart_area_path": area_path,
         "chart_eng_path": "",
-        "chart_views_path": prev_line,
-        "chart_max_val": int(max_val or scale_max),
-        "chart_y_ticks": [
-            int(scale_max),
-            int(scale_max * 0.75),
-            int(scale_max * 0.5),
-            int(scale_max * 0.25),
-            0,
-        ],
+        "chart_views_path": "",
+        "chart_max_val": top,
+        "chart_y_ticks": [low + (top - low) * k // 4 for k in (4, 3, 2, 1, 0)],
     }
 
 

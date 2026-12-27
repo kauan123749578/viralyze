@@ -79,8 +79,18 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
             db, user, chart_days=1, account_ids=[account.id], active_automations=0,
             comment_replies_total=0, total_followers=None,
         )
-    assert [pt["reels"] for pt in result["chart"]] == [1, 0, 0, 0, 0, 0, 1, 2]
-    assert [pt["prev"] for pt in result["chart"]] == [0, 0, 0, 0, 0, 0, 0, 1]
+    reels = [pt["reels"] for pt in result["chart"]]
+    assert len(reels) == 24
+    assert (reels[0], reels[20], reels[22], reels[23], sum(reels)) == (1, 1, 0, 2, 4)
     assert result["chart"][-1]["label"] == "00h"
-    assert result["chart"][-1]["tip"] == "21:37 às 00:37"
-    assert result["chart_line_path"].count("C") == 7
+    assert result["chart"][-1]["tip"] == "23:37 às 00:37"
+    assert result["chart_line_path"].count("C") == 23
+
+
+def test_hourly_pace_does_not_zigzag_between_rounds():
+    pace = dash._smooth_hourly([115, 0] * 13)
+    assert len(pace) == 24
+    assert min(pace) > 50 and max(pace) < 65
+    low, top = dash._chart_range(pace)
+    assert 0 < low < min(pace) and top >= max(pace)
+    assert dash._chart_range([0] * 24) == (0, 4)
