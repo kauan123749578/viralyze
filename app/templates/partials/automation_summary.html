@@ -17,6 +17,7 @@
 <dl class="auto-summary" aria-label="Resumo das automações">
   {{ summary_card('Automações ativas', automation_summary.active, 'ativa' if automation_summary.active == 1 else 'ativas', 'Em execução' if automation_summary.active else 'Nenhuma em execução', 'workflow', automation_summary.active > 0) }}
   {{ summary_card('Publicações hoje', automation_summary.confirmed_today, 'confirmada' if automation_summary.confirmed_today == 1 else 'confirmadas', 'Dia de Brasília', 'send') }}
-  {{ summary_card('Contas vinculadas', automation_summary.linked_accounts, 'conta' if automation_summary.linked_accounts == 1 else 'contas', 'Perfis únicos nas automações', 'users-round') }}
+  {% set stopped = automation_summary.stopped_accounts %}
+  {{ summary_card('Contas ativas', automation_summary.ready_accounts, 'conta' if automation_summary.ready_accounts == 1 else 'contas', (stopped ~ (' conta fora do ar' if stopped == 1 else ' contas fora do ar')) if stopped else 'Perfis únicos nas automações', 'users-round') }}
   {{ summary_card('Fila na playlist', automation_summary.pending, 'item' if automation_summary.pending == 1 else 'itens', 'Restantes no ciclo atual', 'list-ordered') }}
 </dl>

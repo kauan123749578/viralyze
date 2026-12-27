@@ -35,8 +35,11 @@
         <dd>{{ a.total_runs or 0 }}</dd>
       </div>
       <div class="auto-tile__metric">
-        <dt>Contas vinculadas</dt>
-        <dd>{{ a.accounts|length }}</dd>
+        {% set ready = a.accounts|selectattr('status', 'equalto', 'active')|list|length %}
+        {% set stopped = a.accounts|length - ready %}
+        <dt>Contas ativas</dt>
+        <dd>{{ ready }}</dd>
+        {% if stopped %}<dd class="auto-tile__stopped">{{ stopped }} {{ 'conta fora do ar' if stopped == 1 else 'contas fora do ar' }}</dd>{% endif %}
       </div>
     </dl>
 
@@ -83,8 +86,8 @@
       <details class="auto-tile__accounts">
         <summary>Ver contas vinculadas</summary>
         <ul class="auto-tile__account-list">
-          {% for ac in a.accounts %}
-          <li class="auto-acc-chip ig-handle">@{{ ac.username }}</li>
+          {% for ac in a.accounts|sort(attribute='status', reverse=true) %}
+          <li class="auto-acc-chip ig-handle{% if ac.status != 'active' %} is-stopped{% endif %}">@{{ ac.username }}{% if ac.status != 'active' %} · {{ status_label(ac.status) }}{% endif %}</li>
           {% endfor %}
         </ul>
       </details>

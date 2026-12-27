@@ -142,6 +142,12 @@ def _enqueue_recover_on_misc_worker_ready(sender=None, **_kwargs) -> None:
         from celery_app.tasks.health import recover_publish_after_phantom
 
         recover_publish_after_phantom.apply_async(countdown=8)
+        # O beat recomeça a contar 15 min a cada deploy: checa as contas já na subida.
+        celery_app.send_task(
+            "celery_app.tasks.health.check_all_accounts",
+            queue="beat",
+            countdown=30,
+        )
         # Dispara 1 tick fresco — automações active voltam a publicar sem esperar o beat.
         celery_app.send_task(
             "celery_app.beat.tick",

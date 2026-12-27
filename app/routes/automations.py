@@ -365,10 +365,15 @@ def _automation_summary(db: Session, user_id: int, automations) -> dict[str, int
             pending += size
         else:
             pending += max(0, size - max(0, automation.current_index or 0))
+    statuses = {
+        account.id: account.status for automation in automations for account in automation.accounts
+    }
+    ready = sum(status == "active" for status in statuses.values())
     return {
         "active": len(active),
         "confirmed_today": confirmed or 0,
-        "linked_accounts": len({account.id for automation in automations for account in automation.accounts}),
+        "ready_accounts": ready,
+        "stopped_accounts": len(statuses) - ready,
         "pending": pending,
     }
 

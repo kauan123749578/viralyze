@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session
 from celery_app.tasks import health
 from core import meta_instagram
 from core.database import Base
-from models.models import AccountFolder, InstagramAccount, User, UserMetaApp
+from models.models import AccountFolder, Automation, InstagramAccount, User, UserMetaApp
+
+
+rechecks = []
 
 
 class FakeResponse:
@@ -41,6 +44,9 @@ def setup(monkeypatch):
     monkeypatch.setattr(health, "session_scope", scope)
     monkeypatch.setattr(health, "decrypt_secret", lambda value: value)
     monkeypatch.setattr(health, "create_notification", lambda *a, **k: None)
+    monkeypatch.setattr(health, "_claim_health_round", lambda: True)
+    monkeypatch.setattr(health, "_recheck_later", lambda *a: rechecks.append(a))
+    rechecks.clear()
 
     def create(unified):
         with scope() as db:
@@ -134,3 +140,48 @@ def test_proxy_down_accounts_do_not_starve_active_ones(setup, monkeypatch):
     )
     health.check_all_accounts()
     assert queued[0] == active_id
+
+
+def test_denied_and_rate_limited_checks_are_retried_soon(setup):
+    create, check, _ = setup
+    account_id = create(False)
+    check(account_id, graph_error(100, 33))
+    check(account_id, graph_error(4))
+    assert rechecks == [
+        (account_id, health.META_CONFIRM_DELAY_SEC, 0),
+        (account_id, health.META_RATE_LIMIT_RETRY_SEC, 1),
+    ]
+
+
+def test_accounts_that_do_not_publish_are_checked_first(setup, monkeypatch):
+    create, _, scope = setup
+    base_id = create(False)
+    now = dt.datetime.utcnow()
+    with scope() as db:
+        base = db.get(InstagramAccount, base_id)
+        base.last_health_check_at = now - dt.timedelta(days=5)
+
+        def add(name, **extra):
+            account = InstagramAccount(user_id=base.user_id, username=name, provider="meta", **extra)
+            db.add(account)
+            db.flush()
+            return account
+
+        old = now - dt.timedelta(hours=9)
+        silent = add("parada", last_login_at=old, last_health_check_at=now - dt.timedelta(hours=4))
+        alive = add("publicou", last_login_at=now)
+        renew = add("renovar", last_login_at=now, meta_token_expires_at=now + dt.timedelta(days=2))
+        db.add(Automation(
+            user_id=base.user_id, name="K.S", video_key="a.mp4", status="active",
+            accounts=[silent, alive, renew],
+        ))
+        ids = silent.id, alive.id, renew.id
+    queued = []
+    monkeypatch.setattr(health.recover_publish_after_phantom, "delay", lambda: None)
+    monkeypatch.setattr(
+        health.check_account_health, "apply_async", lambda args, countdown: queued.append(args[0])
+    )
+    health.check_all_accounts()
+    assert set(queued[:2]) == {ids[0], ids[2]}
+    assert queued[2] == base_id
+    assert ids[1] not in queued

@@ -114,6 +114,9 @@
 .auto-page .auto-tile__caption { background: var(--auto-inset); color: var(--auto-secondary); border-color: var(--auto-border); }
 .auto-page .auto-acc-chip { background: var(--auto-inset); color: var(--auto-text); border-color: var(--auto-border); }
 
+.auto-page .auto-tile__metric .auto-tile__stopped { font-size: 12px; font-weight: 500; line-height: 1.4; color: #f59e0b; }
+.auto-page .auto-acc-chip.is-stopped { color: #f59e0b; }
+
 .auto-operation {
   @apply mt-4 flex flex-wrap items-center justify-center gap-3 py-3 text-xs;
   border-top: 1px solid var(--auto-border);

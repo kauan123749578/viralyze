@@ -5,7 +5,7 @@ import datetime as dt
 import logging
 
 import requests
-from sqlalchemy import case, select, text
+from sqlalchemy import and_, case, exists, or_, select, text
 
 from app.security import decrypt_secret, encrypt_secret
 from app.utils.auth_failures import (
@@ -42,11 +42,20 @@ from core.meta_instagram import (
 )
 from core.notifications import create_notification
 from core.web_cookies import decrypt_web_cookies, merge_sessionid_into_web_cookies
-from models.models import Automation, InstagramAccount, PublishLog
+from models.models import Automation, InstagramAccount, PublishLog, automation_accounts
 
 log = logging.getLogger(__name__)
 
 OFFLINE_STATUSES = frozenset({"needs_login", "expired", "proxy_down", "banned"})
+
+# Publicou ou reconectou há pouco: a conta está viva, não precisa gastar chamada da Meta.
+META_ALIVE_HOURS = 3
+META_CONFIRM_DELAY_SEC = 120
+META_RATE_LIMIT_CODES = frozenset({4, 17, 32, 613})
+META_RATE_LIMIT_RETRY_SEC = 600
+META_RATE_LIMIT_MAX_RETRIES = 6
+# Um pouco menor que o ciclo de 15 min do beat.
+HEALTH_ROUND_LOCK_SEC = 840
 
 # Recovery one-shot após bug health+Phantom / insights host errado (needs_login à toa).
 RECOVER_REDIS_KEY = "recover:post_phantom_publish_v2"
@@ -81,6 +90,28 @@ def _totp_from_encrypted(encrypted: str | None) -> str | None:
         return code
     except TotpError:
         return None
+
+
+def _claim_health_round() -> bool:
+    """O beat roda em dois serviços: só um deles enfileira cada rodada."""
+    try:
+        from redis import Redis
+
+        from app.config import settings
+
+        r = Redis.from_url(
+            settings.redis_url, socket_connect_timeout=2, socket_timeout=2
+        )
+        return bool(r.set("health:round_lock", "1", nx=True, ex=HEALTH_ROUND_LOCK_SEC))
+    except Exception as exc:
+        log.warning("health round lock Redis falhou: %s", exc)
+        return True
+
+
+def _recheck_later(account_id: int, countdown: int, attempt: int) -> None:
+    check_account_health.apply_async(
+        args=[account_id], kwargs={"attempt": attempt}, countdown=countdown
+    )
 
 
 def _vault_revive_allowed(account_id: int) -> bool:
@@ -304,10 +335,10 @@ def _validate_meta_access(
     access_token: str, *, proxy: str | None, unified: bool, ig_user_id: str | None
 ) -> None:
     try:
-        if unified and ig_user_id:
-            # A listagem do Login Unificado perde o código do erro e pode devolver outra
-            # conta do mesmo token; consultar o ID testa exatamente esta conta.
-            fetch_ig_user_metrics(access_token, ig_user_id, proxy=proxy, unified=True)
+        if ig_user_id:
+            # Testa o mesmo ID usado para publicar: /me pode responder com a conta já
+            # caída, e a listagem do Login Unificado perde o código do erro.
+            fetch_ig_user_metrics(access_token, ig_user_id, proxy=proxy, unified=unified)
         else:
             validate_meta_token(access_token, proxy=proxy, unified=unified)
     except requests.RequestException as exc:
@@ -583,17 +614,41 @@ def check_all_accounts() -> dict:
     except Exception:
         log.exception("expire_meta_accounts_from_logs falhou")
 
+    if not _claim_health_round():
+        return {"skipped": True, "reason": "round_lock"}
+
     limit = 100
+    now = dt.datetime.utcnow()
     with session_scope() as db:
-        # Quem aguarda confirmação vai primeiro; depois, quem está há mais tempo sem checagem.
+        # Ordem: aguardando confirmação; em automação ativa mas sem publicar; demais.
+        in_active_automation = exists().where(
+            automation_accounts.c.account_id == InstagramAccount.id,
+            Automation.id == automation_accounts.c.automation_id,
+            Automation.status == "active",
+        )
+        not_checked_recently = or_(
+            InstagramAccount.last_health_check_at.is_(None),
+            InstagramAccount.last_health_check_at < now - dt.timedelta(hours=2),
+        )
+        # Token perto de vencer entra sempre: é esta checagem que o renova.
+        needs_check = or_(
+            InstagramAccount.provider != "meta",
+            InstagramAccount.last_login_at.is_(None),
+            InstagramAccount.last_login_at < now - dt.timedelta(hours=META_ALIVE_HOURS),
+            InstagramAccount.meta_token_expires_at <= now + dt.timedelta(days=7),
+        )
         account_ids = list(
             db.scalars(
                 select(InstagramAccount.id)
-                .where(InstagramAccount.status.notin_(("paused", "expired", "deleted")))
+                .where(
+                    InstagramAccount.status.notin_(("paused", "expired", "deleted")),
+                    needs_check,
+                )
                 .order_by(
                     case(
                         (InstagramAccount.last_error.startswith(META_ACCESS_PENDING_PREFIX), 0),
-                        else_=1,
+                        (and_(in_active_automation, not_checked_recently), 1),
+                        else_=2,
                     ),
                     InstagramAccount.last_health_check_at.asc().nullsfirst(),
                     InstagramAccount.id.asc(),
@@ -608,7 +663,7 @@ def check_all_accounts() -> dict:
 
 
 @celery_app.task(name="celery_app.tasks.health.check_account_health", max_retries=0)
-def check_account_health(account_id: int) -> dict:
+def check_account_health(account_id: int, attempt: int = 0) -> dict:
     with session_scope() as db:
         from sqlalchemy.orm import selectinload
 
@@ -710,6 +765,10 @@ def check_account_health(account_id: int) -> dict:
                         acc.last_health_check_at = now
                         if denied and acc.status == "active":
                             acc.last_error = f"{META_ACCESS_PENDING_PREFIX}{exc}"[:1000]
+                if denied:
+                    _recheck_later(account_id, META_CONFIRM_DELAY_SEC, attempt)
+                elif exc.code in META_RATE_LIMIT_CODES and attempt < META_RATE_LIMIT_MAX_RETRIES:
+                    _recheck_later(account_id, META_RATE_LIMIT_RETRY_SEC, attempt + 1)
                 return {"account_id": account_id, "status": "deferred", "provider": "meta"}
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
