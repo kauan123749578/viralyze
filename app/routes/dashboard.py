@@ -19,7 +19,7 @@ from app.deps import get_current_user, maybe_current_user, maybe_effective_user
 from app.media_access import signed_media_path
 from app.templating import templates
 from app.config import settings
-from app.utils.charts import attach_chart_paths
+from app.utils.charts import attach_chart_paths, series_paths
 from app.utils.official_analytics import user_official_insights_summary
 from app.utils.timezone import brt_now
 from core.database import get_db
@@ -384,7 +384,16 @@ def _build_reels_overview(
         prev_pt = prev_chart[i] if i < len(prev_chart) else None
         pt["prev"] = int(prev_pt.get("reels") or 0) if prev_pt else 0
         pt["prev_y"] = prev_pt.get("y") if prev_pt else 195
-    mark_x = None
+
+    # Hoje: a linha para na faixa atual; hora que ainda não chegou não é "zero posts".
+    if period_key == "today":
+        elapsed = brt_now().hour // 3 + 1
+        for pt in chart[elapsed:]:
+            pt["future"] = True
+        line_path, area_path = series_paths(chart[:elapsed], max_h=150, base_y=195)
+        mark = chart[elapsed - 1]
+    else:
+        mark = None
 
     return {
         "period_key": period_key,
@@ -403,7 +412,7 @@ def _build_reels_overview(
         "chart_area_path": area_path,
         "chart_eng_path": "",
         "chart_views_path": prev_line,
-        "chart_mark_x": mark_x,
+        "chart_mark": mark,
         "chart_max_val": int(max_val or scale_max),
         "chart_y_ticks": [
             int(scale_max),

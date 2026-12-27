@@ -27,11 +27,14 @@
       <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
       <path class="ib2-chart-line-glow" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
+      {% if R.chart_mark %}
+      <path class="ib2-chart-now" d="M {{ R.chart_mark.x }},{{ R.chart_mark.y }} h 0.01"></path>
+      {% endif %}
       <line class="ib2-chart-hover" x1="0" y1="45" x2="0" y2="195" hidden></line>
       {% for pt in R.chart %}
-      <circle class="ib2-chart-dot" cx="{{ pt.x }}" cy="{{ pt.y }}" r="10"
+      <circle class="ib2-chart-dot{% if pt.future %} is-future{% endif %}" cx="{{ pt.x }}" cy="{{ pt.y }}" r="10"
         data-label="{{ pt.label }}"
-        data-now="{{ pt.reels|default(0) }}"
+        data-now="{{ '—' if pt.future else pt.reels|default(0) }}"
         data-prev="{{ pt.prev|default(0) }}"></circle>
       {% if pt.prev_y is defined %}
       <circle class="ib2-chart-prev-dot" cx="{{ pt.x }}" cy="{{ pt.prev_y }}" r="3.2"></circle>

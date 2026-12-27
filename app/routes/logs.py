@@ -51,8 +51,12 @@ def user_logs(
         per_page = PAGE_SIZE_DEFAULT
     per_page = max(PAGE_SIZE_DEFAULT, min(PAGE_SIZE_MAX, per_page))
 
-    cleared_at = _logs_visible_after(user)
-    watch = request.query_params.get("watch") == "1" and not request.state.view_as_active
+    # "Limpar" só esconde. No "Ver como" o suporte sempre vê tudo.
+    hidden_before = _logs_visible_after(user)
+    view_as = bool(request.state.view_as_active)
+    show_all = view_as or request.query_params.get("all") == "1"
+    cleared_at = None if show_all else hidden_before
+    watch = request.query_params.get("watch") == "1" and not view_as
 
     def _visible_logs(stmt):
         stmt = stmt.join(PublishLog.account).where(InstagramAccount.user_id == user.id)
@@ -110,6 +114,16 @@ def user_logs(
     counts_q = _visible_logs(select(PublishLog.status, func.count(PublishLog.id))).group_by(PublishLog.status)
     counts = dict(db.execute(counts_q).all())
     total_events = sum(counts.values())
+    hidden_events = 0
+    if hidden_before is not None:
+        hidden_events = int(
+            db.scalar(
+                select(func.count(PublishLog.id))
+                .join(PublishLog.account)
+                .where(InstagramAccount.user_id == user.id, PublishLog.created_at <= hidden_before)
+            )
+            or 0
+        )
     latest_error = None
     if counts.get("failed"):
         latest_error = db.scalar(
@@ -133,6 +147,7 @@ def user_logs(
         "account_id": account_filter,
         "per_page": per_page if per_page != PAGE_SIZE_DEFAULT else None,
         "watch": 1 if watch else None,
+        "all": 1 if show_all and not view_as else None,
     }
     query = urlencode({key: value for key, value in filters.items() if value})
 
@@ -150,6 +165,9 @@ def user_logs(
             "total_events": total_events,
             "success_rate": counts.get("success", 0) * 100 / total_events if total_events else 0,
             "rate_limit": rate_limit,
+            "logs_cleared_at": hidden_before,
+            "hidden_events": hidden_events,
+            "show_all": show_all,
             "offset": offset,
             "pager": pager,
             "page_url": "/logs?" + (query + "&" if query else "") + "page=",

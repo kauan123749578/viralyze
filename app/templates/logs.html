@@ -20,6 +20,18 @@
   <div class="alert alert-ok" role="status">Publicação na fila. Esta página atualiza automaticamente quando chegam novos eventos.</div>
   {% endif %}
 
+  {% if hidden_events %}
+  <div class="alert alert-ok" role="status">
+    {% if request.state.view_as_active %}
+    O cliente limpou esta aba em {{ logs_cleared_at | localtime('%d/%m/%Y %H:%M') }}. Você está vendo o histórico completo.
+    {% elif show_all %}
+    Mostrando também os registros antigos. <a href="/logs">Esconder de novo</a>
+    {% else %}
+    Esta aba foi limpa em {{ logs_cleared_at | localtime('%d/%m/%Y %H:%M') }}. {{ number(hidden_events) }} {{ 'registro antigo está escondido' if hidden_events == 1 else 'registros antigos estão escondidos' }}. <a href="/logs?all=1">Mostrar tudo</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <dl class="pl-kpis">
     <div class="pl-card">
       <dt>Total de eventos</dt>
@@ -68,6 +80,7 @@
           {% endfor %}
         </select>
       </label>
+      {% if show_all and not request.state.view_as_active %}<input type="hidden" name="all" value="1">{% endif %}
       <div class="pl-filter-actions">
         <button type="submit" class="pl-button pl-primary">Filtrar</button>
         <a href="/logs" class="pl-button">Resetar filtros</a>

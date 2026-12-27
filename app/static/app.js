@@ -3573,12 +3573,12 @@
         guide.setAttribute("x1", cx);
         guide.setAttribute("x2", cx);
       }
-      const now = Number(dot.getAttribute("data-now") || 0);
+      const now = dot.getAttribute("data-now") || "0";
       const prev = Number(dot.getAttribute("data-prev") || 0);
       const timeEl = tip.querySelector(".ib2-chart-tooltip__time");
       const rows = tip.querySelectorAll(".ib2-chart-tooltip__row b");
       if (timeEl) timeEl.textContent = dot.getAttribute("data-label") || "";
-      if (rows[0]) rows[0].textContent = String(now);
+      if (rows[0]) rows[0].textContent = now;
       if (rows[1]) rows[1].textContent = String(prev);
       tip.hidden = false;
       const rect = canvas.getBoundingClientRect();
