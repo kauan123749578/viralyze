@@ -255,7 +255,7 @@ def _parse_expires(raw: object) -> Optional[dt.datetime]:
         return None
 
 
-def _apply_plan(user: User, plan_id: str, cycle: str) -> None:
+def _apply_plan(db: Session, user: User, plan_id: str, cycle: str) -> None:
     plan = get_plan(plan_id)
     if not plan:
         return
@@ -265,6 +265,10 @@ def _apply_plan(user: User, plan_id: str, cycle: str) -> None:
     user.plan_paid_until = until
     user.account_limit = plan.account_limit
     user.billing_blocked = False
+
+    from app.utils.automation_billing import resume_billing_paused_automations
+
+    resume_billing_paused_automations(db, user)
 
 
 EXTRA_CYCLE = "x"
@@ -309,7 +313,7 @@ def _activate_payment(db: Session, payment: PlanPayment) -> None:
     else:
         user = db.get(User, payment.user_id)
         if user:
-            _apply_plan(user, payment.plan_id, payment.cycle)
+            _apply_plan(db, user, payment.plan_id, payment.cycle)
             db.add(user)
     db.add(payment)
 

@@ -819,8 +819,11 @@ def grant_user_plan(
     cycle_n = normalize_cycle(cycle)
     now = dt.datetime.now(dt.timezone.utc)
 
+    from app.utils.automation_billing import resume_billing_paused_automations
+
     if key in ("", "free"):
         start_free_trial(target)
+        resume_billing_paused_automations(db, target)
         db.commit()
         return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -835,6 +838,7 @@ def grant_user_plan(
     target.plan_paid_until = now + dt.timedelta(days=paid_days(cycle_n))
     target.account_limit = plan.account_limit
     target.billing_blocked = False
+    resume_billing_paused_automations(db, target)
     db.commit()
     return RedirectResponse("/admin?ok=plan", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -1144,6 +1148,12 @@ def toggle_user_billing(
     if not _admin_can_see(admin, target):
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
     target.billing_blocked = not bool(getattr(target, "billing_blocked", False))
+    if not target.billing_blocked:
+        from app.utils.automation_billing import resume_billing_paused_automations
+        from app.utils.billing import is_panel_blocked
+
+        if not is_panel_blocked(target):
+            resume_billing_paused_automations(db, target)
     db.commit()
     return RedirectResponse(
         "/admin?ok=billing_on" if target.billing_blocked else "/admin?ok=billing_off",

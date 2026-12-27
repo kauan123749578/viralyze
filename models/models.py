@@ -373,6 +373,9 @@ class Automation(Base):
     calendar_days: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON [1,5,15]
     calendar_time: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # HH:MM ou JSON ["10:00","14:00"]
     status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | paused | completed
+    # True quando pausada automaticamente por plano/trial vencido (não por ação do usuário).
+    # Só essas voltam a 'active' sozinhas ao renovar o plano.
+    billing_paused: Mapped[bool] = mapped_column(Boolean, default=False)
 
     # Variação de horário (± minutos) para não ficar intervalo exato
     jitter_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
