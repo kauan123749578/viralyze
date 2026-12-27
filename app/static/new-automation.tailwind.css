@@ -81,7 +81,6 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .na-rule legend svg { @apply h-4 w-4 shrink-0; }
 .na-rule-fields { @apply grid grid-cols-1 gap-2 sm:grid-cols-2; }
 .new-auto .na-rule :is(.na-rule-hint, .muted) { @apply mt-2 block text-xs leading-relaxed; color: #d4d4dc; }
-.new-auto .na-rule .checkbox-row input[type="checkbox"]:checked { background: var(--rule-accent); border-color: var(--rule-accent); }
 .new-auto label { min-width: 0; font-size: .75rem; }
 .new-auto fieldset { @apply min-w-0 rounded-lg border border-[#22222c] p-2.5; }
 .new-auto fieldset legend { @apply px-1 text-xs font-medium; }
@@ -94,17 +93,31 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .new-auto textarea { min-height: 42px; resize: vertical; }
 .new-auto #caption-wrap { grid-column: 1 / -1; }
 .new-auto #caption-field { min-height: 145px; font-size: .875rem; padding: 10px 12px; }
-.new-auto :is(input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color: #e4e4e7; color-scheme: dark; }
+.new-auto :is(input[type="checkbox"],input[type="radio"],input[type="range"]) {
+  accent-color: var(--rule-accent, var(--na-accent, #d4d4d8));
+  color-scheme: dark;
+}
+.new-auto input[type="checkbox"]:checked {
+  background: var(--rule-accent, var(--na-accent, #d4d4d8));
+  border-color: var(--rule-accent, var(--na-accent, #d4d4d8));
+  box-shadow: none;
+}
+.new-auto input[type="checkbox"]:checked::after { border-color: #111115; }
+.new-auto input[type="checkbox"]:focus-visible { box-shadow: none; outline-color: var(--rule-accent, var(--na-accent, #d4d4d8)); }
 .new-auto input[type="range"] { min-width: 0; flex: 1; cursor: pointer; }
 .new-auto .checkbox-row { @apply flex items-center gap-2; }
 .new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]) {
   @apply shrink-0 rounded-full border border-[#45454f];
-  appearance: none; width: 30px; height: 17px; background: #27272f; cursor: pointer;
+  appearance: none; width: 30px !important; max-width: none !important; height: 17px !important; background: #27272f; cursor: pointer;
 }
 .new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"])::before {
   content: ""; display: block; border-radius: 100%; width: 11px; height: 11px; margin: 2px; background: #e4e4e7;
 }
-.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]):checked { background: #e4e4e7; }
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]):checked {
+  background: var(--rule-accent, var(--na-accent, #d4d4d8));
+  border-color: var(--rule-accent, var(--na-accent, #d4d4d8));
+}
+.new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"])::after { content: none; }
 .new-auto .checkbox-row input[type="checkbox"]:not([name="account_ids"]):checked::before { margin-left: 15px; background: #18181b; }
 .new-auto .dropzone { @apply relative mt-1 flex min-h-9 min-w-0 items-center gap-2 rounded-lg border border-dashed border-[#303039] bg-[#07070a] px-2.5 py-2; }
 .new-auto .dropzone > input[type="file"] { @apply absolute inset-0 h-full w-full cursor-pointer opacity-0; }
@@ -115,7 +128,11 @@ body.premium-app:has(.new-auto) .ambient-grid { display: none; }
 .new-auto .dropzone span { overflow-wrap: anywhere; color: #a1a1aa; }
 .new-auto .radio-row { @apply flex flex-wrap gap-2; }
 .new-auto .radio-pill { @apply flex items-center gap-1 rounded-lg border border-[#22222c] bg-[#07070a] px-2 py-1.5; }
-.new-auto .radio-pill:has(:checked) { background: #222228; }
+.new-auto .radio-pill:has(:checked), .new-auto .cal-day--selected {
+  color: var(--na-accent);
+  background: var(--na-tint);
+  border-color: color-mix(in srgb, var(--na-accent) 45%, #262630);
+}
 .new-auto #interval-wrap > label, .new-auto #calendar-wrap > label { display: block; margin-top: 10px; }
 .na-start { @apply mt-3 rounded-lg border border-[#22222c] px-2.5 py-2 text-xs; }
 .na-start > summary { cursor: pointer; }
