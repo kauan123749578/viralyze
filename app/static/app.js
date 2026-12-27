@@ -5321,12 +5321,12 @@
       }
       if (document.querySelector(".chart-bar")) initCharts();
       if (document.querySelector(".period-pill")) initPeriodPills();
-      if (document.querySelector("[data-content-type]")) initContentTypeForm();
+      if (document.getElementById("content-type")) initContentTypeForm();
       if (document.getElementById("edit-caption-form")) initEditAutomationCaption();
       if (document.getElementById("thumb-input")) initThumbPreview();
       if (document.querySelector("[data-schedule-mode]") || document.querySelector('input[name="schedule_mode"]')) initScheduleMode();
       if (document.getElementById("interval-start-grid")) initIntervalStartCalendar();
-      if (document.querySelector("[data-meta-interval]")) initMetaIntervalFilter();
+      if (document.querySelector("#interval-minutes-select, .interval-minutes-select")) initMetaIntervalFilter();
       if (document.getElementById("automation-form") || document.querySelector("[data-playlist-upload-form]")) {
         initAutomationForm();
         initAutomationCamouflagePreview();
@@ -5343,7 +5343,7 @@
         else if (typeof window.initDashHeroFx === "function") window.initDashHeroFx();
       }
       if (document.getElementById("calendar-grid")) initCalendarPicker();
-      if (document.querySelector("[data-calendar-times]")) initCalendarTimes();
+      if (document.getElementById("calendar-times-list")) initCalendarTimes();
       if (document.getElementById("account-add-form")) {
         initAccountsConnect();
         initAuthMethodForm();
