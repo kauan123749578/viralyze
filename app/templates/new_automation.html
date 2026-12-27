@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if default_content_type == 'story' %}Agendar Story{% else %}Nova automação{% endif %}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/new-automation.css?v=4">
+<link rel="stylesheet" href="/static/new-automation.css?v=5">
 {% endblock %}
 {% block content %}
 <div class="new-auto">
@@ -14,10 +14,10 @@
   {% endif %}
 </header>
 <nav class="na-nav" aria-label="Seções da automação">
-  <a href="#na-content">1. Conteúdo</a><a href="#na-media">2. Mídia</a>
-  <a href="#camouflage-wrap" data-na-reel-link>3. Camuflagem</a>
-  <a href="#na-schedule">4. Agendamento</a><a href="#na-rules">5. Regras Anti-Ban</a>
-  <a href="#na-accounts">6. Contas</a>
+  <a class="na-tone-content" href="#na-content">1. Conteúdo</a><a class="na-tone-media" href="#na-media">2. Mídia</a>
+  <a class="na-tone-camouflage" href="#camouflage-wrap" data-na-reel-link>3. Camuflagem</a>
+  <a class="na-tone-schedule" href="#na-schedule">4. Agendamento</a><a class="na-tone-rules" href="#na-rules">5. Regras Anti-Ban</a>
+  <a class="na-tone-accounts" href="#na-accounts">6. Contas</a>
 </nav>
 
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
@@ -33,7 +33,7 @@
   {% endif %}
 
   <div class="na-main">
-  <section class="na-card" id="na-content">
+  <section class="na-card na-tone-content" id="na-content">
     <header class="form-section-head">
       <i data-lucide="file-text"></i>
       <div>
@@ -67,7 +67,7 @@
     </div>
   </section>
 
-  <section class="na-card" id="na-media">
+  <section class="na-card na-tone-media" id="na-media">
     <header class="form-section-head">
       <i data-lucide="clapperboard"></i>
       <div>
@@ -102,7 +102,7 @@
     </div>
   </section>
 
-  <section id="camouflage-wrap" class="na-card">
+  <section id="camouflage-wrap" class="na-card na-tone-camouflage">
       <header class="form-section-head">
         <i data-lucide="shield"></i>
         <div>
@@ -133,7 +133,7 @@
       </div>
   </section>
 
-  <section class="na-card" id="na-schedule">
+  <section class="na-card na-tone-schedule" id="na-schedule">
     <header class="form-section-head">
       <i data-lucide="clock-3"></i>
       <div>
@@ -243,7 +243,7 @@
 
   </section>
 
-  <section class="na-card" id="na-rules">
+  <section class="na-card na-tone-rules" id="na-rules">
     <header class="form-section-head">
       <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
       <div><h3>Regras Anti-Ban</h3><p>Espaçamento, variação, descanso e repetição da playlist</p></div>
@@ -313,7 +313,7 @@
       </div>
   </section>
 
-  <section class="na-card" id="na-accounts">
+  <section class="na-card na-tone-accounts" id="na-accounts">
     <header class="form-section-head">
       <i data-lucide="users"></i>
       <div>
