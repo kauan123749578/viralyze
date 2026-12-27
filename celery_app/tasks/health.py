@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
+import requests
 from sqlalchemy import select, text
 
 from app.security import decrypt_secret, encrypt_secret
@@ -27,6 +28,7 @@ from core.instagram import (
 )
 from core.meta_instagram import (
     MetaInstagramError,
+    fetch_ig_user_metrics,
     refresh_access_token as refresh_meta_token,
     validate_token as validate_meta_token,
 )
@@ -37,6 +39,11 @@ from models.models import Automation, InstagramAccount, PublishLog
 log = logging.getLogger(__name__)
 
 OFFLINE_STATUSES = frozenset({"needs_login", "expired", "proxy_down", "banned"})
+
+# Token morto: precisa reconectar.
+META_DEAD_TOKEN_CODES = frozenset({102, 190})
+# Marca a 1ª recusa de acesso; a conta só expira se a próxima checagem recusar de novo.
+META_ACCESS_PENDING_PREFIX = "Acesso recusado pela Meta (confirmando na próxima checagem): "
 
 # Recovery one-shot após bug health+Phantom / insights host errado (needs_login à toa).
 RECOVER_REDIS_KEY = "recover:post_phantom_publish_v2"
@@ -290,12 +297,36 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
     return bool((getattr(app, "config_id", None) or "").strip())
 
 
+def _meta_access_denied(exc: MetaInstagramError) -> bool:
+    """Conta bloqueada, removida ou sem permissão (não inclui limite/instabilidade da Meta)."""
+    code = exc.code
+    if code is None:
+        return False
+    return code == 10 or 200 <= code <= 299 or (code == 100 and exc.subcode == 33)
+
+
+def _validate_meta_access(
+    access_token: str, *, proxy: str | None, unified: bool, ig_user_id: str | None
+) -> None:
+    try:
+        if unified and ig_user_id:
+            # A listagem do Login Unificado perde o código do erro e pode devolver outra
+            # conta do mesmo token; consultar o ID testa exatamente esta conta.
+            fetch_ig_user_metrics(access_token, ig_user_id, proxy=proxy, unified=True)
+        else:
+            validate_meta_token(access_token, proxy=proxy, unified=unified)
+    except requests.RequestException as exc:
+        # Só o tipo: a mensagem do requests inclui a URL com o access_token.
+        raise MetaInstagramError(f"Meta connection error: {type(exc).__name__}") from None
+
+
 def _validate_meta_token_resilient(
     access_token: str,
     proxy: str | None,
     *,
     account_id: int | None = None,
     unified: bool = False,
+    ig_user_id: str | None = None,
 ) -> None:
     """Valida token Meta — se a proxy estiver fora, tenta pelo IP do servidor."""
     meta_proxy = (proxy or "").strip() or None
@@ -306,7 +337,9 @@ def _validate_meta_token_resilient(
         )
         meta_proxy = None
     try:
-        validate_meta_token(access_token, proxy=meta_proxy, unified=unified)
+        _validate_meta_access(
+            access_token, proxy=meta_proxy, unified=unified, ig_user_id=ig_user_id
+        )
         return
     except MetaInstagramError as exc:
         if not meta_proxy:
@@ -321,7 +354,9 @@ def _validate_meta_token_resilient(
                 account_id,
                 exc,
             )
-            validate_meta_token(access_token, proxy=None, unified=unified)
+            _validate_meta_access(
+                access_token, proxy=None, unified=unified, ig_user_id=ig_user_id
+            )
             return
         raise
 
@@ -534,23 +569,21 @@ def check_all_accounts() -> dict:
     except Exception as exc:
         log.warning("enqueue recover_publish_after_phantom: %s", exc)
 
-    limit = 50
+    limit = 100
     with session_scope() as db:
-        # Prioriza needs_login (voltar ao ar) antes de contas já active.
+        # Quem está há mais tempo sem checagem vai primeiro, seja qual for o status.
         account_ids = list(
             db.scalars(
                 select(InstagramAccount.id)
                 .where(InstagramAccount.status.notin_(("paused", "expired", "deleted")))
                 .order_by(
-                    # needs_login primeiro
-                    InstagramAccount.status.desc(),
                     InstagramAccount.last_health_check_at.asc().nullsfirst(),
                     InstagramAccount.id.asc(),
                 )
                 .limit(limit)
             ).all()
         )
-    # 8s entre checks → ~6–7 min para o lote; não compete com publish na fila default.
+    # 8s entre checks → ~13 min para o lote (cabe no ciclo de 15); não compete com publish na fila default.
     for idx, account_id in enumerate(account_ids):
         check_account_health.apply_async(args=[account_id], countdown=idx * 8)
     return {"queued": len(account_ids), "limit": limit}
@@ -575,6 +608,7 @@ def check_account_health(account_id: int) -> dict:
         provider = account.provider or "instagrapi"
         meta_token = decrypt_secret(account.encrypted_meta_access_token)
         meta_token_expires_at = account.meta_token_expires_at
+        meta_ig_user_id = (account.meta_ig_user_id or "").strip() or None
         meta_unified = _account_uses_unified_login(account)
         username = account.username
         encrypted_password = account.encrypted_password
@@ -599,6 +633,7 @@ def check_account_health(account_id: int) -> dict:
                 meta_proxy,
                 account_id=account_id,
                 unified=meta_unified,
+                ig_user_id=meta_ig_user_id,
             )
             refreshed_token = None
             refreshed_expires_at = meta_token_expires_at
@@ -611,9 +646,20 @@ def check_account_health(account_id: int) -> dict:
                 and expires_cmp is not None
                 and expires_cmp <= now + dt.timedelta(days=7)
             ):
-                refreshed_token, refreshed_expires_at = refresh_meta_token(
-                    meta_token, proxy=meta_proxy, unified=False
-                )
+                try:
+                    refreshed_token, refreshed_expires_at = refresh_meta_token(
+                        meta_token, proxy=meta_proxy, unified=False
+                    )
+                except (MetaInstagramError, requests.RequestException) as exc:
+                    if getattr(exc, "code", None) in META_DEAD_TOKEN_CODES:
+                        raise
+                    # O token acabou de ser validado: tenta renovar no próximo ciclo.
+                    log.warning(
+                        "Meta refresh adiado account=%s erro=%s code=%s",
+                        account_id,
+                        type(exc).__name__,
+                        getattr(exc, "code", None),
+                    )
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
                 if acc and acc.status not in ("paused", "expired", "deleted"):
@@ -630,12 +676,22 @@ def check_account_health(account_id: int) -> dict:
                 "unified": meta_unified,
             }
         except MetaInstagramError as exc:
-            if exc.code not in (102, 190):
-                log.warning("Meta health temporariamente indisponível account=%s code=%s", account_id, exc.code)
+            denied = _meta_access_denied(exc)
+            confirmed = denied and (last_error or "").startswith(META_ACCESS_PENDING_PREFIX)
+            if exc.code not in META_DEAD_TOKEN_CODES and not confirmed:
+                log.warning(
+                    "Meta health sem confirmação account=%s code=%s subcode=%s denied=%s",
+                    account_id,
+                    exc.code,
+                    exc.subcode,
+                    denied,
+                )
                 with session_scope() as db:
                     acc = db.get(InstagramAccount, account_id)
                     if acc:
                         acc.last_health_check_at = now
+                        if denied and acc.status == "active":
+                            acc.last_error = f"{META_ACCESS_PENDING_PREFIX}{exc}"[:1000]
                 return {"account_id": account_id, "status": "deferred", "provider": "meta"}
             with session_scope() as db:
                 acc = db.get(InstagramAccount, account_id)
