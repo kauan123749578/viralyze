@@ -155,12 +155,8 @@
           <td>
             {% if acc.provider == 'meta' %}
             <span class="og-badge badge-green">API oficial</span>
-            {% elif acc.provider == 'aiograpi' %}
-            <span class="og-badge">API async</span>
-            {% elif cookie_flags.get(acc.id, {}).has_csrftoken %}
-            <span class="og-badge badge-green">Cookies web</span>
             {% else %}
-            <span class="og-badge">Login clássico</span>
+            <span class="og-badge" title="Método desativado — reconecte pela API oficial">Conexão antiga</span>
             {% endif %}
           </td>
           <td class="meta-app-cell">
@@ -205,33 +201,8 @@
           </td>
           <td>{{ acc.last_login_at | localtime }}</td>
           <td class="account-actions">
-            {% set cflags = cred_flags.get(acc.id, {}) if cred_flags else {} %}
             {% if acc.provider != 'meta' %}
-            {% set cflag = cookie_flags.get(acc.id, {}) %}
-            <button type="button"
-                    class="btn btn-sm {% if expired %}acc-reconnect-action{% endif %} account-reconnect-open-btn"
-                    data-account-id="{{ acc.id }}"
-                    data-username="{{ acc.username }}"
-                    data-has-cookies="{{ 1 if cflag.has_csrftoken else 0 }}"
-                    data-has-password="{{ 1 if cflags.get('has_password') else 0 }}"
-                    data-has-totp="{{ 1 if cflags.get('has_totp') else 0 }}"
-                    data-last-error="{{ (acc.last_error or '')[:200]|e }}"
-                    title="Reconectar com sessionid ou cookies web">
-              {% if expired %}Reconectar{% else %}Atualizar sessão{% endif %}
-            </button>
-            <details class="proxy-update-panel">
-              <summary class="btn btn-sm">Atualizar proxy</summary>
-              <form method="post" action="/accounts/{{ acc.id }}/update-proxy" class="proxy-update-form" data-account="@{{ acc.username }}">
-                <input type="text" name="proxy" class="proxy-update-input" required
-                       value="{{ proxy_to_raw(acc.proxy) }}"
-                       placeholder="ip:porta:usuario:senha">
-                <div class="proxy-update-actions">
-                  <button type="button" class="btn btn-sm proxy-test-btn">Testar</button>
-                  <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
-                </div>
-                <p class="proxy-test-result muted" aria-live="polite"></p>
-              </form>
-            </details>
+            <a href="/accounts" class="btn btn-sm acc-reconnect-action" data-nav="/accounts" title="Método antigo desativado">Conectar pela Meta</a>
             {% elif acc.provider == 'meta' %}
             <details class="proxy-update-panel">
               <summary class="btn btn-sm">
@@ -291,36 +262,6 @@
 
 </div>{# .acc-connected-page #}
 
-<div class="modal-overlay" id="reconnect-session-modal" aria-hidden="true">
-  <div class="modal-card modal-card--reconnect" role="dialog" aria-labelledby="reconnect-session-title" onclick="event.stopPropagation()">
-    <h3 id="reconnect-session-title">Reconectar sessão</h3>
-    <p class="muted" id="reconnect-session-message">
-      Cole o sessionid do navegador ou o JSON do Cookie-Editor. Ou use senha+TOTP salvos no cofre.
-    </p>
-    <p class="muted reconnect-cookies-hint" id="reconnect-cookies-hint" hidden></p>
-    <button type="button" class="btn btn-primary" id="reconnect-modal-password-btn" hidden>
-      Reconectar com senha / 2FA salvos
-    </button>
-    <div class="reconnect-modal-divider" id="reconnect-password-divider" hidden><span>ou</span></div>
-    <label class="field-label">Sessionid do navegador
-      <input type="text" id="reconnect-modal-sessionid" placeholder="cole o sessionid aqui" autocomplete="off">
-    </label>
-    <button type="button" class="btn btn-primary" id="reconnect-modal-sessionid-btn">
-      Reconectar com sessionid
-    </button>
-    <div class="reconnect-modal-divider"><span>ou</span></div>
-    <label class="field-label">Cookies web (Cookie-Editor)
-      <textarea id="reconnect-modal-cookies" rows="5"
-                placeholder='{"sessionid":"...","csrftoken":"..."}'></textarea>
-    </label>
-    <button type="button" class="btn" id="reconnect-modal-cookies-btn">
-      Reconectar com cookies web
-    </button>
-    <div class="modal-actions">
-      <button type="button" class="btn" id="reconnect-modal-cancel">Fechar</button>
-    </div>
-  </div>
-</div>
 {% endblock %}
 {% block scripts %}
 <script>document.body.dataset.pageAccountsConnected = "1";</script>

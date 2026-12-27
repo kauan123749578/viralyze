@@ -27,7 +27,7 @@
            data-user="{{ (ac.username or '')|lower }}" data-status="{{ st }}"
            title="@{{ ac.username }} · {{ status_label(st) }}">
       <input type="checkbox" name="account_ids" value="{{ ac.id }}"
-             data-provider="{{ ac.provider or 'instagrapi' }}"
+             data-provider="{{ ac.provider or '' }}"
              data-status="{{ st }}"
              data-created-at="{{ ac.created_at.isoformat() if ac.created_at else '' }}"
              {% if on %}checked{% endif %}>

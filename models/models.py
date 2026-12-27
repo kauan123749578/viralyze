@@ -49,14 +49,8 @@ class User(Base):
     is_owner: Mapped[bool] = mapped_column(Boolean, default=False)  # dono da plataforma
     # Se true, só o owner vê este usuário no /admin e no rank (outros admins não)
     owner_private: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Libera conectar via Instagrapi (senha / sessionid / session.json). Owner sempre pode.
-    allow_instagrapi: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Backspace chat (/chat). Owner sempre pode; demais só com flag.
-    allow_voice_room: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Conta demo de marketing (Top do Dia / prints) — só o owner cria/apaga.
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    # Senha Backspace (cifrada) — provisionada automaticamente em /chat.
-    backspace_password_enc: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Cobrança: trava o painel (popup) até o suporte liberar. Não é ban (ainda entra).
     billing_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     # Plano ativo via TichuPay (starter|pro|agency) e validade do período pago.
@@ -72,8 +66,6 @@ class User(Base):
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Dono pode liberar o usuário para manter múltiplas sessões simultâneas.
     allow_multi_session: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    # Hash SHA-256 do token da extensão Chrome (pareamento).
-    extension_token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     account_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     # Contas compradas além do plano. Somam no limite efetivo e sobrevivem à renovação.
     extra_accounts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -274,11 +266,6 @@ class InstagramAccount(Base):
     proxy: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     proxy_ip: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
     proxy_geo: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)  # ex: BR - Brasil
-    session_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Cookies web completos (Cookie-Editor) cifrados — necessários para Story com link.
-    encrypted_web_cookies: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Fingerprint do browser (UA, idioma, tela…) capturado pela extensão — cifrado.
-    encrypted_web_browser: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     status: Mapped[str] = mapped_column(String(32), default="active")  # active | paused | expired | proxy_down | banned | deleted
     last_login_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -16,7 +16,6 @@ import tempfile
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import quote
 
 import requests
 from sqlalchemy import select, text
@@ -36,7 +35,6 @@ from app.utils.auth_failures import (
     auth_status_reason,
     latest_auth_failure_reason,
     meta_access_denied,
-    looks_auth_required,
 )
 from app.utils.automation_videos import (
     playlist_can_loop,
@@ -60,28 +58,13 @@ from core.capacity_metrics import (
     record_meta_poll_sample,
     record_publish_sample,
 )
+from app.utils.proxy import check_proxy
 from core.database import session_scope
-from core import aiograpi_client as aio_ig
-from core.instagram import (
-    InstagramAuthError,
-    InstagramTwoFactorRequired,
-    check_proxy,
-    deserialize_settings,
-    extract_sessionid_from_settings,
-    get_ready_client,
-    publish_photo_feed,
-    publish_reel,
-    publish_story,
-    serialize_settings,
-    try_refresh_session,
-)
 from core.media_prepare import (
     IMAGE_EXT,
     VIDEO_EXT,
     apply_camouflage_overlay,
-    generate_video_thumbnail,
     prepare_clean_media,
-    prepare_clean_thumb,
 )
 from core.meta_instagram import (
     GRAPH_FACEBOOK_URL,
@@ -97,8 +80,6 @@ from core.meta_instagram import (
 from core.metadata import MetadataStripError
 from core.notifications import create_notification, notify_publish_success
 from core.storage import get_storage
-from core.web_cookies import decrypt_web_cookies, merge_sessionid_into_web_cookies
-from core.web_browser import decrypt_web_browser
 from models.models import Automation, InstagramAccount, PublishLog, automation_accounts
 
 log = logging.getLogger(__name__)
@@ -1501,7 +1482,7 @@ def _execute_publish(
         account = db.get(InstagramAccount, account_id)
         if account is None:
             return {"error": "account_not_found"}
-        provider = account.provider or "instagrapi"
+        provider = account.provider or ""
         account_status = account.status
         recent_auth_failure = (
             latest_auth_failure_reason(db, account_id)
@@ -1525,13 +1506,7 @@ def _execute_publish(
             )
             return {"skipped": True, "reason": "billing_blocked"}
         username = account.username
-        password = (
-            decrypt_secret(account.encrypted_password)
-            if account.encrypted_password
-            else None
-        )
         proxy = account.proxy
-        settings_dict = deserialize_settings(account.session_json) if account.session_json else None
         meta_access_token = decrypt_secret(account.encrypted_meta_access_token)
         meta_ig_user_id = account.meta_ig_user_id
         user_meta_app_id = account.user_meta_app_id
@@ -1544,10 +1519,6 @@ def _execute_publish(
             _mapp = db.get(_UserMetaApp, user_meta_app_id)
             if _mapp is not None:
                 meta_config_id = (getattr(_mapp, "config_id", None) or "").strip() or None
-        web_cookies = decrypt_web_cookies(account.encrypted_web_cookies)
-        web_browser = decrypt_web_browser(
-            getattr(account, "encrypted_web_browser", None)
-        )
         if (
             provider == "meta"
             and account_status == "needs_login"
@@ -1558,30 +1529,6 @@ def _execute_publish(
             account.status = "active"
             account.last_error = None
             account_status = "active"
-
-        # Instagrapi mobile sem liberação do dono: força sessão expirada e para o publish.
-        if provider != "meta":
-            from app.utils.instagrapi_access import (
-                INSTAGRAPI_EXPIRED_MSG,
-                can_use_instagrapi,
-            )
-            from models.models import User as _User
-
-            has_web_csrf = bool(web_cookies and web_cookies.get("csrftoken"))
-            if not has_web_csrf:
-                owner = db.get(_User, owner_user_id)
-                if not can_use_instagrapi(owner):
-                    account.status = "needs_login"
-                    account.last_error = INSTAGRAPI_EXPIRED_MSG
-                    if account.session_json:
-                        account.session_json = None
-                    account_status = "needs_login"
-                    log.info(
-                        "publish blocked instagrapi_revoked account=%s @%s user=%s",
-                        account_id,
-                        username,
-                        owner_user_id,
-                    )
 
         meta_min_gap_min = 0
         if provider == "meta" and account_status not in (
@@ -2200,444 +2147,12 @@ def _execute_publish(
             **result,
         }
 
-    log.info(
-        "PUBLISH provider=%s account=%s @%s automation=%s",
-        "aiograpi" if provider == "aiograpi" else "instagrapi",
+    # Só API oficial (Meta). Conta de outro método não publica mais.
+    _mark_account_needs_login(
         account_id,
-        username,
-        automation_id,
+        "Conexão antiga desativada. Reconecte a conta pela API oficial (Meta).",
     )
-
-    use_aiograpi = provider == "aiograpi"
-
-    if not proxy or not proxy.strip():
-        _log_failure(
-            automation_id,
-            account_id,
-            "proxy não configurada",
-            content_type=content_type,
-            owner_user_id=owner_user_id,
-            username=username,
-        )
-        _mark_account_proxy_down(account_id, "Proxy não configurada")
-        return {"error": "proxy_missing"}
-
-    if not check_proxy(proxy):
-        _log_failure(
-            automation_id,
-            account_id,
-            "proxy vazando IP do servidor",
-            content_type=content_type,
-            owner_user_id=owner_user_id,
-            username=username,
-        )
-        _mark_account_proxy_down(account_id, "Proxy vazando IP do servidor")
-        return {"error": "proxy_down"}
-
-    if not settings_dict:
-        if password and username:
-            try:
-                if use_aiograpi:
-                    settings_dict = aio_ig.try_refresh_session(
-                        settings_dict=None,
-                        proxy=proxy,
-                        username=username,
-                        password=password,
-                    )
-                else:
-                    settings_dict = try_refresh_session(
-                        settings_dict=None,
-                        proxy=proxy,
-                        username=username,
-                        password=password,
-                    )
-                with session_scope() as db:
-                    acc = db.get(InstagramAccount, account_id)
-                    if acc:
-                        acc.session_json = serialize_settings(settings_dict)
-                        if not use_aiograpi:
-                            new_sid = extract_sessionid_from_settings(settings_dict)
-                            merged = merge_sessionid_into_web_cookies(
-                                acc.encrypted_web_cookies, new_sid
-                            )
-                            if merged:
-                                acc.encrypted_web_cookies = merged
-                                web_cookies = decrypt_web_cookies(merged) or web_cookies
-                        acc.status = "active"
-                        acc.last_error = None
-                        acc.last_login_at = dt.datetime.utcnow()
-                log.info("publish auto-reconnect OK account=%s (sem session)", account_id)
-            except (InstagramAuthError, InstagramTwoFactorRequired) as exc:
-                _log_failure(
-                    automation_id,
-                    account_id,
-                    f"sem sessão / re-login: {exc}",
-                    content_type=content_type,
-                    owner_user_id=owner_user_id,
-                    username=username,
-                )
-                _mark_account_needs_login(account_id, str(exc))
-                return {"error": "no_session"}
-        else:
-            _log_failure(
-                automation_id,
-                account_id,
-                "sem sessão salva (refaça o login)",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            _mark_account_needs_login(account_id, "Sessão expirada — reconecte a conta")
-            return {"error": "no_session"}
-
-    tmp_dir = Path(tempfile.mkdtemp(prefix="pub_"))
-    ext = Path(video_key).suffix or ".mp4"
-    raw_path = tmp_dir / f"raw{ext}"
-    ext_lower = ext.lower()
-    if ext_lower in VIDEO_EXT:
-        clean_ext = ".mp4"
-    elif ext_lower in IMAGE_EXT:
-        # strip_image_metadata sempre produz JPEG.
-        clean_ext = ".jpg"
-    else:
-        clean_ext = ext
-    clean_path = tmp_dir / f"clean{clean_ext}"
-    thumb_path: Path | None = None
-    clean_thumb_path: Path | None = None
-    meta_info: dict | None = None
-
-    try:
-        log.info("Download mídia key=%s → %s", video_key, raw_path.name)
-        try:
-            _download_media(storage, video_key, raw_path)
-        except Exception as exc:
-            _log_failure(
-                automation_id,
-                account_id,
-                f"storage: {exc}",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            raise
-
-        # Limpeza de metadados é silenciosa no sino — só avisa se falhar.
-        try:
-            work_path = raw_path
-            if (
-                camouflage_cover_key
-                and (content_type or "reel") == "reel"
-                and raw_path.suffix.lower() in VIDEO_EXT
-            ):
-                try:
-                    with ffmpeg_slot():
-                        work_path = _render_camouflage_reel(
-                            storage,
-                            video_key=video_key,
-                            camouflage_cover_key=camouflage_cover_key,
-                            camouflage_opacity=float(camouflage_opacity or 0.25),
-                            tmp_dir=tmp_dir,
-                            automation_id=automation_id,
-                            video_path=raw_path,
-                        )
-                except Exception as camu_exc:
-                    log.exception(
-                        "Camuflagem falhou automation=%s key=%s",
-                        automation_id,
-                        camouflage_cover_key,
-                    )
-                    create_notification(
-                        owner_user_id,
-                        "Falha na camuflagem do Reel",
-                        f"@{username}: {camu_exc}",
-                        kind="warning",
-                        link="/logs",
-                    )
-                    # Com camuflagem pedida, não publica o original sem overlay
-                    _log_failure(
-                        automation_id,
-                        account_id,
-                        f"camuflagem: {camu_exc}",
-                        content_type=content_type,
-                        owner_user_id=owner_user_id,
-                        username=username,
-                    )
-                    raise
-
-            clean_path, meta_info = prepare_clean_media(
-                work_path,
-                clean_path,
-                content_type=content_type,
-                account_hint=username,
-            )
-            fp = (meta_info or {}).get("fingerprint", "ok")
-            raw_sha = (meta_info or {}).get("raw_sha256", "")
-            clean_sha = (meta_info or {}).get("clean_sha256", "")
-            log.info(
-                "METADATA CLEAN automation=%s account=%s fp=%s raw_sha=%s clean_sha=%s size=%s",
-                automation_id,
-                username,
-                fp,
-                raw_sha[:12],
-                clean_sha[:12],
-                (meta_info or {}).get("clean_size"),
-            )
-        except MetadataStripError as exc:
-            create_notification(
-                owner_user_id,
-                "Falha ao limpar metadados",
-                f"@{username}: {exc}",
-                kind="warning",
-                link="/logs",
-            )
-            _log_failure(
-                automation_id,
-                account_id,
-                f"metadados: {exc}",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            return {"error": "metadata_strip"}
-
-        publish_path = clean_path
-
-        if content_type == "reel" and thumb_key:
-            raw_thumb = tmp_dir / "raw_thumb.jpg"
-            clean_thumb_path = tmp_dir / "clean_thumb.jpg"
-            try:
-                _download_media(storage, thumb_key, raw_thumb)
-                thumb_path = prepare_clean_thumb(raw_thumb, clean_thumb_path)
-            except Exception as exc:
-                _log_failure(
-                    automation_id,
-                    account_id,
-                    f"capa: {exc}",
-                    content_type=content_type,
-                    owner_user_id=owner_user_id,
-                    username=username,
-                )
-                return {"error": "thumb_prepare"}
-        elif publish_path.suffix.lower() in (".mp4", ".mov", ".webm", ".mkv", ".avi"):
-            # Instagrapi 2.16.x é mais estável quando o worker fornece um
-            # thumbnail explícito (evita MoviePy/FFmpeg interno no upload).
-            clean_thumb_path = tmp_dir / "generated_thumb.jpg"
-            try:
-                thumb_path = generate_video_thumbnail(publish_path, clean_thumb_path)
-            except MetadataStripError as exc:
-                log.warning(
-                    "Thumbnail automático falhou automation=%s account=%s: %s",
-                    automation_id,
-                    username,
-                    exc,
-                )
-
-        try:
-            if use_aiograpi:
-                settings_dict = aio_ig.try_refresh_session(
-                    settings_dict=settings_dict,
-                    proxy=proxy,
-                    username=username,
-                    password=password,
-                )
-                with session_scope() as db:
-                    acc = db.get(InstagramAccount, account_id)
-                    if acc:
-                        acc.session_json = serialize_settings(settings_dict)
-            else:
-                settings_dict = try_refresh_session(
-                    settings_dict=settings_dict,
-                    proxy=proxy,
-                    username=username,
-                    password=password,
-                )
-                cl = get_ready_client(
-                    settings_dict=settings_dict,
-                    proxy=proxy,
-                    username=username,
-                    password=password,
-                )
-                with session_scope() as db:
-                    acc = db.get(InstagramAccount, account_id)
-                    if acc:
-                        acc.session_json = serialize_settings(settings_dict)
-                        new_sid = extract_sessionid_from_settings(settings_dict)
-                        merged = merge_sessionid_into_web_cookies(
-                            acc.encrypted_web_cookies, new_sid
-                        )
-                        if merged:
-                            acc.encrypted_web_cookies = merged
-                            web_cookies = decrypt_web_cookies(merged) or web_cookies
-        except (InstagramAuthError, InstagramTwoFactorRequired) as exc:
-            _mark_account_needs_login(account_id, str(exc))
-            _log_failure(
-                automation_id,
-                account_id,
-                f"login: {exc}",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            return {"error": "auth"}
-
-        try:
-            if use_aiograpi:
-                if content_type == "story":
-                    result = aio_ig.publish_story(
-                        settings_dict,
-                        proxy,
-                        publish_path,
-                        link_url=story_link,
-                        thumbnail_path=thumb_path,
-                        username=username,
-                    )
-                elif content_type == "photo":
-                    result = aio_ig.publish_photo(
-                        settings_dict, proxy, clean_path, caption, username=username
-                    )
-                else:
-                    result = aio_ig.publish_reel(
-                        settings_dict,
-                        proxy,
-                        clean_path,
-                        caption,
-                        thumbnail_path=thumb_path,
-                        username=username,
-                    )
-            elif content_type == "story":
-                result = publish_story(
-                    cl,
-                    publish_path,
-                    link_url=story_link,
-                    thumbnail_path=thumb_path,
-                    sticker_text=story_sticker_text,
-                    story_layout=story_layout,
-                    web_cookies=web_cookies,
-                    browser=web_browser,
-                )
-            elif content_type == "photo":
-                result = publish_photo_feed(cl, clean_path, caption)
-            else:
-                result = publish_reel(
-                    cl,
-                    clean_path,
-                    caption,
-                    thumbnail_path=thumb_path,
-                    web_cookies=web_cookies,
-                    browser=web_browser,
-                )
-        except Exception as exc:
-            if looks_auth_required(exc):
-                reason = f"Sessão expirada no upload: {exc}"
-                _mark_account_needs_login(account_id, reason)
-                _log_failure(
-                    automation_id,
-                    account_id,
-                    reason,
-                    content_type=content_type,
-                    owner_user_id=owner_user_id,
-                    username=username,
-                )
-                return {"error": "auth_upload"}
-            _log_failure(
-                automation_id,
-                account_id,
-                f"upload: {exc}",
-                content_type=content_type,
-                owner_user_id=owner_user_id,
-                username=username,
-            )
-            raise
-
-        notify_user_id: int | None = None
-        notify_username = username
-        publish_log_id: int | None = None
-
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if acc:
-                if use_aiograpi:
-                    acc.session_json = serialize_settings(settings_dict)
-                else:
-                    acc.session_json = serialize_settings(cl.get_settings())
-                acc.last_login_at = dt.datetime.utcnow()
-                acc.status = "active"
-                acc.last_error = None
-
-            if automation_id is not None:
-                auto = _bump_automation_run_counters(db, automation_id)
-            else:
-                auto = None
-
-            plog = PublishLog(
-                automation_id=automation_id,
-                account_id=account_id,
-                status="success",
-                content_type=content_type or "reel",
-                media_id=result.get("id"),
-                media_url=result.get("url"),
-                video_key=video_key,
-                # instagrapi: enviamos caption → assumimos OK (API não devolve verificação)
-                caption_ok=True if (caption or "").strip() and (content_type or "reel") in ("reel", "photo") else None,
-                metadata_fingerprint=(meta_info or {}).get("fingerprint"),
-                raw_sha256=(meta_info or {}).get("raw_sha256"),
-                clean_sha256=(meta_info or {}).get("clean_sha256"),
-                clean_size=int((meta_info or {}).get("clean_size") or 0) or None,
-                **{
-                    k: v
-                    for k, v in _publish_timing(
-                        timing_base.get("scheduled_at"),
-                        timing_base.get("started_at"),
-                        enqueued_at=enqueued_at,
-                        dispatch_countdown=dispatch_countdown,
-                    ).items()
-                },
-            )
-            db.add(plog)
-            db.flush()
-            publish_log_id = plog.id
-            notify_user_id = acc.user_id if acc else owner_user_id
-            notify_username = acc.username if acc else username
-        _record_timing_metrics(
-            _publish_timing(
-                timing_base.get("scheduled_at"),
-                timing_base.get("started_at"),
-                enqueued_at=enqueued_at,
-                dispatch_countdown=dispatch_countdown,
-            ),
-            "success",
-        )
-
-        uid = notify_user_id or owner_user_id
-        if uid:
-            notify_publish_success(
-                uid,
-                notify_username,
-                content_type=content_type or "reel",
-                publish_log_id=publish_log_id,
-            )
-
-        return {
-            "ok": True,
-            "playlist_code": PLAYLIST_CODE,
-            "playlist_index": playlist_index,
-            "video_key": video_key,
-            **result,
-        }
-
-    finally:
-        for p in (raw_path, clean_path, thumb_path, clean_thumb_path):
-            if p is None:
-                continue
-            try:
-                if p.exists():
-                    p.unlink()
-            except OSError:
-                pass
-        try:
-            tmp_dir.rmdir()
-        except OSError:
-            pass
+    return {"error": "provider_unsupported", "provider": provider}
 
 
 def _complete_now_automation_if_ready(db, automation: Automation) -> None:

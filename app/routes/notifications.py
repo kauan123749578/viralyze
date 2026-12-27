@@ -6,15 +6,15 @@ import datetime as dt
 import json
 import logging
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
-from app.deps import get_current_user, maybe_current_user
-from app.templating import automation_preview_media, templates
+from app.deps import get_current_user
+from app.templating import automation_preview_media
 from app.utils.error_messages import friendly_error
 from core.database import SessionLocal, get_db
 from core.webpush import send_test_push, vapid_configured

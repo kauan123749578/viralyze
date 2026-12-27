@@ -97,15 +97,6 @@ class Settings(BaseSettings):
     default_account_limit: int = 0
     default_proxy: str = ""
 
-    # Phantom (headers stealth + curl_cffi TLS + login Bloks CAA) no caminho instagrapi.
-    # false → Client padrão do instagrapi (útil se curl_cffi falhar no deploy).
-    phantom_enabled: bool = True
-
-    # Backspace — chat Discord-style (https://github.com/TheZwiss/backspace)
-    # Rode Backspace num VPS com Docker; Instablack embute via /chat.
-    backspace_enabled: bool = False
-    backspace_url: str = ""  # ex.: https://chat.seudominio.com
-
     # Web Push (VAPID) — gere em https://vapidkeys.com/
     vapid_public_key: str = ""
     vapid_private_key: str = ""

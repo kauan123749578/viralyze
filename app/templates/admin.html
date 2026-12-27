@@ -28,9 +28,6 @@
 {% if ok == 'private' %}
 <div class="alert alert-ok">Visibilidade do usuário atualizada.</div>
 {% endif %}
-{% if ok == 'voiceroom' %}
-<div class="alert alert-ok">Acesso ao Chat atualizado.</div>
-{% endif %}
 {% if ok == 'demo_created' %}
 <div class="alert alert-ok">{{ request.query_params.get('n') or 0 }} usuário(s) demo criado(s) no Top do Dia.</div>
 {% endif %}
@@ -84,9 +81,6 @@
 {% endif %}
 {% if error == 'private_self' %}
 <div class="alert alert-error">Não é possível marcar o dono como usuário privado.</div>
-{% endif %}
-{% if error == 'voiceroom_self' %}
-<div class="alert alert-error">O dono já tem Chat liberado. Não precisa marcar nessa conta.</div>
 {% endif %}
 {% if error == 'demo_missing' %}
 <div class="alert alert-error">Usuário demo não encontrado.</div>

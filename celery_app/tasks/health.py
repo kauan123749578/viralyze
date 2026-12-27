@@ -11,29 +11,13 @@ from app.security import decrypt_secret, encrypt_secret
 from app.utils.auth_failures import (
     META_ACCESS_PENDING_PREFIX,
     META_DEAD_TOKEN_CODES,
-    auth_status_reason,
     expire_meta_accounts_from_logs,
-    latest_auth_failure_reason,
     meta_access_denied,
 )
 from app.utils.error_messages import friendly_error
-from app.utils.proxy import clean_sessionid
-from app.utils.totp import TotpError, current_totp_code, normalize_totp_secret
 from celery_app.config import celery_app
-from core import aiograpi_client as aio_ig
 from core.database import session_scope
-from core.instagram import (
-    InstagramAuthError,
-    InstagramTwoFactorRequired,
-    check_proxy,
-    deserialize_settings,
-    extract_sessionid_from_settings,
-    get_ready_client,
-    login_with_credentials,
-    login_with_sessionid,
-    serialize_settings,
-    try_refresh_session,
-)
+from app.utils.proxy import check_proxy
 from core.meta_instagram import (
     MetaInstagramError,
     fetch_ig_user_metrics,
@@ -41,10 +25,11 @@ from core.meta_instagram import (
     validate_token as validate_meta_token,
 )
 from core.notifications import create_notification
-from core.web_cookies import decrypt_web_cookies, merge_sessionid_into_web_cookies
 from models.models import Automation, InstagramAccount, PublishLog, automation_accounts
 
 log = logging.getLogger(__name__)
+
+UNSUPPORTED_PROVIDER_MSG = "Conexão antiga desativada. Reconecte a conta pela API oficial (Meta)."
 
 OFFLINE_STATUSES = frozenset({"needs_login", "expired", "proxy_down", "banned"})
 
@@ -80,18 +65,6 @@ def _looks_like_native_challenge(msg: str | None) -> bool:
     )
 
 
-def _totp_from_encrypted(encrypted: str | None) -> str | None:
-    plain = decrypt_secret(encrypted)
-    if not plain:
-        return None
-    try:
-        secret = normalize_totp_secret(plain)
-        code, _ = current_totp_code(secret)
-        return code
-    except TotpError:
-        return None
-
-
 def _claim_health_round() -> bool:
     """O beat roda em dois serviços: só um deles enfileira cada rodada."""
     try:
@@ -112,192 +85,6 @@ def _recheck_later(account_id: int, countdown: int, attempt: int) -> None:
     check_account_health.apply_async(
         args=[account_id], kwargs={"attempt": attempt}, countdown=countdown
     )
-
-
-def _vault_revive_allowed(account_id: int) -> bool:
-    """True se ainda não tentamos senha do cofre recentemente."""
-    try:
-        from redis import Redis
-
-        from app.config import settings
-
-        r = Redis.from_url(
-            settings.redis_url, socket_connect_timeout=2, socket_timeout=2
-        )
-        key = f"health:vault_revive:{account_id}"
-        # SET NX: só permite se a chave ainda não existir
-        return bool(r.set(key, "1", nx=True, ex=VAULT_REVIVE_COOLDOWN_SEC))
-    except Exception as exc:
-        log.warning("vault revive cooldown Redis falhou account=%s: %s", account_id, exc)
-        # Sem Redis: tenta mesmo assim (melhor que nunca reviver)
-        return True
-
-
-def _try_vault_password_revive(
-    *,
-    account_id: int,
-    username: str,
-    proxy: str,
-    provider: str,
-    encrypted_password: str | None,
-    encrypted_totp: str | None,
-    last_error: str | None,
-) -> dict | None:
-    """Tenta login com senha+TOTP do cofre. None = não tentou / sem credencial."""
-    if not encrypted_password:
-        return None
-    if _looks_like_native_challenge(last_error):
-        log.info(
-            "health skip vault revive account=%s — challenge nativo (só reconectar manual)",
-            account_id,
-        )
-        return None
-    if not _vault_revive_allowed(account_id):
-        log.info("health skip vault revive account=%s — cooldown 6h", account_id)
-        return None
-
-    password = decrypt_secret(encrypted_password)
-    if not password:
-        return None
-
-    code = _totp_from_encrypted(encrypted_totp)
-    backend = (provider or "instagrapi").lower()
-    login_fn = (
-        aio_ig.login_with_credentials
-        if backend == "aiograpi"
-        else login_with_credentials
-    )
-    try:
-        settings = login_fn(
-            username=username,
-            password=password,
-            verification_code=code,
-            proxy=proxy,
-        )
-        log.info("health vault revive OK account=%s @%s via=%s", account_id, username, backend)
-        return {"settings": settings, "via": "vault_password"}
-    except InstagramTwoFactorRequired as exc:
-        if code:
-            log.warning("health vault revive 2FA falhou account=%s: %s", account_id, exc)
-            return {"error": f"2FA inválido: {exc}"}
-        # Sem TOTP no cofre — precisa código no painel
-        log.info("health vault revive precisa 2FA account=%s", account_id)
-        return {"error": "2FA necessário — salve o Authenticator no Cofre ou reconecte no painel"}
-    except InstagramAuthError as exc:
-        log.warning("health vault revive auth falhou account=%s: %s", account_id, exc)
-        return {"error": str(exc)}
-    except Exception as exc:
-        log.exception("health vault revive erro account=%s", account_id)
-        return {"error": str(exc)[:300]}
-
-
-def _settings_from_web_cookies(
-    encrypted_web_cookies: str | None,
-    *,
-    proxy: str,
-    username: str | None,
-) -> tuple[dict, str | None] | None:
-    """Tenta reviver sessão instagrapi a partir do sessionid nos cookies web salvos."""
-    cookies = decrypt_web_cookies(encrypted_web_cookies)
-    sid = clean_sessionid((cookies or {}).get("sessionid") or "")
-    if not sid:
-        return None
-    settings_dict, resolved_user = login_with_sessionid(
-        sid,
-        proxy=proxy,
-        username_hint=username,
-    )
-    return settings_dict, resolved_user
-
-
-def _check_aiograpi_health(
-    *,
-    account_id: int,
-    username: str,
-    proxy: str,
-    settings_dict: dict | None,
-    encrypted_password: str | None,
-    encrypted_totp: str | None,
-    last_error: str | None,
-    now: dt.datetime,
-) -> dict:
-    """Health da aiograpi — NÃO usar instagrapi/Phantom (sessão e client são outros)."""
-    password = decrypt_secret(encrypted_password) if encrypted_password else None
-
-    def _persist_active(new_settings: dict) -> dict:
-        needs_login_from_log: tuple[str, str | None, int | None, str | None] | None = None
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if acc and acc.status not in ("paused", "deleted"):
-                auth_reason = latest_auth_failure_reason(db, account_id)
-                if auth_reason:
-                    prev = acc.status
-                    acc.status = "needs_login"
-                    acc.last_error = auth_status_reason(auth_reason)
-                    needs_login_from_log = (acc.last_error, acc.username, acc.user_id, prev)
-                else:
-                    acc.session_json = serialize_settings(new_settings)
-                    if acc.status in OFFLINE_STATUSES:
-                        acc.status = "active"
-                    acc.last_error = None
-                    acc.last_login_at = now
-                acc.last_health_check_at = now
-        if needs_login_from_log:
-            reason, uname, uid, prev = needs_login_from_log
-            _notify_offline_if_changed(
-                new_status="needs_login",
-                reason=reason,
-                prev_status=prev,
-                user_id=uid,
-                username=uname,
-            )
-            return {"account_id": account_id, "status": "needs_login", "error": reason}
-        return {"account_id": account_id, "status": "active", "provider": "aiograpi"}
-
-    try:
-        new_settings = aio_ig.try_refresh_session(
-            settings_dict=settings_dict,
-            proxy=proxy,
-            username=username,
-            password=password,
-        )
-        return _persist_active(new_settings)
-    except InstagramTwoFactorRequired as exc:
-        err = f"2FA necessário: {exc}"
-    except InstagramAuthError as exc:
-        vault = _try_vault_password_revive(
-            account_id=account_id,
-            username=username,
-            proxy=proxy,
-            provider="aiograpi",
-            encrypted_password=encrypted_password,
-            encrypted_totp=encrypted_totp,
-            last_error=last_error,
-        )
-        if vault and vault.get("settings"):
-            return _persist_active(vault["settings"])
-        err = (vault or {}).get("error") or str(exc)
-    except Exception as exc:
-        log.warning("health aiograpi account=%s: %s", account_id, exc)
-        err = str(exc)[:1000]
-
-    with session_scope() as db:
-        acc = db.get(InstagramAccount, account_id)
-        if not acc or acc.status in ("paused", "deleted"):
-            return {"account_id": account_id, "status": "needs_login", "provider": "aiograpi"}
-        prev = acc.status
-        acc.status = "needs_login"
-        acc.last_error = err[:1000]
-        acc.last_health_check_at = now
-        uid, uname = acc.user_id, acc.username
-    _notify_offline_if_changed(
-        new_status="needs_login",
-        reason=err[:200],
-        prev_status=prev,
-        user_id=uid,
-        username=uname,
-    )
-    return {"account_id": account_id, "status": "needs_login", "provider": "aiograpi", "error": err}
 
 
 def _notify_offline_if_changed(
@@ -411,7 +198,7 @@ def _clear_meta_publish_locks(account_id: int) -> None:
 
 @celery_app.task(name="celery_app.tasks.health.recover_publish_after_phantom")
 def recover_publish_after_phantom(*, force: bool = False) -> dict:
-    """Reativa Meta/aiograpi em needs_login (token/sessão ainda válidos) e dispara automações.
+    """Reativa Meta em needs_login (token/sessão ainda válidos) e dispara automações.
 
     Roda 1× após deploy (Redis NX). Sem isso o rank fica vazio: automações active
     mas contas needs_login → execute_automation pula tudo.
@@ -432,7 +219,6 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
 
     now = dt.datetime.utcnow()
     revived_meta: list[int] = []
-    revived_aio: list[int] = []
     failed: list[dict] = []
     nudged_autos: list[int] = []
 
@@ -444,7 +230,7 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
             .options(selectinload(InstagramAccount.meta_app))
             .where(
                 InstagramAccount.status == "needs_login",
-                InstagramAccount.provider.in_(("meta", "aiograpi")),
+                InstagramAccount.provider == "meta",
             )
         ).all()
         candidates = [
@@ -456,8 +242,6 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
                 "meta_token": decrypt_secret(a.encrypted_meta_access_token),
                 "meta_app": a.user_meta_app_id,
                 "unified": _account_uses_unified_login(a),
-                "session": deserialize_settings(a.session_json),
-                "password": decrypt_secret(a.encrypted_password),
                 "last_error": a.last_error,
             }
             for a in stuck
@@ -491,35 +275,6 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
                 _clear_meta_publish_locks(aid)
                 revived_meta.append(aid)
                 log.info("recover Meta OK account=%s @%s", aid, row["username"])
-            elif provider == "aiograpi":
-                if not row["session"] and not row["password"]:
-                    failed.append({"id": aid, "reason": "aiograpi_no_session"})
-                    continue
-                if not row["proxy"] or not str(row["proxy"]).strip():
-                    failed.append({"id": aid, "reason": "proxy_missing"})
-                    continue
-                if not check_proxy(row["proxy"]):
-                    failed.append({"id": aid, "reason": "proxy_down"})
-                    continue
-                if _looks_like_native_challenge(row["last_error"]):
-                    failed.append({"id": aid, "reason": "challenge"})
-                    continue
-                new_settings = aio_ig.try_refresh_session(
-                    settings_dict=row["session"],
-                    proxy=row["proxy"],
-                    username=row["username"],
-                    password=row["password"],
-                )
-                with session_scope() as db:
-                    acc = db.get(InstagramAccount, aid)
-                    if acc and acc.status == "needs_login":
-                        acc.session_json = serialize_settings(new_settings)
-                        acc.status = "active"
-                        acc.last_error = None
-                        acc.last_login_at = now
-                        acc.last_health_check_at = now
-                revived_aio.append(aid)
-                log.info("recover aiograpi OK account=%s @%s", aid, row["username"])
         except Exception as exc:
             failed.append({"id": aid, "reason": str(exc)[:200]})
             log.warning("recover falhou account=%s: %s", aid, exc)
@@ -553,12 +308,15 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
             )
             nudged_autos.append(auto.id)
 
-    # Prioriza health nas contas ainda needs_login (instagrapi etc.)
+    # Prioriza health nas contas Meta ainda needs_login
     with session_scope() as db:
         leftover = list(
             db.scalars(
                 select(InstagramAccount.id)
-                .where(InstagramAccount.status == "needs_login")
+                .where(
+                    InstagramAccount.status == "needs_login",
+                    InstagramAccount.provider == "meta",
+                )
                 .order_by(InstagramAccount.id.asc())
                 .limit(80)
             ).all()
@@ -569,15 +327,13 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
     result = {
         "ok": True,
         "revived_meta": revived_meta,
-        "revived_aiograpi": revived_aio,
         "nudged_automations": len(nudged_autos),
         "failed": len(failed),
         "health_queued": len(leftover),
     }
     log.warning(
-        "recover_publish_after_phantom: meta=%s aio=%s autos=%s failed=%s health_q=%s",
+        "recover_publish_after_phantom: meta=%s autos=%s failed=%s health_q=%s",
         len(revived_meta),
-        len(revived_aio),
         len(nudged_autos),
         len(failed),
         len(leftover),
@@ -588,7 +344,7 @@ def recover_publish_after_phantom(*, force: bool = False) -> dict:
 @celery_app.task(name="celery_app.tasks.health.check_all_accounts")
 def check_all_accounts() -> dict:
     """Enfileira verificação de um lote de contas (round-robin), sem engolir publish."""
-    # 1× pós-deploy: reativa Meta/aiograpi e dispara automações active.
+    # 1× pós-deploy: reativa Meta e dispara automações active.
     try:
         recover_publish_after_phantom.delay()
     except Exception as exc:
@@ -632,7 +388,6 @@ def check_all_accounts() -> dict:
         )
         # Token perto de vencer entra sempre: é esta checagem que o renova.
         needs_check = or_(
-            InstagramAccount.provider != "meta",
             InstagramAccount.last_login_at.is_(None),
             InstagramAccount.last_login_at < now - dt.timedelta(hours=META_ALIVE_HOURS),
             InstagramAccount.meta_token_expires_at <= now + dt.timedelta(days=7),
@@ -642,6 +397,7 @@ def check_all_accounts() -> dict:
                 select(InstagramAccount.id)
                 .where(
                     InstagramAccount.status.notin_(("paused", "expired", "deleted")),
+                    InstagramAccount.provider == "meta",
                     needs_check,
                 )
                 .order_by(
@@ -676,16 +432,11 @@ def check_account_health(account_id: int, attempt: int = 0) -> dict:
             return {"skipped": True}
 
         proxy = account.proxy
-        settings_dict = deserialize_settings(account.session_json)
-        encrypted_web_cookies = account.encrypted_web_cookies
-        provider = account.provider or "instagrapi"
+        provider = account.provider or ""
         meta_token = decrypt_secret(account.encrypted_meta_access_token)
         meta_token_expires_at = account.meta_token_expires_at
         meta_ig_user_id = (account.meta_ig_user_id or "").strip() or None
         meta_unified = _account_uses_unified_login(account)
-        username = account.username
-        encrypted_password = account.encrypted_password
-        encrypted_totp = getattr(account, "encrypted_totp_secret", None)
         last_error = account.last_error
 
     now = dt.datetime.utcnow()
@@ -788,289 +539,14 @@ def check_account_health(account_id: int, attempt: int = 0) -> dict:
             )
             return {"account_id": account_id, "status": "needs_login", "provider": "meta"}
 
-    if not proxy or not proxy.strip():
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if not acc or acc.status in ("paused", "deleted"):
-                return {"account_id": account_id, "status": "proxy_down"}
-            prev = acc.status
-            acc.status = "proxy_down"
-            acc.last_error = "Proxy não configurada"
-            acc.last_health_check_at = now
-            uid, uname = acc.user_id, acc.username
-        _notify_offline_if_changed(
-            new_status="proxy_down",
-            reason="Proxy não configurada",
-            prev_status=prev,
-            user_id=uid,
-            username=uname,
-        )
-        return {"account_id": account_id, "status": "proxy_down"}
-
-    if not check_proxy(proxy):
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if not acc or acc.status in ("paused", "deleted"):
-                return {"account_id": account_id, "status": "proxy_down"}
-            prev = acc.status
-            acc.status = "proxy_down"
-            acc.last_error = "Proxy vazando IP do servidor"
-            acc.last_health_check_at = now
-            uid, uname = acc.user_id, acc.username
-        _notify_offline_if_changed(
-            new_status="proxy_down",
-            reason="Proxy vazando IP do servidor",
-            prev_status=prev,
-            user_id=uid,
-            username=uname,
-        )
-        return {"account_id": account_id, "status": "proxy_down"}
-
-    if provider == "aiograpi":
-        return _check_aiograpi_health(
-            account_id=account_id,
-            username=username,
-            proxy=proxy,
-            settings_dict=settings_dict,
-            encrypted_password=encrypted_password,
-            encrypted_totp=encrypted_totp,
-            last_error=last_error,
-            now=now,
-        )
-
-    if not settings_dict:
-        # Sem session_json: tenta sessionid dos cookies web salvos (sem senha).
-        try:
-            revived = _settings_from_web_cookies(
-                encrypted_web_cookies,
-                proxy=proxy,
-                username=username,
-            )
-            if revived:
-                new_settings, resolved_user = revived
-                with session_scope() as db:
-                    acc = db.get(InstagramAccount, account_id)
-                    if acc and acc.status not in ("paused", "deleted"):
-                        acc.session_json = serialize_settings(new_settings)
-                        new_sid = extract_sessionid_from_settings(new_settings)
-                        merged = merge_sessionid_into_web_cookies(
-                            acc.encrypted_web_cookies, new_sid
-                        )
-                        if merged:
-                            acc.encrypted_web_cookies = merged
-                        if resolved_user:
-                            acc.username = resolved_user
-                        acc.status = "active"
-                        acc.last_error = None
-                        acc.last_login_at = now
-                        acc.last_health_check_at = now
-                log.info(
-                    "health revive via cookies web OK account=%s (sem session_json)",
-                    account_id,
-                )
-                return {
-                    "account_id": account_id,
-                    "status": "active",
-                    "reconnected": True,
-                    "via": "web_cookies",
-                }
-        except InstagramAuthError as exc:
-            log.warning(
-                "health revive cookies falhou account=%s: %s", account_id, exc
-            )
-
-        # Sem sessão e cookies falharam → senha+TOTP do cofre (com cooldown).
-        vault = _try_vault_password_revive(
-            account_id=account_id,
-            username=username,
-            proxy=proxy,
-            provider=provider,
-            encrypted_password=encrypted_password,
-            encrypted_totp=encrypted_totp,
-            last_error=last_error,
-        )
-        if vault and vault.get("settings"):
-            new_settings = vault["settings"]
-            with session_scope() as db:
-                acc = db.get(InstagramAccount, account_id)
-                if acc and acc.status not in ("paused", "deleted"):
-                    acc.session_json = serialize_settings(new_settings)
-                    new_sid = extract_sessionid_from_settings(new_settings)
-                    merged = merge_sessionid_into_web_cookies(
-                        acc.encrypted_web_cookies, new_sid
-                    )
-                    if merged:
-                        acc.encrypted_web_cookies = merged
-                    acc.status = "active"
-                    acc.last_error = None
-                    acc.last_login_at = now
-                    acc.last_health_check_at = now
-            return {
-                "account_id": account_id,
-                "status": "active",
-                "reconnected": True,
-                "via": vault.get("via") or "vault_password",
-            }
-
-        offline_reason = (
-            (vault or {}).get("error")
-            or "Sessão expirada — reconecte com sessionid, cookies web ou senha no Cofre"
-        )
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if not acc or acc.status in ("paused", "deleted"):
-                return {"account_id": account_id, "status": "needs_login"}
-            prev = acc.status
+    # Só API oficial (Meta): conexão antiga não é mais verificada nem revivida.
+    with session_scope() as db:
+        acc = db.get(InstagramAccount, account_id)
+        if acc and acc.status not in ("paused", "deleted", "needs_login"):
             acc.status = "needs_login"
-            acc.last_error = offline_reason[:1000]
+            acc.last_error = UNSUPPORTED_PROVIDER_MSG
             acc.last_health_check_at = now
-            uid, uname = acc.user_id, acc.username
-        _notify_offline_if_changed(
-            new_status="needs_login",
-            reason=offline_reason[:200],
-            prev_status=prev,
-            user_id=uid,
-            username=uname,
-        )
-        return {"account_id": account_id, "status": "needs_login"}
-
-    try:
-        resolved_user: str | None = None
-        try:
-            new_settings = try_refresh_session(
-                settings_dict=settings_dict,
-                proxy=proxy,
-                username=username,
-                password=None,
-            )
-            cl = get_ready_client(
-                settings_dict=new_settings,
-                proxy=proxy,
-                username=username,
-                password=None,
-            )
-            cl.account_info()
-        except InstagramAuthError:
-            # Sessão morta — cookies web, depois senha+TOTP do cofre.
-            revived = _settings_from_web_cookies(
-                encrypted_web_cookies,
-                proxy=proxy,
-                username=username,
-            )
-            vault = None
-            if revived:
-                new_settings, resolved_user = revived
-                log.info("health revive via cookies web OK account=%s", account_id)
-            else:
-                vault = _try_vault_password_revive(
-                    account_id=account_id,
-                    username=username,
-                    proxy=proxy,
-                    provider=provider,
-                    encrypted_password=encrypted_password,
-                    encrypted_totp=encrypted_totp,
-                    last_error=last_error,
-                )
-                if not vault or not vault.get("settings"):
-                    if vault and vault.get("error"):
-                        raise InstagramAuthError(vault["error"])
-                    raise
-                new_settings = vault["settings"]
-                resolved_user = None
-                log.info(
-                    "health revive via vault OK account=%s via=%s",
-                    account_id,
-                    vault.get("via"),
-                )
-            cl = get_ready_client(
-                settings_dict=new_settings,
-                proxy=proxy,
-                username=resolved_user or username,
-                password=None,
-            )
-            cl.account_info()
-            if hasattr(cl, "get_settings"):
-                new_settings = cl.get_settings()
-        needs_login_from_log: tuple[str, str | None, int | None, str | None] | None = None
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if acc and acc.status not in ("paused", "deleted"):
-                auth_reason = latest_auth_failure_reason(db, account_id)
-                if auth_reason:
-                    prev = acc.status
-                    acc.status = "needs_login"
-                    acc.last_error = auth_status_reason(auth_reason)
-                    needs_login_from_log = (acc.last_error, acc.username, acc.user_id, prev)
-                else:
-                    acc.session_json = serialize_settings(new_settings)
-                    new_sid = extract_sessionid_from_settings(new_settings)
-                    merged = merge_sessionid_into_web_cookies(
-                        acc.encrypted_web_cookies, new_sid
-                    )
-                    if merged:
-                        acc.encrypted_web_cookies = merged
-                    if resolved_user:
-                        acc.username = resolved_user
-                    if acc.status in OFFLINE_STATUSES:
-                        acc.status = "active"
-                    acc.last_error = None
-                    acc.last_login_at = now
-                acc.last_health_check_at = now
-        if needs_login_from_log:
-            reason, uname, uid, prev = needs_login_from_log
-            _notify_offline_if_changed(
-                new_status="needs_login",
-                reason=reason,
-                prev_status=prev,
-                user_id=uid,
-                username=uname,
-            )
-            return {"account_id": account_id, "status": "needs_login", "error": reason}
-        return {"account_id": account_id, "status": "active"}
-    except InstagramTwoFactorRequired as exc:
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if not acc or acc.status in ("paused", "deleted"):
-                return {"account_id": account_id, "status": "needs_login", "error": "2fa"}
-            prev = acc.status
-            acc.status = "needs_login"
-            acc.last_error = f"2FA necessário: {exc}"[:1000]
-            acc.last_health_check_at = now
-            uid, uname = acc.user_id, acc.username
-        _notify_offline_if_changed(
-            new_status="needs_login",
-            reason="2FA necessário — reconecte no painel com sessionid/cookies",
-            prev_status=prev,
-            user_id=uid,
-            username=uname,
-        )
-        return {"account_id": account_id, "status": "needs_login", "error": "2fa"}
-    except InstagramAuthError as exc:
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if not acc or acc.status in ("paused", "deleted"):
-                return {"account_id": account_id, "status": "needs_login", "error": str(exc)}
-            prev = acc.status
-            acc.status = "needs_login"
-            acc.last_error = str(exc)[:1000]
-            acc.last_health_check_at = now
-            uid, uname = acc.user_id, acc.username
-        _notify_offline_if_changed(
-            new_status="needs_login",
-            reason=str(exc)[:200],
-            prev_status=prev,
-            user_id=uid,
-            username=uname,
-        )
-        return {"account_id": account_id, "status": "needs_login", "error": str(exc)}
-    except Exception as exc:
-        log.warning("health check account %s: %s", account_id, exc)
-        with session_scope() as db:
-            acc = db.get(InstagramAccount, account_id)
-            if acc and acc.status not in ("paused", "deleted"):
-                acc.last_health_check_at = now
-                acc.last_error = str(exc)[:1000]
-        return {"account_id": account_id, "status": "error", "error": str(exc)}
+    return {"account_id": account_id, "status": "needs_login", "provider": provider}
 
 
 @celery_app.task(name="celery_app.tasks.health.purge_old_publish_logs")

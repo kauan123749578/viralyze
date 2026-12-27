@@ -120,7 +120,6 @@ def make_demo_user(
         owner_private=False,
         is_demo=True,
         is_active=True,
-        allow_instagrapi=False,
         account_limit=0,
     )
     db.add(user)
@@ -130,7 +129,7 @@ def make_demo_user(
     acc = InstagramAccount(
         user_id=user.id,
         username=ig_name,
-        provider="instagrapi",
+        provider="demo",
         status="active",
     )
     db.add(acc)
@@ -212,7 +211,7 @@ def _demo_account(db: Session, user: User) -> InstagramAccount:
     acc = InstagramAccount(
         user_id=user.id,
         username=f"{user.username}_ig"[:40],
-        provider="instagrapi",
+        provider="demo",
         status="active",
     )
     db.add(acc)

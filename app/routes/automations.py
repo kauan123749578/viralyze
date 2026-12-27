@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from boto3.exceptions import S3UploadFailedError
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from kombu.exceptions import OperationalError as BrokerOperationalError
 from PIL import Image, ImageOps
 from sqlalchemy import desc, func, select
@@ -24,7 +24,6 @@ from app.utils.comment_auto_reply import comment_auto_reply_from_form
 from app.templating import templates
 from app.utils.calendar_schedule import (
     days_to_json,
-    format_calendar_times_label,
     next_calendar_run,
     parse_calendar_days,
     parse_calendar_times,
@@ -36,9 +35,7 @@ from app.utils.anti_farm import (
     DEFAULT_STAGGER_MIN,
     account_publish_countdown,
     stagger_spread_cap_seconds,
-    captions_from_form,
     captions_textarea_value,
-    captions_to_json,
     clamp_stagger_minutes,
     normalize_caption_text,
     resolve_caption,
@@ -69,15 +66,12 @@ from app.utils.reel_video_limits import (
 from app.utils.intervals import (
     ALLOWED_INTERVALS,
     META_MIN_INTERVAL,
-    interval_label,
     validate_interval_for_accounts,
 )
 from celery_app.tasks.publish import publish_once, publish_to_account
-from app.utils.instagrapi_access import can_use_instagrapi
 from core.anti_farm_prefs import get_anti_farm_prefs
 from core.database import get_db
 from core.storage import get_storage
-from core.web_cookies import web_cookies_status
 from models.models import Automation, InstagramAccount, PublishLog, User
 
 router = APIRouter(prefix="/automations", tags=["automations"])
@@ -94,47 +88,6 @@ DIRECT_UPLOAD_CONTENT_TYPES = {
     ".m4v": "video/x-m4v",
     ".mkv": "video/x-matroska",
 }
-
-
-def _studio_account_kind(acc: InstagramAccount) -> str | None:
-    """'web' | 'instagrapi' | None (Meta / sem sessão)."""
-    if (acc.provider or "instagrapi") == "meta":
-        return None
-    flags = web_cookies_status(acc.encrypted_web_cookies)
-    if flags.get("has_csrftoken"):
-        return "web"
-    if acc.session_json and acc.status in ("active", "paused"):
-        return "instagrapi"
-    return None
-
-
-def _assert_studio_account(account: InstagramAccount, *, user: User) -> str:
-    """Valida conta do Story Studio. Retorna 'web' ou 'instagrapi'."""
-    kind = _studio_account_kind(account)
-    if kind == "web":
-        return "web"
-    if kind == "instagrapi":
-        if not can_use_instagrapi(user):
-            raise HTTPException(
-                400,
-                detail=(
-                    f"@{account.username}: login clássico não está liberado nesta conta. "
-                    "Use cookies web ou peça liberação."
-                ),
-            )
-        return "instagrapi"
-    if (account.provider or "instagrapi") == "meta":
-        raise HTTPException(
-            400,
-            detail=f"@{account.username}: Story com link não funciona na API oficial (Meta).",
-        )
-    raise HTTPException(
-        400,
-        detail=(
-            f"@{account.username}: reconecte com login clássico ou cookies web "
-            "(sessionid + csrftoken)."
-        ),
-    )
 
 
 def _story_link_value(content_type: str, story_link: str) -> str | None:
@@ -549,354 +502,6 @@ def _parse_story_layout_form(
     }
 
 
-@router.get("/story-studio")
-def story_studio_page(
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_effective_user),
-):
-    """Editor visual de Story com link — removido do produto."""
-    _ = (request, db, user)
-    return RedirectResponse("/automations/new/story", status_code=303)
-    all_accounts = db.scalars(
-        select(InstagramAccount)
-        .where(
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.status.in_(("active", "paused")),
-        )
-        .order_by(InstagramAccount.username.asc())
-    ).all()
-    cookie_flags = {
-        acc.id: web_cookies_status(acc.encrypted_web_cookies) for acc in all_accounts
-    }
-    allow_ig = can_use_instagrapi(user)
-    studio_accounts: list[dict] = []
-    for acc in all_accounts:
-        kind = _studio_account_kind(acc)
-        if kind == "web":
-            studio_accounts.append({"account": acc, "kind": "web"})
-        elif kind == "instagrapi" and allow_ig:
-            studio_accounts.append({"account": acc, "kind": "instagrapi"})
-    return templates.TemplateResponse(
-        "story_studio.html",
-        {
-            "request": request,
-            "user": user,
-            "studio_accounts": studio_accounts,
-            "cookie_flags": cookie_flags,
-            "can_use_instagrapi": allow_ig,
-        },
-    )
-
-
-@router.post("/story-studio/preview")
-async def story_studio_preview(
-    image: UploadFile = File(...),
-    url: str = Form(...),
-    text: str = Form(""),
-    x: float = Form(0.5),
-    y: float = Form(0.8),
-    width: float = Form(0.6),
-    height: float = Form(0.068625),
-    rotation: float = Form(0.0),
-    variant: str = Form("default"),
-    cover: str = Form("false"),
-    draw_sticker: str = Form("false"),
-    account_id: int = Form(0),
-    user: User = Depends(get_current_user),
-):
-    from core.story_web import normalize_story_url, prepare_story_image_with_link
-
-    _ = account_id, user
-    layout = _parse_story_layout_form(
-        x=x,
-        y=y,
-        width=width,
-        height=height,
-        rotation=rotation,
-        variant=variant,
-        cover=cover,
-        draw_sticker=draw_sticker,
-    )
-    try:
-        normalized = normalize_story_url(url)
-    except ValueError as exc:
-        raise HTTPException(400, detail=str(exc)) from exc
-
-    raw = await image.read()
-    if not raw:
-        raise HTTPException(400, detail="Selecione uma imagem")
-    if len(raw) > 25 * 1024 * 1024:
-        raise HTTPException(413, detail="Imagem maior que 25 MB")
-
-    import tempfile
-
-    with tempfile.TemporaryDirectory(prefix="ib-story-preview-") as temp_dir:
-        source = Path(temp_dir) / "source.jpg"
-        output = Path(temp_dir) / "preview.jpg"
-        source.write_bytes(raw)
-        prepare_story_image_with_link(
-            source,
-            output,
-            url=normalized,
-            sticker_text=text,
-            x=layout["x"],
-            y=layout["y"],
-            width=layout["width"],
-            height=layout["height"],
-            cover=layout["cover"],
-            variant=layout["variant"],
-            draw_sticker=layout["draw_sticker"],
-        )
-        return Response(output.read_bytes(), media_type="image/jpeg")
-
-
-@router.post("/story-studio/publish")
-async def story_studio_publish(
-    image: UploadFile = File(...),
-    account_id: int = Form(...),
-    url: str = Form(...),
-    text: str = Form(""),
-    x: float = Form(0.5),
-    y: float = Form(0.8),
-    width: float = Form(0.6),
-    height: float = Form(0.068625),
-    rotation: float = Form(0.0),
-    variant: str = Form("default"),
-    cover: str = Form("false"),
-    draw_sticker: str = Form("false"),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    from core.story_web import normalize_story_url
-
-    layout = _parse_story_layout_form(
-        x=x,
-        y=y,
-        width=width,
-        height=height,
-        rotation=rotation,
-        variant=variant,
-        cover=cover,
-        draw_sticker=draw_sticker,
-    )
-    try:
-        normalized = normalize_story_url(url)
-    except ValueError as exc:
-        raise HTTPException(400, detail=str(exc)) from exc
-
-    account = db.scalar(
-        select(InstagramAccount).where(
-            InstagramAccount.id == account_id,
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.status.in_(("active", "paused")),
-        )
-    )
-    if account is None:
-        raise HTTPException(400, detail="Conta inválida ou indisponível")
-    _assert_studio_account(account, user=user)
-
-    raw = await image.read()
-    if not raw:
-        raise HTTPException(400, detail="Selecione uma imagem")
-    if len(raw) > 25 * 1024 * 1024:
-        raise HTTPException(413, detail="Imagem maior que 25 MB")
-
-    storage = get_storage()
-    ext = Path(image.filename or "story.jpg").suffix.lower() or ".jpg"
-    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
-        ext = ".jpg"
-    video_key = storage.save(io.BytesIO(raw), suggested_ext=ext)
-    sticker_text = (text or "").strip()[:60] or None
-
-    publish_once.apply_async(
-        args=[
-            account.id,
-            video_key,
-            None,
-            "",
-            "story",
-            normalized,
-            sticker_text,
-            layout,
-        ],
-        countdown=0,
-    )
-    return {
-        "ok": True,
-        "message": f"Story enfileirado para @{account.username}. Acompanhe em Logs.",
-        "redirect": "/logs?watch=1&n=1",
-    }
-
-
-@router.post("/story-studio/schedule")
-async def story_studio_schedule(
-    request: Request,
-    url: str = Form(...),
-    text: str = Form(""),
-    x: float = Form(0.5),
-    y: float = Form(0.8),
-    width: float = Form(0.6),
-    height: float = Form(0.068625),
-    rotation: float = Form(0.0),
-    variant: str = Form("default"),
-    cover: str = Form("false"),
-    draw_sticker: str = Form("false"),
-    calendar_days: str = Form("[]"),
-    calendar_time: str = Form("10:00"),
-    name: str = Form(""),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    """Agenda Stories com link (web ou instagrapi): multi-contas, multi-dias e multi-mídias."""
-    import json
-
-    from core.story_web import normalize_story_url
-
-    layout = _parse_story_layout_form(
-        x=x,
-        y=y,
-        width=width,
-        height=height,
-        rotation=rotation,
-        variant=variant,
-        cover=cover,
-        draw_sticker=draw_sticker,
-    )
-    try:
-        normalized = normalize_story_url(url)
-    except ValueError as exc:
-        raise HTTPException(400, detail=str(exc)) from exc
-
-    form = await request.form()
-    account_ids: list[int] = []
-    for raw in form.getlist("account_ids"):
-        try:
-            account_ids.append(int(str(raw)))
-        except (TypeError, ValueError):
-            continue
-    account_ids = sorted(set(account_ids))
-    if not account_ids:
-        raise HTTPException(400, detail="Selecione pelo menos uma conta")
-
-    accounts = db.scalars(
-        select(InstagramAccount).where(
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.id.in_(account_ids),
-            InstagramAccount.status.in_(("active", "paused")),
-        )
-    ).all()
-    if len(accounts) != len(account_ids):
-        raise HTTPException(400, detail="Uma ou mais contas são inválidas")
-    for account in accounts:
-        _assert_studio_account(account, user=user)
-
-    days = parse_calendar_days(calendar_days)
-    if not days:
-        raise HTTPException(400, detail="Selecione pelo menos um dia do mês")
-
-    cal_times: list[str] = []
-    for raw_time in form.getlist("calendar_times") or [calendar_time]:
-        cal_times.extend(parse_calendar_times(str(raw_time)))
-    cal_times = sorted(set(cal_times))
-    if not cal_times:
-        raise HTTPException(400, detail="Informe pelo menos um horário")
-
-    images = _collect_upload_files(form, field_names=("images", "image"))
-    if not images:
-        raise HTTPException(400, detail="Envie pelo menos uma foto")
-    if len(images) > 30:
-        raise HTTPException(400, detail="No máximo 30 mídias por agendamento")
-
-    storage = get_storage()
-    video_entries: list[dict[str, str]] = []
-    for image in images:
-        raw = await image.read()
-        if not raw:
-            continue
-        if len(raw) > 25 * 1024 * 1024:
-            raise HTTPException(413, detail=f"Imagem maior que 25 MB: {image.filename}")
-        ext = Path(image.filename or "story.jpg").suffix.lower() or ".jpg"
-        if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
-            raise HTTPException(400, detail=f"Formato inválido: {image.filename}")
-        key = storage.save(io.BytesIO(raw), suggested_ext=ext)
-        video_entries.append(
-            {
-                "video_key": key,
-                "video_original_name": (image.filename or "story.jpg")[:512],
-            }
-        )
-    if not video_entries:
-        raise HTTPException(400, detail="Nenhuma imagem válida enviada")
-
-    # Um horário por mídia quando há várias fotos (igual fluxo Story em /automations/new)
-    if len(video_entries) > 1 and len(cal_times) == 1:
-        base = cal_times[0]
-        hour, minute = map(int, base.split(":"))
-        expanded: list[str] = []
-        for i in range(len(video_entries)):
-            total = hour * 60 + minute + i * 30
-            expanded.append(f"{(total // 60) % 24:02d}:{total % 60:02d}")
-        cal_times = expanded
-    elif len(video_entries) > 1 and len(cal_times) < len(video_entries):
-        raise HTTPException(
-            400,
-            detail=(
-                f"Com {len(video_entries)} mídias, informe {len(video_entries)} horários "
-                "ou deixe só um (gera +30 min por mídia)."
-            ),
-        )
-
-    # Pareia mídia ↔ horário (ordem crescente) e grava no JSON da playlist.
-    ordered = sorted(
-        zip(cal_times[: len(video_entries)], video_entries),
-        key=lambda pair: pair[0],
-    )
-    cal_times = [pair[0] for pair in ordered]
-    video_entries = [pair[1] for pair in ordered]
-    for t, entry in zip(cal_times, video_entries):
-        entry["calendar_time"] = t
-
-    sticker_text = (text or "").strip()[:60] or None
-    auto_name = (name or "").strip() or f"Story Studio · {dt.datetime.now().strftime('%d/%m %H:%M')}"
-    time_stored = times_to_storage(cal_times)
-    nxt = next_calendar_run(days, time_stored) or dt.datetime.utcnow()
-
-    automation = Automation(
-        user_id=user.id,
-        name=auto_name[:255],
-        content_type="story",
-        caption="",
-        story_link=normalized,
-        story_sticker_text=sticker_text,
-        story_layout_json=json.dumps(layout, ensure_ascii=False),
-        video_key=video_entries[0]["video_key"],
-        video_original_name=video_entries[0]["video_original_name"],
-        videos_json=videos_to_json(video_entries),
-        schedule_type="calendar",
-        start_mode="calendar",
-        calendar_days=days_to_json(days),
-        calendar_time=time_stored,
-        interval_minutes=1440,
-        status="active",
-        next_run_at=nxt,
-        current_index=0,
-    )
-    automation.accounts = list(accounts)
-    db.add(automation)
-    db.commit()
-
-    return {
-        "ok": True,
-        "message": (
-            f"Agendado: {len(video_entries)} story(s) · {len(accounts)} conta(s) · "
-            f"dias {', '.join(str(d) for d in days)}. Acompanhe em Automações."
-        ),
-        "redirect": "/automations?ok=calendar",
-        "automation_id": automation.id,
-    }
-
-
 @router.get("/media-library")
 def media_library(
     request: Request,
@@ -996,7 +601,7 @@ async def create_calendar_automation(
         ).all())
         if len(accounts) != len(set(account_ids)):
             error = "Alguma conta selecionada não existe."
-        elif any((acc.provider or "instagrapi") == "meta" for acc in accounts):
+        elif any(acc.provider == "meta" for acc in accounts):
             if Path(video.filename or "").suffix.lower() != ".mp4":
                 error = "A API oficial aceita Reels em MP4."
 
@@ -1314,7 +919,7 @@ async def create_automation(
         not error
         and content_type == "story"
         and accounts
-        and all((getattr(a, "provider", None) or "instagrapi") == "meta" for a in accounts)
+        and all(getattr(a, "provider", None) == "meta" for a in accounts)
     ):
         story_link = ""
         story_sticker_text = ""
@@ -1810,7 +1415,7 @@ async def upload_reel_batch(
         return JSONResponse({"error": reel_video_quota_error(quota)}, status_code=400)
 
     bad = [f.filename for f in videos if not is_video_filename(f.filename)]
-    if any((acc.provider or "instagrapi") == "meta" for acc in a.accounts):
+    if any(acc.provider == "meta" for acc in a.accounts):
         bad.extend(
             f.filename
             for f in videos
@@ -1903,7 +1508,7 @@ async def create_direct_upload_urls(
         if not name or ext not in DIRECT_UPLOAD_CONTENT_TYPES:
             return JSONResponse({"error": f"Arquivo de vídeo inválido: {name or '?'}"}, status_code=400)
         if (
-            any((acc.provider or "instagrapi") == "meta" for acc in a.accounts)
+            any(acc.provider == "meta" for acc in a.accounts)
             and ext != ".mp4"
         ):
             return JSONResponse(

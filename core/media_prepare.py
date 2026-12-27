@@ -144,7 +144,7 @@ def apply_camouflage_overlay(
 
 
 def generate_video_thumbnail(video_path: Path, output_path: Path) -> Path:
-    """Extrai um frame JPEG para evitar geração interna frágil do Instagrapi."""
+    """Extrai um frame JPEG do vídeo."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         proc = subprocess.run(

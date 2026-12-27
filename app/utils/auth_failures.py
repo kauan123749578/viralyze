@@ -126,7 +126,7 @@ def latest_auth_failure_reason(
 def mark_account_from_latest_auth_failure(db: Session, account: InstagramAccount) -> bool:
     if account.status in ("deleted", "paused", "banned", *EXPIRED_ACCOUNT_STATUSES):
         return False
-    if (getattr(account, "provider", "instagrapi") or "instagrapi") == "meta":
+    if getattr(account, "provider", None) == "meta":
         return False
     reason = latest_auth_failure_reason(db, account.id)
     if not reason:

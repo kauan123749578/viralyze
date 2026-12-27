@@ -58,7 +58,7 @@ def tick(self) -> dict:
 
     try:
         with session_scope() as db:
-            # 1× pós-Phantom: reativa contas Meta/aiograpi e dispara automações active.
+            # 1× pós-deploy: reativa contas Meta e dispara automações active.
             try:
                 from celery_app.tasks.health import recover_publish_after_phantom
 

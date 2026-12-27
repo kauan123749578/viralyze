@@ -1,4 +1,0 @@
-# Login user/senha = instagrapi 2.18.14 (latest)
-# cl.login(user, senha) — se PleaseWait/429 no legado → _try_caa_login
-# CAA com two_step context SEM código = pedir 2FA (não só "troque proxy")
-# Ver AGENT_MEMORY.md §3.3

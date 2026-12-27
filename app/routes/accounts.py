@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 import secrets
 
 from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import get_current_user, get_effective_user, maybe_current_user, reject_view_as_secrets
@@ -31,7 +30,6 @@ from app.utils.account_folders import (
 )
 from app.utils.totp import TotpError, current_totp_code, normalize_totp_secret
 from app.utils.proxy import (
-    clean_sessionid,
     diagnose_proxy,
     normalize_proxy,
     proxy_host,
@@ -47,13 +45,6 @@ from app.utils.auth_failures import (
     expire_meta_accounts_from_logs,
     mark_accounts_from_latest_auth_failures,
 )
-from app.utils.instagrapi_access import (
-    can_use_instagrapi,
-    fake_instagrapi_login_delay,
-    fake_instagrapi_login_error,
-    is_instagrapi_auth_method,
-)
-from app.utils.pending_2fa import clear_pending_2fa, load_pending_2fa, save_pending_2fa
 from app.utils.meta_apps import credentials_from_app, get_owned_meta_app, list_user_meta_apps
 from core.database import get_db, release_db_transaction
 from core.meta_instagram import (
@@ -64,26 +55,6 @@ from core.meta_instagram import (
     parse_signed_request,
     public_origin,
 )
-from core import aiograpi_client as aio_ig
-from core.instagram import (
-    InstagramAuthError,
-    InstagramTwoFactorRequired,
-    extract_sessionid_from_settings,
-    login_with_credentials,
-    login_with_imported_settings,
-    login_with_sessionid,
-    serialize_settings,
-    try_refresh_session,
-    deserialize_settings,
-)
-from core.web_cookies import (
-    WebCookiesError,
-    decrypt_web_cookies,
-    encrypt_web_cookies,
-    merge_sessionid_into_web_cookies,
-    parse_web_cookies_blob,
-    web_cookies_status,
-)
 
 from models.models import EXPIRED_ACCOUNT_STATUSES, AccountFolder, InstagramAccount, User
 
@@ -91,16 +62,6 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 ig_connect_router = APIRouter(prefix="/instagram", tags=["instagram-connect"])
 VISIBLE_ACCOUNT_STATUSES = ("active", "paused", "needs_login", "expired", "proxy_down", "banned")
 EXPIRED_FOLDER_NAME = "Expiradas (Auto)"
-
-
-class ReconnectApiBody(BaseModel):
-    mode: str = "auto"
-    password: str = ""
-    verification_code: str = ""
-    sessionid: str = ""
-    web_cookies: str = Field(default="", alias="web_cookies")
-
-    model_config = {"populate_by_name": True}
 
 
 class CredentialsBody(BaseModel):
@@ -144,65 +105,6 @@ def _totp_code_from_encrypted(encrypted: str | None) -> str | None:
         return None
 
 
-def _login_credentials_with_totp_retry(
-    *,
-    username: str,
-    password: str,
-    proxy: str,
-    verification_code: str | None = None,
-    totp_encrypted: str | None = None,
-    totp_raw: str | None = None,
-    backend: str = "instagrapi",
-    settings_dict: dict | None = None,
-):
-    """Login user/senha; se pedir 2FA e houver TOTP, gera código e tenta 1 vez."""
-    login_fn = (
-        aio_ig.login_with_credentials
-        if (backend or "").strip().lower() == "aiograpi"
-        else login_with_credentials
-    )
-    code = (verification_code or "").strip() or None
-    if not code:
-        if totp_raw and totp_raw.strip():
-            try:
-                secret = normalize_totp_secret(totp_raw)
-                code, _ = current_totp_code(secret)
-            except TotpError:
-                code = None
-        if not code:
-            code = _totp_code_from_encrypted(totp_encrypted)
-
-    kwargs = dict(
-        username=username,
-        password=password,
-        verification_code=code,
-        proxy=proxy,
-    )
-    # postagemIG: reusa device da 1ª tentativa no 2FA (só no path instagrapi)
-    if (backend or "").strip().lower() != "aiograpi":
-        kwargs["settings_dict"] = settings_dict
-
-    try:
-        return login_fn(**kwargs)
-    except InstagramTwoFactorRequired:
-        if code:
-            raise
-        # Ainda sem código: tenta gerar de novo do secret salvo/form
-        auto = None
-        if totp_raw and totp_raw.strip():
-            try:
-                secret = normalize_totp_secret(totp_raw)
-                auto, _ = current_totp_code(secret)
-            except TotpError:
-                auto = None
-        if not auto:
-            auto = _totp_code_from_encrypted(totp_encrypted)
-        if not auto:
-            raise
-        kwargs["verification_code"] = auto
-        return login_fn(**kwargs)
-
-
 def _cred_flags_for_accounts(accounts: list[InstagramAccount]) -> dict[int, dict]:
     return {
         int(acc.id): {
@@ -239,7 +141,6 @@ def _accounts_page_context(
         "account_limit_label": account_limit_label(resolve_account_limit(user)),
         "accounts_remaining": remaining,
         "can_add_account": can_add,
-        "can_use_instagrapi": can_use_instagrapi(user),
         "default_proxy": normalize_proxy(app_settings.default_proxy),
         "form": form_data,
         "needs_2fa": False,
@@ -359,7 +260,6 @@ def _store_meta_account(
     existing.username = profile["username"]
     existing.encrypted_password = None
     existing.encrypted_totp_secret = None
-    existing.session_json = None
     if proxy and proxy_meta:
         _set_account_proxy(existing, proxy, proxy_meta)
     existing.status = "active"
@@ -1066,7 +966,6 @@ def _revoke_meta_account(
         acc.status = "expired" if retain_for_reconnect else "deleted"
         acc.encrypted_meta_access_token = None
         acc.meta_token_expires_at = None
-        acc.session_json = None
         acc.encrypted_password = None
         acc.encrypted_totp_secret = None
         acc.login_email = None
@@ -1189,32 +1088,12 @@ def connected_accounts(
         "proxy_updated": "Proxy atualizado com sucesso!",
         "account_added": "Conta conectada com sucesso!",
         "meta_connected": "Conta conectada pela API oficial da Meta!",
-        "cookies_updated": "Cookies web atualizados! Já pode publicar Story com link.",
-        "session_reconnected": "Sessão reconectada com sucesso!",
-        "session_reconnected_2fa": "Informe o código 2FA e reconecte de novo.",
         "credentials_updated": "Credenciais / 2FA salvos.",
     }.get(ok_key or "")
     err_key = request.query_params.get("error")
     err_msg = {
         "proxy_vazio": "Informe um proxy válido.",
         "proxy_invalid": "Proxy inválido ou fora do ar. Teste antes de salvar.",
-        "cookies_invalid": "Cookies inválidos. Cole o JSON do Cookie-Editor (precisa ter sessionid e csrftoken).",
-        "cookies_login": "Não foi possível validar o sessionid desses cookies. Exporte de novo com a conta logada.",
-        "cookies_meta": "Contas da API oficial Meta não usam cookies web.",
-        "reconnect_meta": "Conta Meta: reconecte pela API oficial em Adicionar conta.",
-        "reconnect_failed": "Não foi possível reconectar. Cole um sessionid ou cookies web novos.",
-        "reconnect_password": "Senha ausente no cofre. Salve a senha em Credenciais / 2FA ou informe no reconectar.",
-        "reconnect_sessionid": "Informe um sessionid válido.",
-        "reconnect_2fa": "2FA necessário. Salve a chave TOTP em Credenciais / 2FA ou digite o código.",
-        "reconnect_proxy": "Proxy ausente ou inválida — atualize a proxy antes de reconectar.",
-        "reconnect_instagrapi_locked": (
-            "Reconectar com senha só está liberado para contas autorizadas pelo dono. "
-            "Use cookies web ou sessionid."
-        ),
-        "reconnect_login_failed": (
-            "Login falhou: não foi possível autenticar no Instagram. "
-            "Usuário/senha rejeitados ou serviço de login indisponível."
-        ),
         "credentials_totp": "Chave TOTP inválida. Use Base32 ou otpauth:// do Authenticator.",
         "view_as_secrets": "No modo Ver como, cofre / TOTP / cookies / apps Meta ficam bloqueados (exceto o dono, que pode consultar).",
     }.get(err_key or "")
@@ -1226,11 +1105,6 @@ def connected_accounts(
     }
     summary["other"] = len(accounts) - summary["active"] - summary["expired"]
     offline = [acc for acc in accounts if acc.status in ("proxy_down", "banned")]
-    cookie_flags = {
-        acc.id: web_cookies_status(acc.encrypted_web_cookies)
-        for acc in accounts
-        if (acc.provider or "instagrapi") != "meta"
-    }
     meta_display = _meta_account_display(accounts)
     cred_flags = _cred_flags_for_accounts(accounts)
     folder_ctx = folders_template_context(
@@ -1245,7 +1119,6 @@ def connected_accounts(
             "offline_accounts": offline,
             "account_summary": summary,
             "expired_folder_name": EXPIRED_FOLDER_NAME,
-            "cookie_flags": cookie_flags,
             "meta_display": meta_display,
             "cred_flags": cred_flags,
             **folder_ctx,
@@ -1479,330 +1352,6 @@ def accounts_vault_codes(
     )
 
 
-@router.post("/add")
-def add_account(
-    request: Request,
-    auth_method: str = Form("meta"),
-    username: str = Form(""),
-    password: str = Form(""),
-    verification_code: str = Form(""),
-    totp_secret: str = Form(""),
-    sessionid: str = Form(""),
-    session_json: str = Form(""),
-    web_cookies: str = Form(""),
-    proxy: str = Form(""),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    auth_method = (auth_method or "meta").strip().lower()
-    if auth_method != "meta":
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            _accounts_page_context(
-                request,
-                user,
-                accounts,
-                error="Conexão disponível só pela API oficial Meta.",
-                form={"auth_method": "meta"},
-            ),
-            status_code=400,
-        )
-
-    username = username.strip().lstrip("@")
-    proxy_raw = proxy
-    try:
-        proxy = validate_proxy_url(proxy)
-    except ValueError:
-        proxy = ""
-    sid = clean_sessionid(sessionid)
-    use_sessionid = auth_method == "sessionid"
-    use_import = auth_method == "import"
-    use_cookies = auth_method == "cookies"
-    use_aiograpi = auth_method == "aiograpi"
-    sessionid_only = bool(sid) and not password.strip() and not use_cookies
-    form_state = {
-        "auth_method": (
-            "sessionid"
-            if (use_sessionid or sessionid_only)
-            else auth_method
-        ),
-        "username": username,
-        "sessionid": sid or sessionid.strip(),
-        "session_json": session_json.strip(),
-        "web_cookies": web_cookies.strip(),
-        "proxy": proxy_raw.strip() or proxy,
-        "totp_secret": totp_secret.strip(),
-    }
-
-    # Instagrapi visível pra todos; login real só liberado (owner / allow_instagrapi).
-    # Sem liberação: espera uns segundos e devolve erro de login “de verdade”.
-    if is_instagrapi_auth_method(auth_method) and not can_use_instagrapi(user):
-        release_db_transaction(db)
-        fake_instagrapi_login_delay()
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            _accounts_page_context(
-                request,
-                user,
-                accounts,
-                error=fake_instagrapi_login_error(),
-                form=form_state,
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if not proxy:
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            _accounts_page_context(
-                request,
-                user,
-                accounts,
-                error="Proxy é obrigatório. Informe um proxy válido antes de conectar a conta.",
-                form=form_state,
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    # Auth deps já abriram SELECT; solta antes de testar proxy / instagrapi.
-    release_db_transaction(db)
-    proxy_meta = diagnose_proxy(proxy_raw.strip() or proxy)
-    if not proxy_meta["ok"]:
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            _accounts_page_context(
-                request,
-                user,
-                accounts,
-                error=proxy_meta.get("error") or "Proxy inválido ou fora do ar.",
-                form=form_state,
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    encrypted_pw = None
-    encrypted_cookies = None
-    encrypted_totp = None
-    if totp_secret.strip():
-        try:
-            encrypted_totp = _encrypt_totp_secret(totp_secret)
-        except TotpError as exc:
-            accounts = _load_user_accounts(db, user)
-            return templates.TemplateResponse(
-                "accounts.html",
-                _accounts_page_context(
-                    request,
-                    user,
-                    accounts,
-                    error=f"Chave TOTP inválida: {exc}",
-                    form=form_state,
-                ),
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
-    existing_for_totp = None
-    if username:
-        existing_for_totp = db.scalar(
-            select(InstagramAccount).where(
-                InstagramAccount.user_id == user.id,
-                InstagramAccount.username == username,
-            )
-        )
-    stored_totp = (
-        getattr(existing_for_totp, "encrypted_totp_secret", None)
-        if existing_for_totp is not None
-        else None
-    )
-
-    try:
-        if use_cookies:
-            try:
-                parsed_cookies = parse_web_cookies_blob(web_cookies)
-            except WebCookiesError as exc:
-                raise InstagramAuthError(str(exc)) from exc
-            sid = clean_sessionid(parsed_cookies["sessionid"])
-            settings_dict, resolved_user = login_with_sessionid(
-                sid, proxy=proxy, username_hint=username or None
-            )
-            username = resolved_user or username
-            if not username and parsed_cookies.get("ds_user_id"):
-                # login_with_sessionid normalmente resolve o @; fallback mínimo
-                username = username or f"user_{parsed_cookies['ds_user_id']}"
-            encrypted_cookies = encrypt_web_cookies(parsed_cookies)
-            encrypted_pw = encrypt_secret(password) if password else None
-        elif use_import:
-            if not session_json.strip():
-                raise InstagramAuthError("Cole o conteúdo do session.json exportado pelo instagrapi.")
-            if not username:
-                raise InstagramAuthError("Informe o @ da conta para importar a sessão.")
-            try:
-                imported = json.loads(session_json)
-            except json.JSONDecodeError as exc:
-                raise InstagramAuthError("JSON inválido. Cole o session.json completo do instagrapi.") from exc
-            if not isinstance(imported, dict):
-                raise InstagramAuthError("session.json deve ser um objeto JSON.")
-            # Aceita dump puro OU account.json do mobile_signup (instagrapi_settings/settings).
-            if "uuids" not in imported:
-                nested = imported.get("instagrapi_settings") or imported.get("settings")
-                if isinstance(nested, dict) and "uuids" in nested:
-                    imported = nested
-            if "uuids" not in imported:
-                raise InstagramAuthError(
-                    "JSON sem sessão instagrapi. Use o session.json gerado por "
-                    "login_instagram.py (ou o bloco instagrapi_settings)."
-                )
-            settings_dict = login_with_imported_settings(
-                imported,
-                proxy=proxy,
-                username=username,
-                password=password or None,
-            )
-            encrypted_pw = encrypt_secret(password) if password else None
-        elif use_sessionid or sessionid_only:
-            if not sid:
-                raise InstagramAuthError("Cole o Session ID do Multilogin/navegador.")
-            settings_dict, resolved_user = login_with_sessionid(
-                sid, proxy=proxy, username_hint=username or None
-            )
-            username = resolved_user
-            encrypted_pw = encrypt_secret(password) if password else None
-        else:
-            if not username or not password:
-                raise InstagramAuthError("Usuário e senha são obrigatórios.")
-            pending_settings = None
-            if verification_code.strip():
-                pending_settings = load_pending_2fa(user.id, username)
-            try:
-                settings_dict = _login_credentials_with_totp_retry(
-                    username=username,
-                    password=password,
-                    proxy=proxy,
-                    verification_code=verification_code.strip() or None,
-                    totp_encrypted=encrypted_totp or stored_totp,
-                    totp_raw=totp_secret.strip() or None,
-                    backend="aiograpi" if use_aiograpi else "instagrapi",
-                    settings_dict=pending_settings,
-                )
-            except InstagramTwoFactorRequired as exc:
-                if getattr(exc, "settings", None):
-                    save_pending_2fa(user.id, username, exc.settings)
-                raise
-            clear_pending_2fa(user.id, username)
-            encrypted_pw = encrypt_secret(password)
-
-    except InstagramTwoFactorRequired as exc:
-        if request.headers.get("X-Requested-With") == "fetch":
-            return JSONResponse(
-                {
-                    "needs_2fa": True,
-                    "message": str(exc),
-                    "has_totp": bool(encrypted_totp or stored_totp),
-                },
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            {
-                **_accounts_page_context(
-                    request, user, accounts, error=str(exc), form=form_state
-                ),
-                "needs_2fa": True,
-            },
-            status_code=status.HTTP_403_FORBIDDEN,
-        )
-    except InstagramAuthError as exc:
-        if request.headers.get("X-Requested-With") == "fetch":
-            return JSONResponse(
-                {
-                    "ok": False,
-                    "error": "auth_failed",
-                    "message": f"Falha no login: {exc}",
-                },
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        accounts = _load_user_accounts(db, user)
-        return templates.TemplateResponse(
-            "accounts.html",
-            _accounts_page_context(
-                request,
-                user,
-                accounts,
-                error=f"Falha no login: {exc}",
-                form=form_state,
-            ),
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
-
-    existing = db.scalar(
-        select(InstagramAccount).where(
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.username == username,
-        )
-    )
-    if not existing:
-        current_count = db.scalar(
-            select(func.count(InstagramAccount.id)).where(
-                InstagramAccount.user_id == user.id,
-                InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-            )
-        ) or 0
-        allowed, limit_msg = can_add_instagram_account(user, current_count)
-        if not allowed:
-            accounts = _load_user_accounts(db, user)
-            return templates.TemplateResponse(
-                "accounts.html",
-                _accounts_page_context(request, user, accounts, error=limit_msg),
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-    if existing:
-        existing.provider = "aiograpi" if use_aiograpi else "instagrapi"
-        existing.session_json = serialize_settings(settings_dict)
-        if encrypted_pw:
-            existing.encrypted_password = encrypted_pw
-        if encrypted_totp:
-            existing.encrypted_totp_secret = encrypted_totp
-        if encrypted_cookies:
-            existing.encrypted_web_cookies = encrypted_cookies
-        existing.meta_ig_user_id = None
-        existing.encrypted_meta_access_token = None
-        existing.meta_token_expires_at = None
-        _set_account_proxy(existing, proxy, proxy_meta)
-        existing.status = "active"
-        existing.last_login_at = dt.datetime.utcnow()
-        existing.last_error = None
-    else:
-        new_acc = InstagramAccount(
-            user_id=user.id,
-            username=username,
-            provider="aiograpi" if use_aiograpi else "instagrapi",
-            encrypted_password=encrypted_pw,
-            encrypted_totp_secret=encrypted_totp,
-            proxy=proxy,
-            session_json=serialize_settings(settings_dict),
-            encrypted_web_cookies=encrypted_cookies,
-            status="active",
-            last_login_at=dt.datetime.utcnow(),
-        )
-        _set_account_proxy(new_acc, proxy, proxy_meta)
-        db.add(new_acc)
-    db.commit()
-    if request.headers.get("X-Requested-With") == "fetch":
-        return JSONResponse(
-            {
-                "ok": True,
-                "message": f"Conta @{username} conectada com sucesso!",
-                "redirect": "/accounts/connected?ok=account_added",
-            }
-        )
-    return RedirectResponse("/accounts/connected?ok=account_added", status_code=status.HTTP_303_SEE_OTHER)
-
-
 def _get_owned_account(db: Session, account_id: int, user: User) -> InstagramAccount:
     acc = db.get(InstagramAccount, account_id)
     if not acc or acc.user_id != user.id or acc.status == "deleted":
@@ -1863,382 +1412,6 @@ def update_account_proxy(
         "/accounts/connected?ok=proxy_updated",
         status_code=status.HTTP_303_SEE_OTHER,
     )
-
-
-@router.post("/{account_id}/update-web-cookies")
-def update_account_web_cookies(
-    account_id: int,
-    web_cookies: str = Form(""),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-    _: None = Depends(reject_view_as_secrets),
-):
-    """Atualiza o jar de cookies web (Cookie-Editor) para Story com link."""
-    acc = _get_owned_account(db, account_id, user)
-    if (acc.provider or "instagrapi") == "meta":
-        return RedirectResponse(
-            "/accounts/connected?error=cookies_meta",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-    try:
-        parsed = parse_web_cookies_blob(web_cookies)
-    except WebCookiesError:
-        return RedirectResponse(
-            "/accounts/connected?error=cookies_invalid",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-
-    sid = clean_sessionid(parsed["sessionid"])
-    proxy = acc.proxy
-    username_hint = acc.username
-    release_db_transaction(db)
-    try:
-        settings_dict, resolved_user = login_with_sessionid(
-            sid,
-            proxy=proxy,
-            username_hint=username_hint,
-        )
-    except InstagramAuthError:
-        return RedirectResponse(
-            "/accounts/connected?error=cookies_login",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-
-    acc = _get_owned_account(db, account_id, user)
-    acc.session_json = serialize_settings(settings_dict)
-    acc.encrypted_web_cookies = encrypt_web_cookies(parsed)
-    if resolved_user:
-        acc.username = resolved_user
-    acc.status = "active"
-    acc.last_login_at = dt.datetime.utcnow()
-    acc.last_error = None
-    db.commit()
-    return RedirectResponse(
-        "/accounts/connected?ok=cookies_updated",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-
-
-@router.post("/{account_id}/reconnect")
-def reconnect_account_session(
-    account_id: int,
-    mode: str = Form("auto"),
-    password: str = Form(""),
-    verification_code: str = Form(""),
-    sessionid: str = Form(""),
-    web_cookies: str = Form(""),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    """Reconecta sessão instagrapi / cookies web (form POST — redirect)."""
-    acc = _get_owned_account(db, account_id, user)
-    mode_norm = (mode or "auto").strip().lower()
-    if mode_norm == "password" and not can_use_instagrapi(user):
-        release_db_transaction(db)
-        fake_instagrapi_login_delay()
-        return RedirectResponse(
-            "/accounts/connected?error=reconnect_login_failed",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-    result = _perform_account_reconnect(
-        db,
-        acc,
-        mode=mode,
-        password=password,
-        verification_code=verification_code,
-        sessionid=sessionid,
-        web_cookies=web_cookies,
-    )
-    if result["status"] == "connected":
-        db.commit()
-        return RedirectResponse(
-            "/accounts/connected?ok=session_reconnected",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-    err_map = {
-        "needs_2fa": "reconnect_2fa",
-        "meta": "reconnect_meta",
-        "proxy": "reconnect_proxy",
-        "sessionid": "reconnect_sessionid",
-        "password": "reconnect_password",
-        "cookies_invalid": "cookies_invalid",
-    }
-    err_key = err_map.get(result.get("error_code") or result["status"], "reconnect_failed")
-    return RedirectResponse(
-        f"/accounts/connected?error={err_key}",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-
-
-@router.post("/{account_id}/reconnect/api")
-def reconnect_account_api(
-    account_id: int,
-    body: ReconnectApiBody = Body(default_factory=ReconnectApiBody),
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    """Reconecta sessão instagrapi/web via AJAX (estilo postagemIG — botão Reconectar)."""
-    acc = _get_owned_account(db, account_id, user)
-    mode_norm = (getattr(body, "mode", None) or "auto").strip().lower()
-    if mode_norm == "password" and not can_use_instagrapi(user):
-        release_db_transaction(db)
-        fake_instagrapi_login_delay()
-        return JSONResponse(
-            {
-                "status": "error",
-                "error_code": "login_failed",
-                "message": fake_instagrapi_login_error(),
-            },
-            status_code=400,
-        )
-    result = _perform_account_reconnect(
-        db,
-        acc,
-        mode=body.mode,
-        password=body.password,
-        verification_code=body.verification_code,
-        sessionid=body.sessionid,
-        web_cookies=body.web_cookies,
-    )
-    if result["status"] == "connected":
-        db.commit()
-    return JSONResponse(result)
-
-
-def _perform_account_reconnect(
-    db: Session,
-    acc: InstagramAccount,
-    *,
-    mode: str = "auto",
-    password: str = "",
-    verification_code: str = "",
-    sessionid: str = "",
-    web_cookies: str = "",
-) -> dict:
-    """Lógica compartilhada de reconexão instagrapi / cookies web.
-
-    Libera a transação do SELECT antes de qualquer login/rede.
-    """
-    if (acc.provider or "instagrapi") == "meta":
-        return {
-            "status": "error",
-            "error_code": "meta",
-            "message": "Conta Meta: reconecte pela API oficial em Adicionar conta.",
-        }
-    if not acc.proxy or not str(acc.proxy).strip():
-        return {
-            "status": "error",
-            "error_code": "proxy",
-            "message": "Proxy ausente — atualize a proxy antes de reconectar.",
-        }
-
-    account_id = acc.id
-    proxy = acc.proxy
-    username = acc.username
-    session_json = acc.session_json
-    encrypted_web_cookies = acc.encrypted_web_cookies
-    encrypted_password = acc.encrypted_password
-    encrypted_totp_secret = getattr(acc, "encrypted_totp_secret", None)
-    account_provider = (acc.provider or "instagrapi").strip().lower()
-    release_db_transaction(db)
-
-    mode_norm = (mode or "auto").strip().lower()
-    settings_dict = None
-    resolved_user: str | None = None
-    new_encrypted_web: str | None = None
-    try:
-        if mode_norm == "cookies":
-            if account_provider == "aiograpi":
-                return {
-                    "status": "error",
-                    "error_code": "mode",
-                    "message": "Conta API async: reconecte com senha (ou auto).",
-                }
-            parsed = parse_web_cookies_blob(web_cookies)
-            sid = clean_sessionid(parsed["sessionid"])
-            settings_dict, resolved_user = login_with_sessionid(
-                sid,
-                proxy=proxy,
-                username_hint=username,
-            )
-            new_encrypted_web = encrypt_web_cookies(parsed)
-        elif mode_norm == "sessionid":
-            if account_provider == "aiograpi":
-                return {
-                    "status": "error",
-                    "error_code": "mode",
-                    "message": "Conta API async: reconecte com senha (ou auto).",
-                }
-            sid = clean_sessionid(sessionid)
-            if not sid:
-                return {
-                    "status": "error",
-                    "error_code": "sessionid",
-                    "message": "Informe um sessionid válido.",
-                }
-            settings_dict, resolved_user = login_with_sessionid(
-                sid,
-                proxy=proxy,
-                username_hint=username,
-            )
-            merged = merge_sessionid_into_web_cookies(encrypted_web_cookies, sid)
-            if merged:
-                new_encrypted_web = merged
-        elif mode_norm in ("auto", "session"):
-            try:
-                if account_provider == "aiograpi":
-                    settings_dict = aio_ig.try_refresh_session(
-                        settings_dict=deserialize_settings(session_json),
-                        proxy=proxy,
-                        username=username,
-                        password=None,
-                    )
-                else:
-                    settings_dict = try_refresh_session(
-                        settings_dict=deserialize_settings(session_json),
-                        proxy=proxy,
-                        username=username,
-                        password=None,
-                    )
-            except InstagramAuthError:
-                # Sessão morta: tenta senha+TOTP do cofre antes de exigir sessionid.
-                stored_pw = decrypt_secret(encrypted_password)
-                if stored_pw:
-                    try:
-                        vcode = (verification_code or "").strip() or None
-                        pending = load_pending_2fa(acc.user_id, username) if vcode else None
-                        settings_dict = _login_credentials_with_totp_retry(
-                            username=username,
-                            password=stored_pw,
-                            proxy=proxy,
-                            verification_code=vcode,
-                            totp_encrypted=encrypted_totp_secret,
-                            backend=account_provider,
-                            settings_dict=pending,
-                        )
-                        clear_pending_2fa(acc.user_id, username)
-                    except InstagramTwoFactorRequired as exc:
-                        if getattr(exc, "settings", None):
-                            save_pending_2fa(acc.user_id, username, exc.settings)
-                        return {
-                            "status": "needs_2fa",
-                            "message": str(exc),
-                            "username": username,
-                            "has_totp": bool(encrypted_totp_secret),
-                        }
-                elif account_provider == "aiograpi":
-                    return {
-                        "status": "error",
-                        "error_code": "password",
-                        "message": (
-                            "Sessão async expirada. Salve senha+TOTP em Credenciais / 2FA "
-                            "ou informe a senha no reconectar."
-                        ),
-                    }
-                else:
-                    cookies = decrypt_web_cookies(encrypted_web_cookies)
-                    sid = clean_sessionid((cookies or {}).get("sessionid") or "")
-                    if not sid:
-                        return {
-                            "status": "error",
-                            "error_code": "sessionid",
-                            "message": (
-                                "Sessão expirada. Salve senha+TOTP em Credenciais / 2FA "
-                                "ou cole um sessionid / cookies web."
-                            ),
-                        }
-                    settings_dict, resolved_user = login_with_sessionid(
-                        sid,
-                        proxy=proxy,
-                        username_hint=username,
-                    )
-            if account_provider != "aiograpi":
-                new_sid = extract_sessionid_from_settings(settings_dict)
-                merged = merge_sessionid_into_web_cookies(
-                    new_encrypted_web or encrypted_web_cookies, new_sid
-                )
-                if merged:
-                    new_encrypted_web = merged
-        elif mode_norm == "password":
-            pw = (password or "").strip() or decrypt_secret(encrypted_password)
-            if not pw:
-                return {
-                    "status": "error",
-                    "error_code": "password",
-                    "message": "Senha ausente. Salve em Credenciais / 2FA ou informe no reconectar.",
-                }
-            vcode = (verification_code or "").strip() or None
-            pending = load_pending_2fa(acc.user_id, username) if vcode else None
-            try:
-                settings_dict = _login_credentials_with_totp_retry(
-                    username=username,
-                    password=pw,
-                    proxy=proxy,
-                    verification_code=vcode,
-                    totp_encrypted=encrypted_totp_secret,
-                    backend=account_provider if account_provider == "aiograpi" else "instagrapi",
-                    settings_dict=pending,
-                )
-                clear_pending_2fa(acc.user_id, username)
-            except InstagramTwoFactorRequired as exc:
-                if getattr(exc, "settings", None):
-                    save_pending_2fa(acc.user_id, username, exc.settings)
-                return {
-                    "status": "needs_2fa",
-                    "message": str(exc),
-                    "username": username,
-                    "has_totp": bool(encrypted_totp_secret),
-                }
-        else:
-            return {
-                "status": "error",
-                "error_code": "mode",
-                "message": "Modo de reconexão inválido. Use sessionid, cookies ou password.",
-            }
-
-        acc = db.get(InstagramAccount, account_id)
-        if not acc or acc.status == "deleted":
-            return {
-                "status": "error",
-                "error_code": "auth",
-                "message": "Conta não encontrada.",
-            }
-        acc.session_json = serialize_settings(settings_dict)
-        if new_encrypted_web is not None:
-            acc.encrypted_web_cookies = new_encrypted_web
-        if resolved_user:
-            acc.username = resolved_user
-        if mode_norm == "password" and (password or "").strip():
-            acc.encrypted_password = encrypt_secret(password.strip())
-        acc.status = "active"
-        acc.last_login_at = dt.datetime.utcnow()
-        acc.last_error = None
-        return {
-            "status": "connected",
-            "message": "Sessão reconectada com sucesso.",
-            "username": acc.username,
-        }
-    except InstagramTwoFactorRequired as exc:
-        if getattr(exc, "settings", None) and username:
-            save_pending_2fa(acc.user_id, username, exc.settings)
-        return {
-            "status": "needs_2fa",
-            "message": str(exc),
-            "username": username,
-            "has_totp": bool(encrypted_totp_secret),
-        }
-    except WebCookiesError:
-        return {
-            "status": "error",
-            "error_code": "cookies_invalid",
-            "message": "Cookies inválidos. Cole JSON do Cookie-Editor (sessionid + csrftoken).",
-        }
-    except InstagramAuthError as exc:
-        return {
-            "status": "error",
-            "error_code": "auth",
-            "message": str(exc)[:500],
-        }
 
 
 @router.get("/{account_id}/credentials")
@@ -2404,7 +1577,6 @@ def delete_account(
         raise HTTPException(status_code=404, detail="Conta não encontrada")
     # Soft delete: some do painel/automações, mas preserva logs e gráficos históricos.
     acc.status = "deleted"
-    acc.session_json = None
     acc.encrypted_password = None
     acc.encrypted_totp_secret = None
     acc.login_email = None

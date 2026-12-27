@@ -191,7 +191,7 @@ celery_app.conf.beat_schedule = {
         "task": "celery_app.beat.tick",
         "schedule": schedule(run_every=settings.beat_tick_seconds),
     },
-    # 1× após deploy (Redis NX): reativa Meta/aiograpi needs_login + dispara automações.
+    # 1× após deploy (Redis NX): reativa Meta needs_login + dispara automações.
     "recover-publish-after-phantom-once": {
         "task": "celery_app.tasks.health.recover_publish_after_phantom",
         "schedule": schedule(run_every=60),

@@ -1,10 +1,14 @@
-"""Normalização de strings de proxy para o formato aceito pelo instagrapi."""
+"""Normalização e checagem de proxy (usada nas chamadas da API oficial)."""
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 import socket
+from functools import lru_cache
 from urllib.parse import quote, unquote, urlparse
+
+log = logging.getLogger(__name__)
 
 
 def normalize_proxy(raw: str) -> str:
@@ -202,8 +206,6 @@ def diagnose_proxy(raw: str) -> dict:
     """Testa proxy e retorna status legível (para UI/API)."""
     import requests
 
-    from core.instagram import IPIFY_URL, IP_CHECK_TIMEOUT, _server_public_ip
-
     normalized = normalize_proxy(raw)
     if not normalized:
         return {"ok": False, "ip": None, "error": "Informe host:porta:user:senha", "geo": None}
@@ -263,10 +265,52 @@ def account_proxy_ip(acc) -> str:
     return proxy_host(getattr(acc, "proxy", None) or "")
 
 
-def clean_sessionid(raw: str) -> str:
-    """Limpa sessionid colado do navegador (URL-encoded ou cookie completo)."""
-    sid = unquote(raw.strip())
-    lower = sid.lower()
-    if lower.startswith("sessionid="):
-        sid = sid.split("=", 1)[1].strip()
-    return sid
+IPIFY_URL = "https://api.ipify.org"
+IP_CHECK_TIMEOUT = 8
+
+
+@lru_cache(maxsize=1)
+def _server_public_ip() -> str | None:
+    import requests
+
+    try:
+        resp = requests.get(IPIFY_URL, timeout=IP_CHECK_TIMEOUT)
+        resp.raise_for_status()
+        return resp.text.strip()
+    except Exception as exc:
+        log.warning("Não foi possível obter IP do servidor: %s", exc)
+        return None
+
+
+def get_public_ip(proxy: str | None = None) -> str | None:
+    import requests
+
+    proxies = {"http": proxy, "https": proxy} if proxy else None
+    try:
+        resp = requests.get(IPIFY_URL, proxies=proxies, timeout=IP_CHECK_TIMEOUT)
+        resp.raise_for_status()
+        return resp.text.strip()
+    except Exception as exc:
+        log.warning("Falha ao obter IP público (proxy=%s): %s", bool(proxy), exc)
+        return None
+
+
+def inspect_proxy(proxy: str) -> tuple[bool, str | None]:
+    """Um único round-trip ipify: (ok, ip da proxy)."""
+    if not proxy or not proxy.strip():
+        return False, None
+    proxy_ip = get_public_ip(normalize_proxy(proxy))
+    if not proxy_ip:
+        # Falha no serviço externo de IP não prova vazamento.
+        log.warning("Não foi possível confirmar IP da proxy; seguindo sem marcar vazamento.")
+        return True, None
+    server_ip = _server_public_ip()
+    if server_ip and proxy_ip == server_ip:
+        log.error("Proxy vazou IP do servidor (%s). Bloqueando.", server_ip)
+        return False, proxy_ip
+    return True, proxy_ip
+
+
+def check_proxy(proxy: str) -> bool:
+    ok, _ = inspect_proxy(proxy)
+    return ok

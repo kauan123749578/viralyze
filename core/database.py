@@ -370,8 +370,6 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN logs_cleared_at DATETIME"))
             if "session_version" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN session_version INTEGER DEFAULT 0"))
-            if "allow_instagrapi" not in ucols:
-                conn.execute(text("ALTER TABLE users ADD COLUMN allow_instagrapi BOOLEAN DEFAULT 0"))
             if "billing_blocked" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN billing_blocked BOOLEAN DEFAULT 0"))
             if "plan_id" not in ucols:
@@ -384,14 +382,8 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN signup_fp_hash VARCHAR(64)"))
             if "allow_multi_session" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN allow_multi_session BOOLEAN DEFAULT 0"))
-            if "allow_voice_room" not in ucols:
-                conn.execute(text("ALTER TABLE users ADD COLUMN allow_voice_room BOOLEAN DEFAULT 0"))
             if "is_demo" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN is_demo BOOLEAN DEFAULT 0"))
-            if "backspace_password_enc" not in ucols:
-                conn.execute(text("ALTER TABLE users ADD COLUMN backspace_password_enc TEXT"))
-            if "extension_token_hash" not in ucols:
-                conn.execute(text("ALTER TABLE users ADD COLUMN extension_token_hash VARCHAR(64)"))
             if "email" not in ucols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(255)"))
             if "google_sub" not in ucols:
@@ -440,10 +432,6 @@ def _sqlite_migrate(bind=None) -> None:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN proxy_ip VARCHAR(45)"))
             if "proxy_geo" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN proxy_geo VARCHAR(64)"))
-            if "encrypted_web_cookies" not in acols:
-                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN encrypted_web_cookies TEXT"))
-            if "encrypted_web_browser" not in acols:
-                conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN encrypted_web_browser TEXT"))
             if "user_meta_app_id" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN user_meta_app_id INTEGER"))
             if "followers_count" not in acols:
@@ -758,17 +746,13 @@ def _postgres_migrate(bind=None) -> None:
                 ("anti_farm_prefs_json", "TEXT"),
                 ("logs_cleared_at", "TIMESTAMPTZ"),
                 ("session_version", "INTEGER DEFAULT 0"),
-                ("extension_token_hash", "VARCHAR(64)"),
-                ("allow_instagrapi", "BOOLEAN DEFAULT FALSE"),
                 ("billing_blocked", "BOOLEAN DEFAULT FALSE"),
                 ("plan_id", "VARCHAR(32)"),
                 ("plan_paid_until", "TIMESTAMPTZ"),
                 ("signup_ip", "VARCHAR(64)"),
                 ("signup_fp_hash", "VARCHAR(64)"),
                 ("allow_multi_session", "BOOLEAN DEFAULT FALSE"),
-                ("allow_voice_room", "BOOLEAN DEFAULT FALSE"),
                 ("is_demo", "BOOLEAN DEFAULT FALSE"),
-                ("backspace_password_enc", "TEXT"),
                 ("email", "VARCHAR(255)"),
                 ("google_sub", "VARCHAR(64)"),
                 ("totp_enabled", "BOOLEAN DEFAULT FALSE"),
@@ -847,8 +831,6 @@ def _postgres_migrate(bind=None) -> None:
                 ("last_health_check_at", "TIMESTAMPTZ"),
                 ("proxy_ip", "VARCHAR(45)"),
                 ("proxy_geo", "VARCHAR(64)"),
-                ("encrypted_web_cookies", "TEXT"),
-                ("encrypted_web_browser", "TEXT"),
                 ("user_meta_app_id", "INTEGER"),
                 ("followers_count", "INTEGER"),
                 ("followers_updated_at", "TIMESTAMPTZ"),
@@ -1057,7 +1039,21 @@ def _postgres_migrate(bind=None) -> None:
         _drop_columns_safe(
             conn,
             "instagram_accounts",
-            ["warmup_enabled", "warmup_days", "warmup_started_at"],
+            [
+                "warmup_enabled",
+                "warmup_days",
+                "warmup_started_at",
+                # Só API oficial: sessão Instagrapi / cookies web / extensão removidos.
+                "session_json",
+                "encrypted_web_cookies",
+                "encrypted_web_browser",
+            ],
+        )
+        # Chat (Backspace), extensão Chrome e liberação Instagrapi removidos.
+        _drop_columns_safe(
+            conn,
+            "users",
+            ["allow_instagrapi", "allow_voice_room", "backspace_password_enc", "extension_token_hash"],
         )
 
 def init_db() -> None:

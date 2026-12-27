@@ -1,4 +1,4 @@
 # Pacotes nativos exigidos pelo projeto (ffmpeg para limpeza de metadados;
-# libcurl para curl_cffi / Phantom TLS no worker).
+# curl/libcurl utilitários de sistema).
 [phases.setup]
 aptPkgs = ["ffmpeg", "curl", "libcurl4"]

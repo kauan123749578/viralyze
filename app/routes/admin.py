@@ -866,35 +866,6 @@ def toggle_user_private(
     )
 
 
-@router.post("/users/{user_id}/toggle-instagrapi")
-def toggle_user_instagrapi(
-    user_id: int,
-    db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
-):
-    """Libera/bloqueia API não oficial (Instagrapi) para um usuário. Só o dono."""
-    target = db.get(User, user_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
-    if target.id == admin.id or _is_owner(target):
-        return RedirectResponse(
-            "/admin?error=instagrapi_self",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-    if not _admin_can_see(admin, target):
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
-    target.allow_instagrapi = not bool(getattr(target, "allow_instagrapi", False))
-    if not target.allow_instagrapi:
-        from app.utils.instagrapi_access import revoke_unauthorized_instagrapi_accounts
-
-        revoke_unauthorized_instagrapi_accounts(db, target)
-    db.commit()
-    return RedirectResponse(
-        "/admin?ok=instagrapi",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-
-
 @router.post("/users/{user_id}/toggle-multi-session")
 def toggle_user_multi_session(
     user_id: int,
@@ -916,31 +887,6 @@ def toggle_user_multi_session(
     db.commit()
     return RedirectResponse(
         "/admin?ok=multisession",
-        status_code=status.HTTP_303_SEE_OTHER,
-    )
-
-
-@router.post("/users/{user_id}/toggle-voice-room")
-def toggle_user_voice_room(
-    user_id: int,
-    db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
-):
-    """Libera/revoga Chat (Backspace). Só o dono. Owner sempre tem acesso."""
-    target = db.get(User, user_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
-    if target.id == admin.id or _is_owner(target):
-        return RedirectResponse(
-            "/admin?error=voiceroom_self",
-            status_code=status.HTTP_303_SEE_OTHER,
-        )
-    if not _admin_can_see(admin, target):
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
-    target.allow_voice_room = not bool(getattr(target, "allow_voice_room", False))
-    db.commit()
-    return RedirectResponse(
-        "/admin?ok=voiceroom",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 
@@ -1212,21 +1158,6 @@ def resend_activation_email(
     return RedirectResponse(
         "/admin?ok=activation_resent" if ok else "/admin?error=activation_send_failed",
         status_code=303,
-    )
-
-
-@router.post("/instagrapi/revoke-all")
-def revoke_all_instagrapi(
-    db: Session = Depends(get_db),
-    admin: User = Depends(get_owner_user),
-):
-    """Para todas as sessões Instagrapi de quem não está liberado."""
-    from app.utils.instagrapi_access import revoke_all_unauthorized_instagrapi
-
-    n = revoke_all_unauthorized_instagrapi(db)
-    return RedirectResponse(
-        f"/admin?ok=instagrapi_revoke&n={n}",
-        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 

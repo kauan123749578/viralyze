@@ -12,14 +12,7 @@ from sqlalchemy import or_, select
 from app.security import decrypt_secret
 from celery_app.config import celery_app
 from core.database import session_scope
-from core.instagram import (
-    InstagramAuthError,
-    check_proxy,
-    deserialize_settings,
-    fetch_media_stats,
-    get_ready_client,
-    serialize_settings,
-)
+from app.utils.proxy import check_proxy
 from core.meta_instagram import (
     MetaInstagramError,
     fetch_ig_user_metrics,
@@ -309,58 +302,11 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
             return False
         if account.status in ("banned", "paused", "proxy_down", "needs_login", "expired"):
             return False
-        provider = account.provider or "instagrapi"
+        provider = account.provider or ""
 
-    if provider == "meta":
-        return _sync_one_log_meta(log_id, account_id, media_id)
-
-    with session_scope() as db:
-        account = db.get(InstagramAccount, account_id)
-        if not account:
-            return False
-        if account.status in ("banned", "paused", "proxy_down", "needs_login", "expired"):
-            return False
-        if not account.proxy:
-            return False
-        settings_dict = deserialize_settings(account.session_json)
-        if not settings_dict:
-            return False
-        proxy = account.proxy
-        username = account.username
-        password = decrypt_secret(account.encrypted_password)
-
-    if not check_proxy(proxy):
+    if provider != "meta":
         return False
-
-    try:
-        cl = get_ready_client(
-            settings_dict=settings_dict,
-            proxy=proxy,
-            username=username,
-            password=password,
-        )
-        stats = fetch_media_stats(cl, media_id)
-    except InstagramAuthError:
-        return False
-    except Exception as exc:
-        log.warning("fetch stats %s: %s", media_id, exc)
-        return False
-
-    with session_scope() as db:
-        log_row = db.get(PublishLog, log_id)
-        acc = db.get(InstagramAccount, account_id)
-        if not log_row:
-            return False
-        play = stats.get("play_count")
-        if play is None:
-            return False
-        log_row.play_count = int(play)
-        if stats.get("like_count") is not None:
-            log_row.like_count = stats["like_count"]
-        log_row.insights_fetched_at = dt.datetime.utcnow()
-        if acc:
-            acc.session_json = serialize_settings(cl.get_settings())
-    return True
+    return _sync_one_log_meta(log_id, account_id, media_id)
 
 
 def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:

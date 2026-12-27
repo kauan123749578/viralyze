@@ -24,17 +24,14 @@ from app.config import settings
 from app.routes import (
     account_notes,
     accounts,
-    accounts_profile,
     accounts_comments,
     admin,
     auth,
     authenticator,
     automations,
     billing,
-    chat,
     camuflagem,
     dashboard,
-    extension_api,
     logs,
     meta_apps,
     members,
@@ -386,15 +383,11 @@ def create_app() -> FastAPI:
     app.include_router(logs.router)
     app.include_router(accounts.router)
     app.include_router(accounts.ig_connect_router)
-    app.include_router(accounts_profile.router)
     app.include_router(accounts_comments.router)
     app.include_router(account_notes.router)
-    app.include_router(extension_api.router)
-    app.include_router(extension_api.panel_router)
     app.include_router(meta_apps.router)
     app.include_router(automations.router)
     app.include_router(camuflagem.router)
-    app.include_router(chat.router)
     app.include_router(reels_editor.router)
     app.include_router(profile.router)
     app.include_router(members.router)

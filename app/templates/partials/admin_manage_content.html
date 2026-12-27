@@ -97,9 +97,7 @@
   </div>
   <div class="aum-card aum-stack">
     <h3>Recursos da plataforma</h3>
-    {{ permission('toggle-voice-room', 'messages-square', 'Acesso ao Chat', 'Permite usar o chat da plataforma.', target.allow_voice_room, 'Revogar o acesso ao Chat?' if target.allow_voice_room else 'Liberar o acesso ao Chat?') }}
     {{ permission('toggle-multi-session', 'monitor-check', 'Múltiplas sessões', 'Permite entrar em mais de um dispositivo simultaneamente.', target.allow_multi_session, 'Revogar as múltiplas sessões?' if target.allow_multi_session else 'Liberar múltiplas sessões?') }}
-    {{ permission('toggle-instagrapi', 'plug', 'Acesso Instagrapi', 'Permite conectar contas pelo método Instagrapi.', target.allow_instagrapi, 'Revogar o acesso e desconectar as contas Instagrapi deste usuário?' if target.allow_instagrapi else 'Liberar a conexão pelo método Instagrapi?') }}
   </div>
   {% else %}
   <div class="aum-card"><p>As permissões desta conta são gerenciadas pelo dono da plataforma.</p></div>
