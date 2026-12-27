@@ -242,6 +242,7 @@
     let startX = 0;
     let pulling = false;
     let armed = false;
+    let pullEnabled = false;
     const threshold = 72;
     let hint = document.getElementById("pull-refresh");
     if (!hint) {
@@ -264,14 +265,14 @@
       hint.textContent = dy >= threshold ? "Solte para atualizar" : "Puxe para atualizar";
     }
     scroller.addEventListener("touchstart", (e) => {
-      if (!mobile.matches || e.touches.length !== 1) return;
+      if (!pullEnabled || e.touches.length !== 1) return;
       if (document.querySelector(".mobile-drawer.open")) return;
       startY = e.touches[0].clientY;
       startX = e.touches[0].clientX;
       pulling = scroller.scrollTop <= 0;
       armed = false;
     }, { passive: true });
-    scroller.addEventListener("touchmove", (e) => {
+    function move(e) {
       if (!pulling || !e.touches.length) return;
       const dy = e.touches[0].clientY - startY;
       const dx = e.touches[0].clientX - startX;
@@ -288,7 +289,7 @@
       if (dy > 8) e.preventDefault();
       armed = dy >= threshold;
       show(dy);
-    }, { passive: false });
+    }
     function finish() {
       if (pulling && armed) {
         hint.textContent = "Atualizando…";
@@ -302,6 +303,20 @@
     }
     scroller.addEventListener("touchend", finish);
     scroller.addEventListener("touchcancel", finish);
+    function syncPullToRefresh() {
+      pullEnabled = mobile.matches && !scroller.querySelector("[data-page-automations]");
+      if (pullEnabled) {
+        scroller.addEventListener("touchmove", move, { passive: false });
+      } else {
+        scroller.removeEventListener("touchmove", move);
+        pulling = false;
+        armed = false;
+        hide();
+      }
+    }
+    syncPullToRefresh();
+    mobile.addEventListener("change", syncPullToRefresh);
+    document.addEventListener("ib:page", syncPullToRefresh);
   })();
 
   drawerOpen?.addEventListener("click", () => drawer?.classList.add("open"));

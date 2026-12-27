@@ -2,7 +2,9 @@
 body.premium-app:has(.auto-page[data-page-automations]) .shark-content {
   @apply min-w-0 overflow-x-hidden;
   background: #060608;
+  scroll-behavior: auto;
 }
+body.premium-app:has(.auto-page[data-page-automations]) .ambient-grid { display: none; }
 body.premium-app:has(.auto-page[data-page-automations]) .sidebar {
   background: #09090c;
   border-right: 1px solid #1c1c24;
@@ -25,7 +27,6 @@ body:has(.auto-page[data-page-automations]) .sidebar a[data-nav="/automations"] 
   @apply tabular-nums;
 }
 
-.auto-page .auto-page__stars { opacity: .22; inset: -12px 0 0; }
 .auto-page .auto-hero { @apply items-center; margin-bottom: 22px; }
 .auto-page .auto-hero h2 {
   font-family: inherit;
@@ -119,8 +120,9 @@ body:has(.auto-page[data-page-automations]) .sidebar a[data-nav="/automations"] 
   border-color: var(--auto-border);
   box-shadow: none;
   overflow: visible;
+  transition: none;
 }
-.auto-page .auto-tile:hover { border-color: var(--auto-secondary); transform: none; }
+.auto-page .auto-tile:hover { border-color: var(--auto-secondary); box-shadow: none; transform: none; }
 .auto-page .auto-tile__body { padding: 16px; }
 .auto-page .auto-tile__head { align-items: center; }
 .auto-page .auto-tile__icon {
