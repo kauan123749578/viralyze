@@ -294,6 +294,15 @@ def _page_ctx(db: Session, user, accounts, extra: dict | None = None) -> dict:
     return ctx
 
 
+def _playlist_remaining(automation: Automation) -> int:
+    size = video_count(automation)
+    if automation.status == "completed":
+        return 0
+    if size <= 1 or automation.content_type in ("story", "carousel"):
+        return size
+    return max(0, size - max(0, automation.current_index or 0))
+
+
 def _automation_summary(db: Session, user_id: int, automations) -> dict[str, int]:
     today = brt_now().date()
     start = dt.datetime.combine(today, dt.time.min, tzinfo=BRT)
@@ -309,13 +318,6 @@ def _automation_summary(db: Session, user_id: int, automations) -> dict[str, int
         )
     )
     active = [automation for automation in automations if automation.status == "active"]
-    pending = 0
-    for automation in active:
-        size = video_count(automation)
-        if size <= 1 or automation.content_type in ("story", "carousel"):
-            pending += size
-        else:
-            pending += max(0, size - max(0, automation.current_index or 0))
     statuses = {
         account.id: account.status for automation in automations for account in automation.accounts
     }
@@ -325,7 +327,7 @@ def _automation_summary(db: Session, user_id: int, automations) -> dict[str, int
         "confirmed_today": confirmed or 0,
         "ready_accounts": ready,
         "stopped_accounts": len(statuses) - ready,
-        "pending": pending,
+        "pending": sum(_playlist_remaining(automation) for automation in active),
     }
 
 
@@ -359,6 +361,7 @@ def list_automations(
                 "user": user,
                 "automations": automations,
                 "automation_summary": _automation_summary(db, user.id, automations),
+                "playlist_remaining": _playlist_remaining,
                 "all_accounts": all_accounts,
                 "intervals": ALLOWED_INTERVALS,
                 "meta_min_interval": META_MIN_INTERVAL,

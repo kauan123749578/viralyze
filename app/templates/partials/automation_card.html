@@ -75,6 +75,8 @@
       {% if playlist_total %}
       <div class="auto-tile__playlist">
         <span><i data-lucide="list-video"></i> {% if a.content_type == 'carousel' %}{{ playlist_total }} {{ 'mídia' if playlist_total == 1 else 'mídias' }} no carrossel{% else %}{{ playlist_total }} {{ 'item' if playlist_total == 1 else 'itens' }} na playlist{% endif %}</span>
+        {% set remaining = playlist_remaining(a) %}
+        <span>{{ remaining }} {{ 'item restante' if remaining == 1 else 'itens restantes' }} no ciclo</span>
         {% if a.status == 'active' and playlist_total > 1 and playlist_next <= playlist_total and a.content_type == 'reel' %}
         <strong>Próximo da lista · {{ playlist_next }} de {{ playlist_total }}</strong>
         {% endif %}

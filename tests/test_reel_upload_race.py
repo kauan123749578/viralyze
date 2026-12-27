@@ -153,8 +153,13 @@ def test_unlimited_user_can_create_and_finish_reel_draft_without_instagram_accou
     storage = LocalStorage(str(tmp_path))
     monkeypatch.setattr(automations_routes, "get_storage", lambda: storage)
     monkeypatch.setitem(app.dependency_overrides, automations_routes.get_current_user, lambda: user)
+    monkeypatch.setitem(app.dependency_overrides, automations_routes.get_effective_user, lambda: user)
     with TestClient(app) as client:
         headers = {"X-CSRF-Token": _csrf(client)}
+        empty = client.get("/automations")
+        assert empty.status_code == 200
+        assert "Nenhuma automação ativa no momento" in empty.text
+        assert 'href="/automations/new/calendar"' in empty.text
         draft = client.post(
             "/automations/new/reel-draft",
             data={"name": "Reels sem conta", "schedule_mode": "now"},
@@ -172,3 +177,9 @@ def test_unlimited_user_can_create_and_finish_reel_draft_without_instagram_accou
         finish = client.post(f"/automations/{auto_id}/upload-finish", headers=headers)
         assert finish.status_code == 200, finish.text
         assert finish.json()["redirect"] == "/automations?ok=draft&n=1"
+        listing = client.get(finish.json()["redirect"])
+        assert listing.status_code == 200
+        assert "Nenhuma automação ativa no momento" not in listing.text
+        assert "1 item restante no ciclo" in listing.text
+        assert f"/automations/{auto_id}/resume" in listing.text
+        assert f"/automations/{auto_id}/edit" in listing.text

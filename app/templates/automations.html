@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}ZayonFlow | Automações{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/automations.css?v=4" />
+<link rel="stylesheet" href="/static/automations.css?v=5" />
 {% endblock %}
 {% block content %}
 <div class="auto-page" data-page-automations="1">
@@ -59,7 +59,7 @@
 </div>
 {% endif %}
 
-{% if request.query_params.get('ok') and request.query_params.get('ok') != 'calendar' and request.query_params.get('ok') != 'duplicated' and request.query_params.get('ok') != 'draft' %}
+{% if request.query_params.get('ok') and request.query_params.get('ok') not in ('calendar', 'duplicated', 'draft', 'videos_added') %}
 <div class="alert alert-ok">
   Automação criada
   {% if request.query_params.get('n') %}com <strong>{{ request.query_params.get('n') }}</strong> vídeo(s) na playlist{% endif %}!
@@ -84,30 +84,40 @@
 {% include "partials/automation_summary.html" %}
 
 {% if automations %}
-<div class="auto-list">
+<section class="auto-list" aria-label="Rotinas cadastradas">
   {% for a in automations %}
   {% include "partials/automation_card.html" %}
   {% endfor %}
-</div>
+</section>
 {% else %}
-<div class="auto-empty-panel">
+<section class="auto-empty-panel" aria-labelledby="auto-empty-title">
   <div class="auto-empty-panel__icon" aria-hidden="true"><i data-lucide="workflow"></i></div>
-  <h3>Nenhuma automação ainda</h3>
-  <p class="muted">Crie uma rotina de Reels ou agende Stories — escolha contas, vídeos e intervalo.</p>
+  <h3 id="auto-empty-title">Nenhuma automação ativa no momento</h3>
+  <p class="muted">Crie uma rotina de Reels ou agende Stories para suas contas do Instagram. Defina dias, horários e intervalos ideais.</p>
   <div class="auto-empty-panel__actions">
     <a href="/automations/new" class="btn btn-primary auto-hero__primary" data-nav="/automations/new">
       <i data-lucide="plus"></i> Nova automação
     </a>
-    <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story">Agendar Story</a>
+    <a href="/automations/new/story" class="btn auto-hero__btn" data-nav="/automations/new/story"><i data-lucide="clock-3" aria-hidden="true"></i> Agendar Story</a>
   </div>
-</div>
+  <nav class="auto-onboarding" aria-label="Primeiros passos">
+    {% for url, icon, title, detail in [
+      ('/accounts', 'share-2', 'Conecte suas contas', 'Adicione seus perfis do Instagram'),
+      ('/automations/new', 'workflow', 'Crie regras de automação', 'Configure mídia, intervalos e horários'),
+      ('/automations/new/calendar', 'calendar-days', 'Acompanhe no calendário', 'Configure os dias do agendamento')
+    ] %}
+    <a href="{{ url }}" data-nav="{{ url }}">
+      <span class="auto-onboarding__icon"><i data-lucide="{{ icon }}" aria-hidden="true"></i></span>
+      <span><strong>{{ title }}</strong><small>{{ detail }}</small></span>
+    </a>
+    {% endfor %}
+  </nav>
+</section>
 {% endif %}
 
 <footer class="auto-operation" aria-label="Estado do agendamento">
-  <span>ZayonFlow</span>
-  <span><span class="auto-operation__dot{% if automation_summary.active %} is-active{% endif %}" aria-hidden="true"></span>
-    {{ "Agendamento ativo" if automation_summary.active else "Sem automações ativas" }}
-  </span>
+  <span>ZayonFlow • {% if automation_summary.active == 1 %}1 automação ativa{% elif automation_summary.active %}{{ automation_summary.active }} automações ativas{% else %}Sem automações ativas{% endif %}</span>
+  <span>v2.4.0 • Status do sistema: Online</span>
 </footer>
 </div>
 {% endblock %}
