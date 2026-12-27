@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=95" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=96" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -123,7 +123,7 @@
       {% if dash_lazy %}
       <div class="og-empty">Carregando atividade…</div>
       {% elif recent_activity %}
-      <ul class="og-timeline ib2-live-feed">
+      <ul class="og-timeline ib2-live-feed" tabindex="0" aria-label="Atividade recente de Reels">
         {% for log in recent_activity[:8] %}
         <li class="og-timeline-item">
           <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">

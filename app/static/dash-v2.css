@@ -506,7 +506,7 @@ body:has(.ib2) #privacy-blur-btn {
 
 .ib2-reels-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 18px;
   margin-top: 2px;
@@ -685,13 +685,23 @@ body:has(.ib2) #privacy-blur-btn {
   max-height: none;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #3c3c45 transparent;
+  scrollbar-gutter: stable;
 }
-.ib2-live-feed::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+.ib2-live-feed .og-timeline-item {
+  padding-block: 7px;
+}
+.ib2-live-feed:focus-visible {
+  outline: 1px solid #a1a1aa;
+  outline-offset: -1px;
+}
+@media (min-width: 1101px) {
+  .ib2 > :is(.ib2-reels-main, .ib2-bottom) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+  .ib2-reels-chart { grid-column: span 2; }
 }
 
 @media (max-width: 1280px) {
@@ -717,7 +727,6 @@ body:has(.ib2) #privacy-blur-btn {
     max-height: 260px;
   }
   .ib2-kpi { grid-template-columns: 1fr; }
-  .ib2-reels-main { grid-template-columns: 1fr; }
   .ib2-reels-live { min-height: 320px; }
   .ib2-kpi__accounts {
     font-size: 10px;
