@@ -2319,11 +2319,11 @@
       const name = item.username ? "@" + item.username : (item.display_name || "?");
       const initial = (item.username || item.display_name || "?")[0].toUpperCase();
       const avatar = item.avatar_url
-        ? `<img src="${escapeHtml(item.avatar_url)}" alt="" loading="lazy">`
-        : escapeHtml(initial);
+        ? `<img src="${escapeHtml(item.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+        : "";
       const count = Number(item.posts_today).toLocaleString("pt-BR");
       html += `<li class="dash-rank-row" data-position="${position}">
-        <span class="dash-rank-position">${position}</span><span class="dash-rank-avatar">${avatar}</span>
+        <span class="dash-rank-position">${position}</span><span class="dash-rank-avatar">${escapeHtml(initial)}${avatar}</span>
         <strong>${escapeHtml(name)}</strong><span>${count} ${Number(item.posts_today) === 1 ? "Reel" : "Reels"}</span>
       </li>`;
     });
@@ -2399,6 +2399,10 @@
       if (!listMount.isConnected) return;
       const players = (data.top_players || []).filter((player) => !player.is_demo);
       listMount.innerHTML = renderRankListHtml(players.slice(0, 3));
+      listMount.querySelectorAll(".dash-rank-avatar img").forEach((image) => {
+        if (image.complete && !image.naturalWidth) image.remove();
+        else image.addEventListener("error", () => image.remove(), { once: true });
+      });
       if (modalMount) {
         modalMount.innerHTML = renderRankModalHtml(players, data.my_rank);
       }

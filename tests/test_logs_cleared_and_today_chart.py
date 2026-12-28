@@ -96,9 +96,11 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         other = User(username="dash_redesign_other", password_hash="unused", plan_id="pro", is_demo=True)
         db.add_all((user, other))
         db.flush()
-        own = InstagramAccount(user_id=user.id, username="dash_owned")
+        own = InstagramAccount(user_id=user.id, username="dash_owned", status="expired",
+                               profile_pic_url="https://example.test/rank-avatar.jpg")
+        removed = InstagramAccount(user_id=user.id, username="dash_removed", status="deleted")
         foreign = InstagramAccount(user_id=other.id, username="dash_foreign")
-        db.add_all((own, foreign))
+        db.add_all((own, removed, foreign))
         db.flush()
         created = dash._utc_naive(dash._brt_day_bounds(dash.brt_now().date())[0])
         db.add_all([
@@ -130,11 +132,15 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         assert 'data-value="123"' in panel.text
         assert 'data-value="999"' not in panel.text
         assert 'dash_foreign' not in panel.text
+        assert 'dash_removed' not in panel.text
+        assert re.search(r'Contas conectadas</span>\s*<strong[^>]*>0</strong>', panel.text)
+        assert "Total de 1 conta" in panel.text
         assert '<circle' not in panel.text
         assert re.search(r'data-dash-mount="kpi".*?>17</strong>', panel.text, re.S)
         assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong>1</strong>', panel.text)
         ranking = client.get("/api/dashboard/rank").json()["top_players"]
         assert next(row for row in ranking if row["username"] == "dash_redesign")["posts_today"] == 1
+        assert next(row for row in ranking if row["username"] == "dash_redesign")["avatar_url"] == "https://example.test/rank-avatar.jpg"
         assert not any(row["is_demo"] for row in ranking)
         assert not any("@" in row["display_name"] for row in ranking)
 

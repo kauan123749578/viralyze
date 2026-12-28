@@ -17,12 +17,12 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
-from sqlalchemy import desc, func, select, text
+from sqlalchemy import case, desc, func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, load_only, selectinload
 
 from app.deps import get_current_user, maybe_current_user, maybe_effective_user
-from app.media_access import signed_media_path
+from app.media_access import signed_media_path, signed_media_url
 from app.templating import templates
 from app.config import settings
 from app.utils.charts import attach_area_paths, attach_chart_paths
@@ -937,6 +937,9 @@ def _top_platform_players(
             User.display_name,
             User.avatar_key,
             User.is_demo,
+            func.max(case(
+                (InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES), InstagramAccount.profile_pic_url),
+            )).label("instagram_avatar"),
             func.count(PublishLog.id).label("post_count"),
             func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
         )
@@ -963,7 +966,7 @@ def _top_platform_players(
             "user_id": r.id,
             "username": r.username,
             "display_name": (r.display_name or r.username),
-            "avatar_url": signed_media_path(r.avatar_key) if r.avatar_key else None,
+            "avatar_url": signed_media_url(r.avatar_key) or signed_media_url(r.instagram_avatar),
             "post_count": int(r.post_count),
             "view_count": int(r.view_count or 0),
             "tier": _rank_tier(int(r.post_count)),
@@ -1237,7 +1240,10 @@ def _dashboard_context(
     _dashboard_statement_timeout(db, statement_timeout_ms)
     accounts = db.scalars(
         select(InstagramAccount)
-        .where(InstagramAccount.user_id == user.id)
+        .where(
+            InstagramAccount.user_id == user.id,
+            InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+        )
         .options(load_only(InstagramAccount.id, InstagramAccount.status))
     ).all()
     account_ids = [account.id for account in accounts]
@@ -1246,6 +1252,7 @@ def _dashboard_context(
     return {
         "chart_days": chart_days,
         "accounts_count": len(accounts),
+        "connected_accounts_count": account_status["active"],
         "account_status": account_status,
         "reel_status": reel_status,
         "recent_activity": recent_activity,

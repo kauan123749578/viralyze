@@ -1,7 +1,7 @@
 {% if card == 'kpi' %}
   {% set comparison = 'vs. dia anterior' if chart_days in (0, 1) else 'vs. período anterior' %}
   {% for title, icon, value, growth, note in [
-    ('Contas no painel', 'instagram', accounts_count, none, 'Contas conectadas'),
+    ('Contas conectadas', 'instagram', connected_accounts_count|default(0), none, 'Contas ativas no Instagram'),
     ('Curtidas', 'heart', R.likes_total, R.likes_growth|default(none), 'Nos Reels do período · acumuladas'),
     ('Reels publicados', 'zap', R.reels_published, R.reels_growth, 'Publicações concluídas'),
     ('Novos seguidores', 'users', none, none, 'Histórico indisponível')
