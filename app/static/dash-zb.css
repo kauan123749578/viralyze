@@ -25,7 +25,9 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
   /* a borda é o fundo aparecendo no 1px entre o feixe e o miolo (::after) */
   background: var(--zb-edge);
   clip-path: inset(0 round 14px);
-  overflow: visible;
+  /* corta o quadrado do feixe sem que ele estique a rolagem da página */
+  overflow: clip;
+  overflow-clip-margin: 1px;
   box-shadow: none;
   transition: transform 0.2s ease;
 }
