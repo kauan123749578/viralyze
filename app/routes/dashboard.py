@@ -925,7 +925,6 @@ def _top_platform_players(
     viewer: User | None = None,
     *,
     limit: int = 50,
-    demo: bool = False,
 ) -> list[dict]:
     """Top usuários da plataforma por publicações no período.
 
@@ -946,7 +945,7 @@ def _top_platform_players(
         .where(
             PublishLog.status == "success",
             PublishLog.content_type == "reel",
-            User.is_demo.is_(True) if demo else User.is_demo.is_not(True),
+            User.is_demo.is_not(True),
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
         )
@@ -981,18 +980,17 @@ def _cached_top_platform_players(
     viewer: User | None = None,
     *,
     limit: int = 50,
-    demo: bool = False,
 ) -> list[dict]:
     viewer_key = (
         viewer.id if viewer else None,
         _rank_sees_private_users(viewer),
     )
-    key = (start.isoformat(), end.isoformat(), viewer_key, limit, demo)
+    key = (start.isoformat(), end.isoformat(), viewer_key, limit)
     now = time.time()
     hit = _RANK_CACHE.get(key)
     if hit and now - hit[0] < _RANK_CACHE_TTL:
         return hit[1]
-    data = _top_platform_players(db, start, end, viewer=viewer, limit=limit, demo=demo)
+    data = _top_platform_players(db, start, end, viewer=viewer, limit=limit)
     _RANK_CACHE[key] = (now, data)
     if len(_RANK_CACHE) > 48:
         _RANK_CACHE.clear()
@@ -1084,7 +1082,6 @@ def _top_platform_players_today(db: Session, day: dt.date, viewer: User | None =
     """Top da plataforma só no dia (BRT)."""
     start, end = _brt_day_bounds(day)
     items = _cached_top_platform_players(db, start, end, viewer=viewer, limit=50)
-    items = items + _cached_top_platform_players(db, start, end, viewer=viewer, limit=50, demo=True)
     return [{**item, "posts_today": item["post_count"]} for item in items]
 
 
@@ -1101,8 +1098,8 @@ def api_dashboard_rank(
     return {
         "top_players": [
             {
-                "display_name": p["display_name"],
-                "username": p["username"],
+                "display_name": p["display_name"] if "@" not in p["display_name"] else f'Usuário #{p["user_id"]}',
+                "username": p["username"] if "@" not in p["username"] else None,
                 "avatar_url": p.get("avatar_url"),
                 "tier": p["tier"],
                 "is_demo": p["is_demo"],

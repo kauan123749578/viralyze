@@ -2397,15 +2397,10 @@
       if (!res.ok) throw new Error("fail");
       const data = await res.json();
       if (!listMount.isConnected) return;
-      const players = data.top_players || [];
-      const real = players.filter((player) => !player.is_demo);
-      const demo = players.filter((player) => player.is_demo);
-      const demoSection = demo.length
-        ? '<details class="dash-rank-demo"><summary>Ranking de demonstração</summary>' + renderRankListHtml(demo) + '</details>'
-        : "";
-      listMount.innerHTML = renderRankListHtml(real) + demoSection;
+      const players = (data.top_players || []).filter((player) => !player.is_demo);
+      listMount.innerHTML = renderRankListHtml(players.slice(0, 3));
       if (modalMount) {
-        modalMount.innerHTML = renderRankModalHtml(real, data.my_rank) + demoSection;
+        modalMount.innerHTML = renderRankModalHtml(players, data.my_rank);
       }
       try { if (window.lucide) lucide.createIcons(); } catch (_) {}
     } catch (_) {

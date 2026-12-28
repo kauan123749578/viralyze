@@ -91,8 +91,9 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
 def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
     init_db()
     with SessionLocal() as db:
-        user = User(username="dash_redesign", password_hash=hash_password("pytest-pass"), plan_id="pro")
-        other = User(username="dash_redesign_other", password_hash="unused", plan_id="pro")
+        user = User(username="dash_redesign", display_name="private@example.test",
+                    password_hash=hash_password("pytest-pass"), plan_id="pro")
+        other = User(username="dash_redesign_other", password_hash="unused", plan_id="pro", is_demo=True)
         db.add_all((user, other))
         db.flush()
         own = InstagramAccount(user_id=user.id, username="dash_owned")
@@ -134,6 +135,8 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong>1</strong>', panel.text)
         ranking = client.get("/api/dashboard/rank").json()["top_players"]
         assert next(row for row in ranking if row["username"] == "dash_redesign")["posts_today"] == 1
+        assert not any(row["is_demo"] for row in ranking)
+        assert not any("@" in row["display_name"] for row in ranking)
 
 
 @pytest.mark.parametrize("every", [1, 2, 3, 4])
