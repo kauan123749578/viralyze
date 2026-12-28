@@ -60,22 +60,28 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
 }
 
 /* ---------- KPIs: rótulo em caixa alta + ícone quadrado à direita ---------- */
+/* Medidas copiadas da ZayonBot (.vz-kpi): grade cabeçalho / número / rodapé com chip. */
+.dash-redesign { container-type: inline-size; container-name: zb-dash; }
 .dash-redesign .ib2-kpi { gap: 14px; }
 .dash-redesign .ib2-kpi__card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(44px, auto) auto;
+  justify-items: stretch;
+  align-content: start;
+  gap: 8px;
   min-height: 0;
-  padding: 15px 18px 16px !important;
+  padding: 16px 16px !important;
+  overflow: hidden;
 }
+.dash-redesign .dash-kpi-copy { display: contents; }
 .dash-redesign .ib2-kpi__card:hover { transform: translateY(-1px); }
-.dash-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.dash-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .dash-redesign .ib2-kpi__label {
   min-width: 0;
   overflow: hidden;
   color: var(--zb-txt-2);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-overflow: ellipsis;
@@ -93,28 +99,50 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
   color: #e4e4e7;
 }
 .dash-redesign .dash-card-icon svg { width: 16px; height: 16px; stroke-width: 1.9; }
-.dash-redesign .dash-kpi-copy { gap: 10px; }
 .dash-redesign .ib2-kpi__value {
+  display: block;
+  align-self: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: #fff;
-  font-size: clamp(1.6rem, 2.4vw, 2.3rem);
+  font-size: clamp(1.2rem, 1.35cqi + 0.55rem, 2.35rem);
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-variant-numeric: lining-nums tabular-nums;
 }
-.dash-redesign .ib2-kpi__hint { gap: 8px; margin: 0; color: var(--zb-txt-2); font-size: 11.5px; }
+.dash-redesign .ib2-kpi__hint {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  min-width: 0;
+  margin: 0;
+  color: var(--zb-txt-2);
+  font-size: 11px;
+}
+.dash-kpi-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash-redesign .dash-growth {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
+  gap: 4px;
   padding: 3px 9px;
   border: 1px solid var(--zb-line);
   border-radius: 999px;
-  font-size: 11px;
+  color: var(--zb-txt-2);
+  font-size: 10.5px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
+.dash-redesign .dash-growth--none { color: var(--zb-txt-3); }
 .dash-redesign .dash-growth.is-up { color: var(--zb-green-hi); background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.32); }
 .dash-redesign .dash-growth.is-down { color: #f87171; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); }
-
+@container zb-dash (max-width: 900px) { .dash-redesign .ib2-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* ---------- Títulos dos cards (ícone quadrado 40px, título 17px) ---------- */
 .dash-redesign .dash-section-head { flex-direction: row; align-items: center; gap: 12px; margin: 0 0 14px; }
 .dash-redesign .dash-section-head .dash-card-icon { flex-basis: 40px; width: 40px; height: 40px; border-radius: 12px; }
@@ -141,7 +169,7 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
 .dash-redesign .ib2-reels-chart { display: flex; flex-direction: column; justify-content: center; }
 .dash-redesign .ib2-reels-chart .dash-section-head { margin-bottom: 2px; padding-right: 0; }
 .dash-redesign .ib2-reels-chart .og-card-sub { font-size: 12.5px; color: var(--zb-txt-2); }
-.dash-redesign .ib2-chart-plot { --ib2-plot-height: clamp(210px, calc(100vh - 660px), 440px); }
+.dash-redesign .ib2-chart-plot { --ib2-plot-height: clamp(245px, calc(100vh - 615px), 533px); }
 .dash-redesign .dash-chart-select {
   top: 18px;
   right: 20px;

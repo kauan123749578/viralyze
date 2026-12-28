@@ -18,8 +18,12 @@
         {% if dash_lazy %}Carregando…
         {% elif growth is not none %}
           <span class="dash-growth{% if growth > 0 %} is-up{% elif growth < 0 %} is-down{% endif %}">{{ '↗ +' if growth > 0 else ('↘ ' if growth < 0 else '') }}{{ growth|string|replace('.', ',') }}%</span>
-          {{ comparison }}
-        {% else %}{{ note }}{% endif %}
+          <span class="dash-kpi-note">{{ comparison }}</span>
+        {% else %}
+          {# chip neutro como na ZayonBot: o rodapé tem sempre a mesma altura #}
+          <span class="dash-growth dash-growth--none" aria-hidden="true">—</span>
+          <span class="dash-kpi-note">{{ note }}</span>
+        {% endif %}
       </span>
     </div>
   </article>

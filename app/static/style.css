@@ -4763,3 +4763,28 @@ body.is-view-as .main-wrap { height: 100%; max-height: 100%; }
 body.app-body :not(code, pre, kbd, samp, svg, svg *, [class*="mono"], .vz-greeting, .vz-greeting *, .vz-greeting-date, [class*="brand"], [class*="brand"] *) {
   font-family: var(--font);
 }
+
+/* Feixe prata girando na borda da sidebar (igual à ZayonBot e aos cards da dash) */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--sb-beam, 0deg),
+    transparent 0%, transparent 80%,
+    rgba(255, 255, 255, 0.02) 84%, rgba(255, 255, 255, 0.6) 90%,
+    rgba(210, 210, 218, 0.35) 93%, transparent 97%, transparent 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.75;
+  animation: sb-beam 12s linear infinite;
+}
+@property --sb-beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes sb-beam { to { --sb-beam: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .sidebar::before { animation: none; opacity: 0.35; } }
