@@ -75,7 +75,7 @@ a:hover { color: var(--primary-hover); }
 /* ===== SIDEBAR — colapsada, expande no HOVER ===== */
 .sidebar {
   width: var(--sidebar-w);
-  background: #060608;
+  background: #050505;
   border-right: 1px solid #1c1c24;
   font-family: Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
