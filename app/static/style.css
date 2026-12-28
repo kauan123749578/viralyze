@@ -506,7 +506,7 @@ a:hover { color: var(--primary-hover); }
 .topbar-greeting { line-height: 1.2; }
 .topbar--dash .vz-greeting {
   margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: clamp(1.05rem, 1.7vw, 1.3rem);
   font-weight: 700;
   line-height: 1.2;
@@ -4764,27 +4764,20 @@ body.app-body :not(code, pre, kbd, samp, svg, svg *, [class*="mono"], .vz-greeti
   font-family: var(--font);
 }
 
-/* Feixe prata girando na borda da sidebar (igual à ZayonBot e aos cards da dash) */
+/* Listra prata descendo só pela linha da borda direita da sidebar */
 .sidebar::before {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: 3;
-  padding: 1px;
+  width: 1px;
   pointer-events: none;
-  background: conic-gradient(
-    from var(--sb-beam, 0deg),
-    transparent 0%, transparent 80%,
-    rgba(255, 255, 255, 0.02) 84%, rgba(255, 255, 255, 0.6) 90%,
-    rgba(210, 210, 218, 0.35) 93%, transparent 97%, transparent 100%
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.75;
-  animation: sb-beam 12s linear infinite;
+  background: linear-gradient(to bottom, transparent 0%, rgba(210, 210, 218, 0.35) 30%, rgba(255, 255, 255, 0.85) 50%, rgba(210, 210, 218, 0.35) 70%, transparent 100%) no-repeat;
+  background-size: 100% 22%;
+  animation: sb-line 6s linear infinite;
+  transform: translateZ(0);
 }
-@property --sb-beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes sb-beam { to { --sb-beam: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .sidebar::before { animation: none; opacity: 0.35; } }
+@keyframes sb-line { from { background-position: 0 -30%; } to { background-position: 0 130%; } }
+@media (prefers-reduced-motion: reduce) { .sidebar::before { animation: none; background-position: 0 50%; opacity: 0.5; } }

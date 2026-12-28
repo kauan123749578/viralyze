@@ -2,6 +2,13 @@
 {% set y_ticks = R.chart_y_ticks if R.chart_y_ticks is defined and R.chart_y_ticks else [chart_max, (chart_max * 3) // 4, chart_max // 2, chart_max // 4, 0] %}
 {% set grid_y = R.chart_grid_y|default([18, 63, 108, 153, 198]) %}
 {% if R.chart_line_path %}
+{# Dados para o desenho estilo ZayonBot (static/dash-chart.js) #}
+<script type="application/json" data-zb-chart>{{ {
+  'metric': R.metric_label|default('Média por hora (7 h)' if R.period_key in ('today', 'yesterday') else 'Reels publicados'),
+  'points': R.chart|map(attribute='label')|list,
+  'tips': R.chart|map(attribute='tip', default='')|list,
+  'values': R.chart|map(attribute='pace' if R.chart and R.chart[0].pace is defined else 'reels')|list,
+}|tojson }}</script>
 <div class="ib2-chart-plot">
   <div class="ib2-chart-y" aria-hidden="true">
     {% for tick in y_ticks %}

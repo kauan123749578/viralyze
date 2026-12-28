@@ -3,7 +3,11 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=102" />
-<link rel="stylesheet" href="/static/dash-zb.css?v=7" />
+<link rel="stylesheet" href="/static/dash-zb.css?v=8" />
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/dash-chart.js?v=1" defer></script>
 {% endblock %}
 
 {% block topbar_left %}
@@ -76,7 +80,7 @@
     <article class="og-glass-card dash-rank" id="rankCard">
       <div class="dash-rank-head">
         {{ card_head('Top Usuários', 'Usuários com mais Reels hoje', 'crown') }}
-        <button type="button" class="og-link dash-rank-link" id="rankEyeBtn">Ver ranking &rarr;</button>
+        <button type="button" class="dash-rank-eye" id="rankEyeBtn" title="Ver ranking" aria-label="Ver ranking" aria-haspopup="dialog"><i data-lucide="eye"></i></button>
       </div>
       <div id="rank-list-mount" aria-label="Ranking de hoje">
         <p class="og-empty">Carregando ranking&hellip;</p>
