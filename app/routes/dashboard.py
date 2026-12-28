@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import logging
 from functools import lru_cache
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from redis import Redis
 from redis.backoff import NoBackoff
@@ -59,7 +59,7 @@ _AUTOMATION_DASH_COLS = (
     Automation.video_original_name,
 )
 _RANK_CACHE: dict[tuple, tuple[float, list[dict]]] = {}
-_RANK_CACHE_TTL = 120.0
+_RANK_CACHE_TTL = 30.0
 _PROFILE_PIC_ENQUEUE_AT: dict[int, float] = {}
 _PROFILE_PIC_ENQUEUE_COOLDOWN = 90.0
 
@@ -537,17 +537,24 @@ def _dashboard_status_counts(db: Session, user_id: int, accounts: list[Instagram
     ids = [account.id for account in accounts]
     reel_status = {"success": 0, "scheduled": 0, "processing": _processing_reels(ids, user_id), "failed": 0}
     if ids:
-        start, end = map(_utc_naive, _brt_day_bounds(today))
-        reel_status.update(dict(db.execute(
-            select(PublishLog.status, func.count()).where(
+        day_start, day_end = _brt_day_bounds(today)
+        start, end = map(_utc_naive, (day_start, day_end))
+        # Publicados = mesma contagem do ranking (Reels confirmados pela Meta, sem repetir).
+        reel_status["success"] = db.scalar(
+            select(_reel_post_count())
+            .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
+            .where(PublishLog.account_id.in_(ids), *_rank_reel_filters(day_start, day_end))
+        ) or 0
+        reel_status["failed"] = db.scalar(
+            select(func.count()).where(
                 PublishLog.account_id.in_(ids),
                 dashboard_real_publication(),
                 PublishLog.content_type == "reel",
-                PublishLog.status.in_(("success", "failed")),
+                PublishLog.status == "failed",
                 PublishLog.created_at >= start,
                 PublishLog.created_at < end,
-            ).group_by(PublishLog.status)
-        ).all()))
+            )
+        ) or 0
         reel_status["scheduled"] = db.scalar(
             select(func.count()).select_from(Automation).join(
                 automation_accounts, automation_accounts.c.automation_id == Automation.id
@@ -927,6 +934,7 @@ def _rank_sees_private_users(viewer: User | None) -> bool:
 
 
 def _rank_reel_filters(start: dt.datetime, end: dt.datetime):
+    # Só Reels que a Meta confirmou (ID numérico). Também é a regra do card "Publicados".
     return (
         InstagramAccount.provider == "meta",
         PublishLog.status == "success",
@@ -935,6 +943,11 @@ def _rank_reel_filters(start: dt.datetime, end: dt.datetime):
         PublishLog.created_at >= _utc_naive(start),
         PublishLog.created_at < _utc_naive(end),
     )
+
+
+def _reel_post_count():
+    """Reels únicos: o mesmo post registrado duas vezes conta uma vez."""
+    return func.count(PublishLog.media_id.distinct())
 
 
 def _top_platform_players(
@@ -949,13 +962,12 @@ def _top_platform_players(
 
     Usuários Meu (owner_private) só ficam ocultos no rank para quem não é Owner nem Meu.
     """
-    post_count = func.count(PublishLog.media_id.distinct())
+    post_count = _reel_post_count()
     query = (
         select(
             User.id,
             User.username,
             User.display_name,
-            User.avatar_key,
             User.is_demo,
             post_count.label("post_count"),
             func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
@@ -971,7 +983,7 @@ def _top_platform_players(
         query = query.where(User.owner_private.isnot(True))
     rows = db.execute(
         query
-        .group_by(User.id, User.username, User.display_name, User.avatar_key, User.is_demo)
+        .group_by(User.id, User.username, User.display_name, User.is_demo)
         .order_by(desc(post_count), User.id)
         .limit(max(1, min(int(limit or 50), 100)))
     ).all()
@@ -980,7 +992,6 @@ def _top_platform_players(
             "user_id": r.id,
             "username": r.username,
             "display_name": (r.display_name or r.username),
-            "avatar_url": signed_media_path(r.avatar_key) if r.avatar_key else None,
             "post_count": int(r.post_count),
             "view_count": int(r.view_count or 0),
             "tier": _rank_tier(int(r.post_count)),
@@ -1037,7 +1048,7 @@ def _viewer_rank_entry(
     if viewer.is_demo:
         return None
     my_count = db.scalar(
-        select(func.count(PublishLog.media_id.distinct()))
+        select(_reel_post_count())
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
@@ -1069,7 +1080,7 @@ def _viewer_rank_entry(
             .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
             .where(*better_filters)
             .group_by(User.id)
-            .having(func.count(PublishLog.media_id.distinct()) > my_count)
+            .having(_reel_post_count() > my_count)
             .subquery()
         )
     )
@@ -1093,22 +1104,54 @@ def _top_platform_players_today(db: Session, day: dt.date, viewer: User | None =
     return [{**item, "posts_today": item["post_count"]} for item in items]
 
 
+def _rank_public_name(name: str | None) -> str | None:
+    """Login por e-mail: mostra só a parte antes do @ (nunca o e-mail inteiro)."""
+    name = (name or "").strip()
+    return name.split("@", 1)[0] or None if "@" in name else (name or None)
+
+
 @router.get("/api/dashboard/rank")
 def api_dashboard_rank(
+    response: Response,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """Ranking diário fora do GET / — evita travar o login no dashboard."""
     today = brt_now().date()
     top_players = _top_platform_players_today(db, today, viewer=user)
+    response.headers["Cache-Control"] = "private, no-store"
+    # Ranking scores are cached, but profile photos can change independently.
+    avatars = {
+        user_id: signed_media_path(key)
+        for user_id, key in db.execute(
+            select(User.id, User.avatar_key).where(
+                User.id.in_([player["user_id"] for player in top_players]),
+                User.avatar_key.is_not(None),
+                User.avatar_key != "",
+            )
+        )
+    } if top_players else {}
+    # Sem foto na ZayonFlow: usa a foto do Instagram conectado (Graph profile_picture_url).
+    missing = [p["user_id"] for p in top_players if p["user_id"] not in avatars]
+    if missing:
+        for user_id, pic in db.execute(
+            select(InstagramAccount.user_id, InstagramAccount.profile_pic_url)
+            .where(
+                InstagramAccount.user_id.in_(missing),
+                dashboard_real_account(),
+                InstagramAccount.profile_pic_url.like("https://%"),
+            )
+            .order_by(InstagramAccount.user_id, InstagramAccount.id)
+        ):
+            avatars.setdefault(user_id, pic)
     today_start, today_end = _brt_day_bounds(today)
     my_rank = _viewer_rank_entry(db, today_start, today_end, user)
     return {
         "top_players": [
             {
-                "display_name": p["display_name"] if "@" not in p["display_name"] else f'Usuário #{p["user_id"]}',
-                "username": p["username"] if "@" not in p["username"] else None,
-                "avatar_url": p.get("avatar_url"),
+                "display_name": _rank_public_name(p["display_name"]),
+                "username": _rank_public_name(p["username"]),
+                "avatar_url": avatars.get(p["user_id"]),
                 "tier": p["tier"],
                 "is_demo": p["is_demo"],
                 "posts_today": p["posts_today"],

@@ -58,7 +58,7 @@
     {% for key, label, icon in items %}
       {% set value = states[key] %}
       {% set pct = (value * 100 / total)|round(1) if total and value is not none else 0 %}
-      <li class="dash-status-row">
+      <li class="dash-status-row{% if key == 'processing' and value %} is-live{% endif %}">
         <span class="dash-status-label">{% if icon %}<i data-lucide="{{ icon }}"></i>{% endif %}{{ label }}</span>
         <span class="dash-status-track" aria-hidden="true"><span class="dash-status-fill dash-fill-{{ key }}" style="width:{{ pct }}%"></span></span>
         <strong{% if value is none %} title="Estado indisponível na fila"{% endif %}>{{ format_count(value) if value is not none else '—' }}</strong>

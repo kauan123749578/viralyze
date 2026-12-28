@@ -2480,6 +2480,11 @@ body:has(.dash-redesign) .shark-content::-webkit-scrollbar { display: none !impo
 .dash-rank-position, .dash-rank-avatar { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: #27272a; }
 .dash-rank-avatar { position: relative; overflow: hidden; }
 .dash-rank-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dash-redesign .rank-modal :is(.rank-podium-avatar, .og-rank-avatar) { position: relative; }
+.dash-redesign .rank-modal .rank-profile-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.dash-redesign .rank-modal :is(.rank-podium-slot, .og-rank-info) strong { color: #f4f4f5; }
 .dash-rank-row[data-position="1"] .dash-rank-position { background: #facc15; color: #09090c; }
 .dash-rank-row[data-position="2"] .dash-rank-position { background: #d4d4d8; color: #09090c; }
 .dash-rank-row[data-position="3"] .dash-rank-position { background: #e5a568; color: #09090c; }

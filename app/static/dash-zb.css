@@ -141,6 +141,26 @@ body:has(.dash-redesign) .shark-content { background: #060608; }
 .dash-redesign .ib2-chart-line { filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.35)); }
 
 /* ---------- Log de atividades ---------- */
+/* ícone tendência num quadrado com a cor de destaque (brand) */
+.dash-redesign .dash-activity {
+  --brand-500: #22c55e;
+  --brand-400: #4ade80;
+}
+.dash-redesign .dash-activity .dash-section-head .dash-card-icon {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--brand-500) 20%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand-500) 8%, transparent);
+  color: var(--brand-500);
+  transition: all 0.3s ease;
+}
+.dash-redesign .dash-activity:hover .dash-section-head .dash-card-icon {
+  background: color-mix(in srgb, var(--brand-500) 14%, transparent);
+  color: var(--brand-400);
+}
+.dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 18px; height: 18px; stroke-width: 2; }
 .dash-redesign .dash-activity { display: flex; flex-direction: column; }
 .dash-redesign .dash-activity-body { flex: 1; min-height: 0; max-height: none; }
 @media (min-width: 1101px) {
@@ -244,6 +264,32 @@ body:has(.dash-redesign) .shark-content { background: #060608; }
 .dash-redesign .dash-fill-success { background: var(--zb-green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.45); }
 .dash-redesign .dash-fill-scheduled { background: #e4e4e7; }
 .dash-redesign .dash-fill-processing { background: #a1a1aa; }
+/* Processando: barra verde "enviando" enquanto houver vídeo subindo na Meta */
+.dash-redesign .dash-status-row.is-live .dash-status-track {
+  position: relative;
+  background: rgba(34, 197, 94, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.18);
+}
+.dash-redesign .dash-status-row.is-live .dash-status-fill {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  background:
+    linear-gradient(90deg, transparent 0%, rgba(74, 222, 128, 0) 20%, rgba(74, 222, 128, 0.95) 50%, rgba(74, 222, 128, 0) 80%, transparent 100%) no-repeat,
+    repeating-linear-gradient(-45deg, rgba(34, 197, 94, 0.5) 0 6px, rgba(34, 197, 94, 0.22) 6px 12px);
+  background-size: 45% 100%, 17px 100%;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.45);
+  animation: zb-upload 1.6s linear infinite;
+}
+.dash-redesign .dash-status-row.is-live .dash-status-label { color: var(--zb-green-hi); }
+.dash-redesign .dash-status-row.is-live .dash-status-label svg { color: var(--zb-green-hi); animation: zb-spin 1s linear infinite; }
+.dash-redesign .dash-status-row.is-live strong { color: var(--zb-green-hi); text-shadow: 0 0 10px rgba(74, 222, 128, 0.5); }
+@keyframes zb-upload { from { background-position: -80% 0, 0 0; } to { background-position: 180% 0, 34px 0; } }
+@keyframes zb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .dash-redesign .dash-status-row.is-live .dash-status-fill,
+  .dash-redesign .dash-status-row.is-live .dash-status-label svg { animation: none; }
+}
 .dash-redesign .dash-status-total { margin-top: auto; padding-top: 10px; color: var(--zb-txt-3); font-size: 11px; }
 
 /* ranking: medalhas coloridas e chip Top */

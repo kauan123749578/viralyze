@@ -2309,6 +2309,14 @@
     return String(v);
   }
 
+  function rankAvatarContent(player) {
+    const initial = escapeHtml((player.username || player.display_name || "?")[0].toUpperCase());
+    const image = player.avatar_url
+      ? `<img class="rank-profile-photo" src="${escapeHtml(player.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : "";
+    return initial + image;
+  }
+
   function renderRankListHtml(players) {
     if (!players || !players.length) {
       return '<div class="og-rank-empty">Nenhum player no ranking ainda hoje.</div>';
@@ -2317,13 +2325,9 @@
     players.forEach((item, i) => {
       const position = i + 1;
       const name = item.username ? "@" + item.username : (item.display_name || "?");
-      const initial = (item.username || item.display_name || "?")[0].toUpperCase();
-      const avatar = item.avatar_url
-        ? `<img src="${escapeHtml(item.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-        : "";
       const count = Number(item.posts_today).toLocaleString("pt-BR");
       html += `<li class="dash-rank-row" data-position="${position}">
-        <span class="dash-rank-position">${position}</span><span class="dash-rank-avatar">${escapeHtml(initial)}${avatar}</span>
+        <span class="dash-rank-position">${position}</span><span class="dash-rank-avatar">${rankAvatarContent(item)}</span>
         <strong>${escapeHtml(name)}</strong><span>${count} ${Number(item.posts_today) === 1 ? "Reel" : "Reels"}</span>
       </li>`;
     });
@@ -2343,15 +2347,12 @@
         return `<div class="rank-podium-slot rank-podium-slot--${pos} is-empty"><div class="rank-podium-block"><span>${pos}</span></div></div>`;
       }
       const podiumName = player.username ? ("@" + player.username) : (player.display_name || "?");
-      const av = player.avatar_url
-        ? `<img src="${escapeHtml(player.avatar_url)}" alt="">`
-        : escapeHtml((player.username || player.display_name || "?")[0].toUpperCase());
       const crown = pos === 1 ? '<span class="rank-podium-crown" aria-hidden="true"><i data-lucide="crown"></i></span>' : "";
       const gold = pos === 1 ? " rank-podium-avatar--gold" : "";
       return (
         `<div class="rank-podium-slot rank-podium-slot--${pos}${extra || ""}">` +
         crown +
-        `<div class="rank-podium-avatar${gold}${player.avatar_url ? " has-photo" : ""}">${av}</div>` +
+        `<div class="rank-podium-avatar${gold}">${rankAvatarContent(player)}</div>` +
         `<strong>${escapeHtml(podiumName)}</strong>` +
         `<span class="rank-podium-tier">${escapeHtml(player.tier || "")}</span>` +
         `<span class="rank-podium-score">${player.posts_today} posts</span>` +
@@ -2364,13 +2365,9 @@
       players.slice(3).forEach((item, i) => {
         const pos = i + 4;
         const rankName = item.username ? ("@" + item.username) : (item.display_name || "?");
-        const initial = (item.username || item.display_name || "?")[0].toUpperCase();
-        const av = item.avatar_url
-          ? `<img src="${escapeHtml(item.avatar_url)}" alt="" class="og-rank-avatar-img">`
-          : escapeHtml(initial);
         html +=
           "<li><span class=\"rank-modal-pos\">" + pos + "</span>" +
-          `<div class="og-rank-avatar${item.avatar_url ? " og-rank-avatar--photo" : ""}">${av}</div>` +
+          `<div class="og-rank-avatar">${rankAvatarContent(item)}</div>` +
           `<div class="og-rank-info"><strong>${escapeHtml(rankName)}</strong><span class="og-rank-tier">${escapeHtml(item.tier || "")}</span></div>` +
           `<div class="og-rank-score-stack"><span class="og-rank-score-pill">${item.posts_today}</span></div></li>`;
       });
@@ -2393,18 +2390,20 @@
     const modalMount = document.getElementById("rank-modal-mount");
     if (!listMount) return;
     try {
-      const res = await fetch("/api/dashboard/rank");
+      const res = await fetch("/api/dashboard/rank", { cache: "no-store" });
       if (!res.ok) throw new Error("fail");
       const data = await res.json();
       if (!listMount.isConnected) return;
       const players = (data.top_players || []).filter((player) => !player.is_demo);
       listMount.innerHTML = renderRankListHtml(players.slice(0, 3));
-      listMount.querySelectorAll(".dash-rank-avatar img").forEach((image) => {
-        if (image.complete && !image.naturalWidth) image.remove();
-        else image.addEventListener("error", () => image.remove(), { once: true });
-      });
       if (modalMount) {
         modalMount.innerHTML = renderRankModalHtml(players, data.my_rank);
+      }
+      for (const mount of [listMount, modalMount]) {
+        mount?.querySelectorAll(".rank-profile-photo").forEach((image) => {
+          if (image.complete && !image.naturalWidth) image.remove();
+          else image.addEventListener("error", () => image.remove(), { once: true });
+        });
       }
       try { if (window.lucide) lucide.createIcons(); } catch (_) {}
     } catch (_) {

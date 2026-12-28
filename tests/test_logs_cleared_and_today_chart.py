@@ -1,3 +1,4 @@
+import base64
 import datetime as dt
 import re
 
@@ -8,6 +9,7 @@ import app.routes.dashboard as dash
 from app.main import app
 from app.security import hash_password
 from core.database import SessionLocal, init_db
+from core import storage
 from models.models import InstagramAccount, PublishLog, User
 
 
@@ -88,7 +90,7 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
     assert result["chart_line_path"].count("C") == 23
 
 
-def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
+def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, tmp_path):
     init_db()
     with SessionLocal() as db:
         user = User(username="dash_redesign", display_name="private@example.test",
@@ -133,14 +135,15 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         assert 'id="dash-reel-status-mount"' in shell.text
         panel = client.get("/api/dashboard/panel?days=7")
         assert panel.status_code == 200
-        assert 'data-chart-series="views"' in panel.text
-        assert 'data-value="123"' in panel.text
+        # Gráfico só de Reels publicados (sem seletor de métrica).
+        assert 'data-chart-series="reels"' in panel.text
+        assert 'data-chart-series="views"' not in panel.text
         assert 'data-value="999"' not in panel.text
         assert 'dash_foreign' not in panel.text
         assert 'dash_removed' not in panel.text
         assert 'dash_demo_account' not in panel.text
         assert 'data-value="888"' not in panel.text
-        assert re.search(r'Contas conectadas</span>\s*<strong[^>]*>0</strong>', panel.text)
+        assert re.search(r'Contas conectadas</span>.*?<strong[^>]*>0</strong>', panel.text, re.S)
         assert "Total de 1 conta" in panel.text
         assert '<circle' not in panel.text
         assert re.search(r'data-dash-mount="kpi".*?>17</strong>', panel.text, re.S)
@@ -156,14 +159,24 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         ranking = rank_result["top_players"]
         entry = next(row for row in ranking if row["username"] == "dash_redesign")
         assert entry["posts_today"] == rank_result["my_rank"]["post_count"] == 1
-        assert entry["avatar_url"] is None
-        with SessionLocal() as db:
-            db.get(User, user_id).avatar_key = f"avatars/user/{user_id}.png"
-            db.commit()
-        dash._RANK_CACHE.clear()
+        # Sem foto na ZayonFlow: usa a do Instagram conectado.
+        assert entry["avatar_url"] == "https://example.test/rank-avatar.jpg"
+        monkeypatch.setattr(dash.settings, "storage_backend", "local")
+        monkeypatch.setattr(dash.settings, "local_storage_path", str(tmp_path))
+        monkeypatch.setattr(storage, "_storage_singleton", storage.LocalStorage(str(tmp_path)))
+        photo = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRioAAAAASUVORK5CYII=")
+        csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', shell.text).group(1)
+        upload = client.post(
+            "/perfil/avatar", data={"csrf_token": csrf}, headers={"X-CSRF-Token": csrf},
+            files={"avatar": ("profile.png", photo, "image/png")}, follow_redirects=False,
+        )
+        assert upload.status_code == 303
         updated_entry = next(row for row in client.get("/api/dashboard/rank").json()["top_players"]
                              if row["username"] == "dash_redesign")
         assert updated_entry["avatar_url"].startswith(f"/media/avatars/user/{user_id}.png?")
+        # The signed avatar must load even for viewers who do not own the file.
+        image = TestClient(app).get(updated_entry["avatar_url"])
+        assert image.status_code == 200 and image.content == photo
         assert not any(row["is_demo"] for row in ranking)
         assert not any("@" in row["display_name"] for row in ranking)
 
