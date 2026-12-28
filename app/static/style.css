@@ -22,7 +22,7 @@
   --warning: #a3a3a3;
   --sidebar-w: 58px;
   --sidebar-w-open: 248px;
-  --font: "Outfit", system-ui, sans-serif;
+  --font: "Space Grotesk", "Outfit", system-ui, sans-serif;
   --font-display: "Syne", "Outfit", sans-serif;
   --motion: 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   --sidebar-motion: 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -4757,3 +4757,9 @@ body.is-view-as .main-wrap { height: 100%; max-height: 100%; }
   .extras-stats { grid-template-columns: 1fr; }
 }
 
+
+/* Fonte do painel: Space Grotesk na maior parte dos textos (inclui telas que
+   fixavam Inter/Outfit). Ficam de fora código, a data mono, a saudação e a marca. */
+body.app-body :not(code, pre, kbd, samp, svg, svg *, [class*="mono"], .vz-greeting, .vz-greeting *, .vz-greeting-date, [class*="brand"], [class*="brand"] *) {
+  font-family: var(--font);
+}
