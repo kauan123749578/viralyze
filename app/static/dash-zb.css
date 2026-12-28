@@ -24,17 +24,18 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
   border-radius: 14px;
   /* a borda é o fundo aparecendo no 1px entre o feixe e o miolo (::after) */
   background: var(--zb-edge);
-  clip-path: inset(0 round 14px);
-  /* corta o quadrado do feixe sem que ele estique a rolagem da página */
+  /* o brilho que corre na borda fica cortado no card, sem esticar a rolagem */
   overflow: clip;
   overflow-clip-margin: 1px;
   box-shadow: none;
   transition: transform 0.2s ease;
 }
 .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card:hover { --zb-edge: var(--zb-line-hi); }
-/* Feixe: um quadrado com gradiente cônico girando só com transform. O navegador gira a
-   camada pronta na placa de vídeo, então ele acompanha a rolagem e não some nem atrasa. */
+/* Feixe: quadrado com gradiente cônico girando só com transform. A placa de vídeo gira a
+   camada pronta (não repinta nada), então acompanha a rolagem. O lado do quadrado é só a
+   diagonal de cada card, para gastar pouca memória de vídeo. */
 .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card::before {
+  --zb-beam-size: 125%;
   content: "";
   position: absolute;
   top: 50%;
@@ -42,7 +43,7 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
   right: auto;
   bottom: auto;
   z-index: -2;
-  width: 150%;
+  width: var(--zb-beam-size);
   height: auto;
   aspect-ratio: 1;
   pointer-events: none;
@@ -54,6 +55,11 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
   transform: translate(-50%, -50%) rotate(0deg);
   will-change: transform;
   animation: zb-beam 9s linear infinite;
+}
+.dash-redesign .ib2-reels-chart::before { --zb-beam-size: 109%; }
+.dash-redesign .dash-activity::before { --zb-beam-size: 125%; }
+@media (max-width: 1100px) {
+  .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card::before { --zb-beam-size: 165%; }
 }
 .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card::after {
   content: "";

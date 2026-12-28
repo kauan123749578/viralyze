@@ -2804,6 +2804,8 @@
   }
 
   function initDashChart() {
+    // Gráfico estilo ZayonBot (static/dash-chart.js): também na navegação sem recarregar.
+    window.ZBChart?.mount();
     const mount = document.getElementById("dash-chart-mount");
     if (!mount || mount.dataset.chartBound === "1") return;
     const select = mount.querySelector("[data-chart-metric]");

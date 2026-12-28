@@ -195,19 +195,26 @@
     }, 200);
   }
 
+  var watched = null;
+  // Liga no #dash-chart-mount atual. A navegação do site troca a página sem recarregar,
+  // então o app.js chama isto de novo toda vez que monta a dash.
   function boot() {
     var root = document.getElementById("dash-chart-mount");
     if (!root) return;
-    mount(true);
-    // O painel troca o conteúdo do card quando muda o período ou chega do carregamento preguiçoso.
-    new MutationObserver(function () {
-      if (!root.querySelector(".zb-chart")) mount(true);
-    }).observe(root, { childList: true, subtree: true });
-    window.addEventListener("resize", redrawIfResized);
-    if (window.ResizeObserver) new ResizeObserver(redrawIfResized).observe(root);
+    if (watched !== root) {
+      watched = root;
+      // O painel troca o conteúdo do card quando muda o período ou chega do carregamento preguiçoso.
+      new MutationObserver(function () {
+        if (!root.querySelector(".zb-chart")) mount(true);
+      }).observe(root, { childList: true, subtree: true });
+      if (window.ResizeObserver) new ResizeObserver(redrawIfResized).observe(root);
+    }
+    if (!root.querySelector(".zb-chart")) mount(true);
   }
+  window.ZBChart = { mount: boot };
+  window.addEventListener("resize", redrawIfResized);
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
-  window.addEventListener("load", function () { mount(false); });
+  window.addEventListener("load", function () { if (document.getElementById("dash-chart-mount")) mount(false); });
 })();
