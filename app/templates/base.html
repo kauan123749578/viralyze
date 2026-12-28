@@ -49,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=133" />
+  <link rel="stylesheet" href="/static/style.css?v=134" />
   <link rel="stylesheet" href="/static/dashboard.css?v=76" />
   {% block head %}{% endblock %}
 </head>
@@ -147,6 +147,11 @@
             <i data-lucide="scroll-text" class="nav-icon"></i>
             <span class="nav-text">Logs</span>
           </a>
+          <span class="nav-link nav-link--soon" role="link" aria-disabled="true" aria-label="Métricas (em breve)" title="Métricas — em breve">
+            <i data-lucide="line-chart" class="nav-icon"></i>
+            <span class="nav-text">Métricas</span>
+            <span class="nav-soon">Em breve</span>
+          </span>
 
           <div class="nav-section-label">Conta</div>
           <a href="/membros" class="nav-link" data-nav="/membros" aria-label="Área de membros">
