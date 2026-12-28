@@ -144,3 +144,23 @@ body.premium-app .shark-content:has(.admin-ops) { background-color: #060608; }
   .ad-user-table td::before { display: block; color: var(--ad-muted); font-size: .675rem; margin-bottom: 2px; }
   .admin-ops .ad-user-table .admin-actions { justify-content: flex-start; }
 }
+
+/* Chaves do Zayon Creator */
+@container (min-width: 760px) { .ad-operation:has(> :nth-child(4)) { grid-template-columns: minmax(0, 37fr) repeat(3, minmax(0, 21fr)); } }
+.ad-ckeys { margin-bottom: 16px; }
+.ad-ckeys .ad-section-head { justify-content: space-between; }
+.ad-ckeys-sub { margin: 4px 0 14px; font-size: 12px; }
+.ad-ckeys code { font-family: "JetBrains Mono", Consolas, monospace; }
+.ad-ckeys-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ad-ckeys-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ad-muted, #9a9aa3); }
+.ad-ckeys-form select, .ad-ckeys-form input { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: #0b0b0e; color: #fff; font: inherit; font-size: 13px; }
+.ad-ckeys-form input[type="number"] { width: 110px; }
+.ad-ckeys-note { flex: 1; min-width: 220px; }
+.ad-ckeys-form .ad-button { height: 38px; }
+.ad-ckeys-form .ad-button[disabled] { opacity: .45; cursor: not-allowed; }
+.ad-ckeys-new { margin: 0 0 16px; padding: 14px; border-radius: 12px; border: 1px solid rgba(34,197,94,.35); background: rgba(34,197,94,.06); }
+.ad-ckeys-new-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ad-ckeys-fresh { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: #070709; color: #e4e4e8; font: 12px/1.6 "JetBrains Mono", Consolas, monospace; resize: vertical; }
+.ad-ckeys-table { margin-top: 16px; border: 1px solid rgba(255,255,255,.06); border-radius: 14px; overflow: hidden; }
+.ad-ckeys-key { font-size: 11.5px; color: #c9c9d1; }
+.ad-ckeys-row-new td { background: rgba(34,197,94,.06); }

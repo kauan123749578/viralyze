@@ -169,6 +169,24 @@ class PlatformSetting(Base):
     value: Mapped[str] = mapped_column(Text, default="")
 
 
+class CreatorAccessKey(Base):
+    """Histórico das chaves IGC- do Zayon Creator geradas no painel admin."""
+
+    __tablename__ = "creator_access_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key_id: Mapped[str] = mapped_column(String(32), index=True)
+    access_key: Mapped[str] = mapped_column(String(255))
+    days: Mapped[int] = mapped_column(Integer, default=30)
+    note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class InviteCode(Base):
     __tablename__ = "invite_codes"
 

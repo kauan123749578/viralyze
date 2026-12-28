@@ -23,6 +23,7 @@ from app.utils.invite_codes import (
     invite_public_url,
     list_invites,
 )
+from app.utils.creator_keys import MAX_BATCH, MAX_DAYS, creator_keys_configured, generate_creator_key
 from app.utils.mail import email_configured, send_signup_approved_email
 from app.utils.signup_requests import approve_signup_request, list_pending_signup_requests, reject_signup_request
 from app.utils.timezone import BRT, to_brt
@@ -30,6 +31,7 @@ from app.utils.trial import trial_or_plan_expired
 from core.database import get_db
 from models.models import (
     Automation,
+    CreatorAccessKey,
     EmailDeliveryLog,
     InstagramAccount,
     InviteCode,
@@ -186,6 +188,7 @@ def admin_dashboard(
     demos: int = 0,
     demo_edit: int = 0,
     pedidos: int = 0,
+    chaves: int = 0,
     per_page: int = 10,
     plan: str = "",
     account_status: str = "",
@@ -313,10 +316,22 @@ def admin_dashboard(
     demo_count = int(db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True), User.is_active.is_(True))) or 0)
     signup_count = int(db.scalar(select(func.count(SignupRequest.id)).where(SignupRequest.status == "pending")) or 0)
     show_signups = bool(pedidos) or ok_param.startswith("signup") or err_param.startswith("signup")
+    show_creator_keys = (bool(chaves) or ok_param.startswith("creator_key") or err_param.startswith("creator_key"))
+    creator_keys = (
+        list(db.scalars(select(CreatorAccessKey).order_by(CreatorAccessKey.id.desc()).limit(100)).all())
+        if show_creator_keys else []
+    )
+    new_key_ids: set[int] = set()
+    if show_creator_keys and ok_param == "creator_keys":
+        try:
+            first = int(request.query_params.get("from") or 0)
+            new_key_ids = {k.id for k in creator_keys if k.id >= first} if first else set()
+        except ValueError:
+            new_key_ids = set()
     awaiting_activation = sum(1 for u in users if bool(getattr(u, "must_set_password", False)))
     filters = {"plan": plan, "account_status": account_status, "payment": payment, "registered": registered, "sort": sort}
     base_params = {"q": q, "tab": tab, "per_page": per_page, "page": page, **filters,
-                   "demos": int(show_demos), "pedidos": int(show_signups)}
+                   "demos": int(show_demos), "pedidos": int(show_signups), "chaves": int(show_creator_keys)}
 
     def admin_url(**changes) -> str:
         params = {**base_params, **changes}
@@ -365,7 +380,40 @@ def admin_dashboard(
             "show_signups": show_signups,
             "signup_requests": list_pending_signup_requests(db) if show_signups else [],
             "smtp_ready": email_configured(),
+            "show_creator_keys": show_creator_keys,
+            "creator_keys": creator_keys,
+            "new_key_ids": new_key_ids,
+            "creator_keys_ready": creator_keys_configured(),
+            "creator_key_max_days": MAX_DAYS,
+            "creator_key_max_batch": MAX_BATCH,
         },
+    )
+
+
+@router.post("/creator-keys")
+def admin_create_creator_keys(
+    days: int = Form(30),
+    count: int = Form(1),
+    note: str = Form(""),
+    db: Session = Depends(get_db),
+    owner: User = Depends(get_admin_user),
+):
+    """Gera chaves IGC- do Zayon Creator (dono e admins/sócio)."""
+    if not creator_keys_configured():
+        return RedirectResponse("/admin?chaves=1&error=creator_key_secret", status_code=status.HTTP_303_SEE_OTHER)
+    count = max(1, min(MAX_BATCH, int(count or 1)))
+    note = (note or "").strip()[:255] or None
+    rows: list[CreatorAccessKey] = []
+    for _ in range(count):
+        key, kid, valid_days = generate_creator_key(days)
+        row = CreatorAccessKey(key_id=kid, access_key=key, days=valid_days, note=note, created_by_id=owner.id)
+        db.add(row)
+        rows.append(row)
+    db.commit()
+    first = min(r.id for r in rows)
+    return RedirectResponse(
+        f"/admin?chaves=1&ok=creator_keys&from={first}#admin-creator-keys",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 

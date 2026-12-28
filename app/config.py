@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     trust_proxy: bool = True
     # Código único de convite (env). Se vazio, cadastro exige código inválido.
     invite_code: str = ""
+    # Segredo HMAC das chaves IGC- do Zayon Creator (igual ao do exe do Creator).
+    creator_access_secret: str = ""
 
     database_url: str = "sqlite:///./app.db"
     # Com PgBouncer (transaction mode): migrations/advisory locks usam esta URL

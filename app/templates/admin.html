@@ -2,7 +2,7 @@
 {% block title %}Painel Admin — ZayonFlow{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74">
-<link rel="stylesheet" href="/static/admin.css?v=2">
+<link rel="stylesheet" href="/static/admin.css?v=3">
 <link rel="stylesheet" href="/static/admin-manage.css?v=1">
 {% endblock %}
 {% block content %}
@@ -182,7 +182,74 @@
         <a class="ad-button ad-outline ad-demo-cta" href="{{ admin_url(demos=1) }}#admin-demo-marketing"><i data-lucide="settings" aria-hidden="true"></i> Configurar demos <i data-lucide="arrow-right" aria-hidden="true"></i></a>
       </div>
     </article>
+    <article class="ad-card ad-section ad-operation-item">
+      <i data-lucide="key-round" aria-hidden="true"></i>
+      <div><h2>Chaves do Creator</h2>
+      <p>Gerar chaves de acesso (IGC-) do Zayon Creator</p>
+      <a class="ad-button ad-outline" href="{{ admin_url(chaves=1) }}#admin-creator-keys">Gerar chaves <i data-lucide="arrow-right" aria-hidden="true"></i></a></div>
+    </article>
   </section>
+
+  {% if show_creator_keys %}
+  <section class="ad-card ad-section ad-ckeys" id="admin-creator-keys">
+    <header class="ad-section-head">
+      <h2><i data-lucide="key-round" aria-hidden="true"></i> Chaves do Zayon Creator</h2>
+      <a class="ad-button" href="{{ admin_url(chaves=0) }}">Fechar</a>
+    </header>
+    <p class="muted ad-ckeys-sub">Os dias contam a partir do 1º login do cliente no Creator. Cada chave vale para um cliente.</p>
+    {% if error == 'creator_key_secret' or not creator_keys_ready %}
+    <div class="alert alert-error">Falta configurar a variável <code>CREATOR_ACCESS_SECRET</code> no servidor (Railway) com o mesmo segredo do Creator. Sem ela as chaves não funcionam no programa.</div>
+    {% endif %}
+    {% if ok == 'creator_keys' and new_key_ids %}
+    {% set fresh = creator_keys | selectattr('id', 'in', new_key_ids) | list %}
+    <div class="ad-ckeys-new">
+      <div class="ad-ckeys-new-head">
+        <strong>{{ fresh|length }} chave(s) gerada(s)</strong>
+        <button type="button" class="ad-button ad-outline copy-url-btn" data-copy="{{ fresh|reverse|map(attribute='access_key')|join('\n') }}"><i data-lucide="copy" aria-hidden="true"></i> Copiar todas</button>
+      </div>
+      <textarea id="ckeys-fresh" class="ad-ckeys-fresh" readonly rows="{{ [fresh|length, 6]|min }}">{% for k in fresh|reverse %}{{ k.access_key }}{% if not loop.last %}
+{% endif %}{% endfor %}</textarea>
+    </div>
+    {% endif %}
+    <form method="post" action="/admin/creator-keys" class="ad-ckeys-form">
+      <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+      <label>Dias de acesso
+        <select name="days">
+          {% for d in [7, 15, 30, 60, 90, 180, 365] %}<option value="{{ d }}"{% if d == 30 %} selected{% endif %}>{{ d }} dias</option>{% endfor %}
+        </select>
+      </label>
+      <label>Quantidade
+        <input type="number" name="count" value="1" min="1" max="{{ creator_key_max_batch }}">
+      </label>
+      <label class="ad-ckeys-note">Observação (opcional)
+        <input type="text" name="note" maxlength="255" placeholder="ex.: nome do cliente / WhatsApp">
+      </label>
+      <button type="submit" class="ad-button ad-primary"{% if not creator_keys_ready %} disabled{% endif %}><i data-lucide="plus" aria-hidden="true"></i> Gerar</button>
+    </form>
+    {% if creator_keys %}
+    <div class="admin-scroll-card ad-ckeys-table">
+      <div class="admin-scroll-card-body" style="max-height:360px">
+        <table class="og-table" style="margin:0">
+          <thead><tr><th>Quando</th><th>Dias</th><th>Observação</th><th>Chave</th><th></th></tr></thead>
+          <tbody>
+            {% for k in creator_keys %}
+            <tr{% if k.id in new_key_ids %} class="ad-ckeys-row-new"{% endif %}>
+              <td class="muted" style="font-size:12px;white-space:nowrap">{{ k.created_at|localtime('%d/%m/%Y %H:%M') }}</td>
+              <td>{{ k.days }}</td>
+              <td class="muted" style="font-size:12px">{{ k.note or '—' }}</td>
+              <td><code class="ad-ckeys-key" title="{{ k.access_key }}">{{ k.access_key[:22] }}…</code></td>
+              <td><button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ k.access_key }}">Copiar</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <p class="muted" style="margin:12px 0 0;font-size:12px">Nenhuma chave gerada pelo painel ainda.</p>
+    {% endif %}
+  </section>
+  {% endif %}
 
   {% if show_signups %}
 <section class="ad-card ad-section" id="admin-signup-requests">
