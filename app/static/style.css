@@ -424,7 +424,7 @@ a:hover { color: var(--primary-hover); }
   color: #fff;
   box-shadow: inset 2px 0 #22c55e;
 }
-.sidebar .nav-link .nav-icon { color: inherit; stroke: currentColor; }
+.sidebar .nav-link .nav-icon, .sidebar .nav-link .lucide { color: #fff; stroke: #fff; }
 .nav-svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 1; color: #ffffff; stroke: #ffffff; }
 .nav-text { white-space: nowrap; }
 
@@ -506,17 +506,17 @@ a:hover { color: var(--primary-hover); }
 .topbar-greeting { line-height: 1.2; }
 .topbar--dash .vz-greeting {
   margin: 0;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: clamp(1.05rem, 1.7vw, 1.3rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: #f4f4f5;
+  font-family: Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: normal;
+  color: #fff;
   white-space: nowrap;
 }
 .topbar--dash .vz-greeting span {
   color: #fff;
-  font-weight: 700;
+  font: inherit;
 }
 .topbar--dash .vz-greeting-date {
   margin: 4px 0 0;
@@ -4774,8 +4774,8 @@ body.app-body :not(code, pre, kbd, samp, svg, svg *, [class*="mono"], .vz-greeti
   z-index: 3;
   width: 1px;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent 0%, rgba(210, 210, 218, 0.35) 30%, rgba(255, 255, 255, 0.85) 50%, rgba(210, 210, 218, 0.35) 70%, transparent 100%) no-repeat;
-  background-size: 100% 22%;
+  background: linear-gradient(to bottom, transparent 0%, rgba(210, 210, 218, 0.4) 25%, rgba(255, 255, 255, 0.95) 50%, rgba(210, 210, 218, 0.4) 75%, transparent 100%) no-repeat;
+  background-size: 100% 40%;
   animation: sb-line 6s linear infinite;
   transform: translateZ(0);
 }
