@@ -103,67 +103,9 @@ body:has(.ib2) .shark-content {
   to { opacity: 0.5; }
 }
 
-/* Marca d'água — fixa no centro da área do painel (não rola com o scroll) */
-.ib2-mark {
-  position: fixed;
-  left: calc(var(--sidebar-w, 58px) + (100vw - var(--sidebar-w, 58px)) / 2);
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(70vw, 680px);
-  aspect-ratio: 1;
-  z-index: 0;
-  pointer-events: none;
-  user-select: none;
-  display: grid;
-  place-items: center;
-}
-.app.sidebar-expanded .ib2-mark,
-.app.sidebar-pinned .ib2-mark {
-  left: calc(var(--sidebar-w-open, 248px) + (100vw - var(--sidebar-w-open, 248px)) / 2);
-}
-.ib2-mark::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at center,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(230, 230, 240, 0.045) 24%,
-    rgba(255, 255, 255, 0.015) 50%,
-    transparent 72%
-  );
-}
-.ib2-mark svg,
-.ib2-mark img {
-  position: relative;
-  display: block;
-  width: 68%;
-  height: 68%;
-  object-fit: contain;
-  opacity: 0.1;
-  transition: opacity 0.6s ease;
-}
-.ib2 > :not(.ib2-mark):not(.ib2-stars) {
+.ib2 > :not(.ib2-stars) {
   position: relative;
   z-index: 1;
-}
-@media (max-width: 900px) {
-  .ib2-mark {
-    left: 50%;
-    width: min(78vw, 480px);
-  }
-  .app.sidebar-expanded .ib2-mark,
-  .app.sidebar-pinned .ib2-mark { left: 50%; }
-  .ib2-mark svg,
-  .ib2-mark img { opacity: 0.08; }
-}
-@media (max-width: 640px) {
-  .ib2-mark {
-    width: min(88vw, 360px);
-  }
-  .ib2-mark svg,
-  .ib2-mark img { opacity: 0.07; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ib2-stars::after { animation: none; }
@@ -270,10 +212,7 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-reels-main .og-glass-card,
 .ib2-bottom .og-glass-card {
   border: 1px solid rgba(255, 255, 255, 0.045);
-  background:
-    radial-gradient(ellipse 100% 75% at 50% 115%, rgba(255, 255, 255, 0.045) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 45% at 0% 0%, rgba(255, 255, 255, 0.025) 0%, transparent 50%),
-    rgba(8, 8, 10, 0.88);
+  background: #090909;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;

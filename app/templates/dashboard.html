@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=96" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=97" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -29,12 +29,6 @@
 {% set dash_lazy = dash_lazy|default(false) %}
 
 <div class="ib2" data-dash-lazy="{% if dash_lazy %}1{% else %}0{% endif %}" data-chart-days="{{ chart_days }}">
-  <div class="ib2-mark" aria-hidden="true">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="520" height="520">
-      <path fill="#ffffff" d="M32 4C34.2 22 42 30 60 32C42 34 34.2 42 32 60C29.8 42 22 34 4 32C22 30 29.8 22 32 4Z"/>
-    </svg>
-  </div>
-
   <section class="ib2-overview" id="ib2-hero">
     <div class="ib2-kpi" id="dash-kpi-mount" role="list">
       {% if dash_lazy %}
