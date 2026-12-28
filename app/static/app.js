@@ -384,6 +384,24 @@
     return link.getAttribute("href") || "";
   }
 
+  // Mesmo arquivo com outro ?v= é o mesmo CSS no servidor: injetar de novo poria uma
+  // cópia depois dos CSS da página atual e desmontaria o layout (ex.: dash-v2 do Meus Apps).
+  function stylesheetPath(href) {
+    try {
+      const url = new URL(href, window.location.origin);
+      return url.origin === window.location.origin ? url.pathname : url.href;
+    } catch (_) {
+      return href;
+    }
+  }
+
+  function stylesheetLoaded(href) {
+    const path = stylesheetPath(href);
+    return [...document.querySelectorAll("head link[rel='stylesheet']")].some(
+      (item) => stylesheetPath(stylesheetHref(item)) === path
+    );
+  }
+
   function waitForStylesheet(link) {
     try {
       if (link.sheet) return Promise.resolve();
@@ -405,11 +423,7 @@
     const pending = [];
     doc.querySelectorAll("head link[rel='stylesheet']").forEach((link) => {
       const href = stylesheetHref(link);
-      if (!href) return;
-      const exists = [...document.querySelectorAll("head link[rel='stylesheet']")].some(
-        (item) => stylesheetHref(item) === href
-      );
-      if (exists) return;
+      if (!href || stylesheetLoaded(href)) return;
       const el = document.createElement("link");
       el.rel = "stylesheet";
       let sameOrigin = true;
@@ -597,15 +611,15 @@
     }).then((resp) => (resp.ok ? resp.text() : null)).then((html) => {
       if (!html) return null;
       const doc = new DOMParser().parseFromString(html, "text/html");
+      // Só baixa o CSS da próxima página (rel=prefetch): aplicar aqui mudaria a página atual
+      // só de passar o mouse no menu.
       doc.querySelectorAll("head link[rel='stylesheet']").forEach((link) => {
         const href = stylesheetHref(link);
-        if (!href) return;
-        const exists = [...document.querySelectorAll("head link[rel='stylesheet']")].some(
-          (item) => stylesheetHref(item) === href
-        );
-        if (exists) return;
+        if (!href || stylesheetLoaded(href)) return;
+        if (document.querySelector(`head link[rel='prefetch'][href="${CSS.escape(href)}"]`)) return;
         const el = document.createElement("link");
-        el.rel = "stylesheet";
+        el.rel = "prefetch";
+        el.as = "style";
         el.href = href;
         document.head.appendChild(el);
       });
