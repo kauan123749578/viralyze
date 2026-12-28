@@ -1,12 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Meu Perfil{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=74" />
-{% endblock %}
 {% block content %}
 <div class="profile-page">
-  <div class="ib2-stars" aria-hidden="true"></div>
-
   <div class="page-header profile-page-head">
     <div>
       <h2>Meu Perfil</h2>
@@ -124,24 +119,8 @@
               <input type="email" value="{{ user.email or '' }}" disabled>
             </label>
           </div>
-          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro. Salvar perfil altera o nome completo. A foto muda no círculo acima. O @ do ranking muda no bloco Trocar usuário, com a senha atual.</p>
+          <p class="muted pf-hint">Somente Gmail (@gmail.com) no cadastro. Salvar perfil atualiza o nome completo.</p>
           <button type="submit" class="btn btn-primary">Salvar perfil</button>
-        </form>
-        <form method="post" action="/perfil/usuario" class="pf-form pf-form--username" id="pf-username-form">
-          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-          <p class="pf-username-title">Trocar usuário</p>
-          <div class="pf-fields pf-fields--stack">
-            <label class="pf-field">
-              <span class="pf-field-label">Novo usuário</span>
-              <input type="text" name="username" value="{{ user.username }}" maxlength="30" autocomplete="username" required>
-            </label>
-            <label class="pf-field">
-              <span class="pf-field-label">Senha atual</span>
-              <input type="password" name="current_password" autocomplete="current-password" required>
-            </label>
-          </div>
-          <p class="muted pf-hint">Este @ aparece no ranking e é o usuário do login.</p>
-          <button type="submit" class="btn btn-primary">Salvar usuário</button>
         </form>
       </section>
 
@@ -239,6 +218,22 @@
           <button type="submit" class="btn btn-primary">Gerar chave 2FA</button>
         </form>
         {% endif %}
+        <form method="post" action="/perfil/usuario" class="pf-form pf-form--username" id="pf-username-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <p class="pf-username-title">Trocar usuário</p>
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Novo usuário</span>
+              <input type="text" name="username" value="{{ user.username }}" maxlength="30" autocomplete="username" required>
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Senha atual</span>
+              <input type="password" name="current_password" autocomplete="current-password" required>
+            </label>
+          </div>
+          <p class="muted pf-hint">Este @ aparece no ranking e é o usuário do login.</p>
+          <button type="submit" class="btn btn-primary">Salvar usuário</button>
+        </form>
       </section>
 
       <section class="pf-card" id="sessoes">
@@ -254,7 +249,7 @@
           </form>
           {% endif %}
         </div>
-        <div class="pf-session-list">
+        <div class="pf-session-list" role="region" aria-label="Lista de sessões" tabindex="0">
           {% for s in sessions %}
           <div class="pf-session {% if s.is_current %}pf-session--current{% endif %}">
             <div class="pf-session-icon" aria-hidden="true">
@@ -351,7 +346,7 @@
             <button type="submit" class="btn btn-primary">Salvar</button>
             <button type="button" class="btn btn-sm" id="btn-test-notify"{% if not vapid_ready %} disabled{% endif %}>Testar</button>
           </div>
-          <p class="push-status{% if push_subscribed %} push-status--on{% endif %}" id="push-status-profile" style="margin-top:8px">
+          <p class="push-status{% if push_subscribed %} push-status--on{% endif %}" id="push-status-profile">
             {% if push_subscribed %}Dispositivo registrado.{% else %}Sem dispositivo ainda.{% endif %}
           </p>
         </form>
