@@ -468,6 +468,8 @@
     const root = scope || document;
     const cards = [...root.querySelectorAll(CARD_BEAM_SEL)].filter(
       (card) => !card.classList.contains("form-card") && !card.classList.contains("form-card--connect")
+        // A dash nova tem feixe próprio em CSS (dash-zb.css), que não para no scroll.
+        && !card.closest(".dash-redesign")
     );
     if (!cards.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

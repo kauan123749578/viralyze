@@ -179,5 +179,27 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, 
         # The signed avatar must load even for viewers who do not own the file.
         image = TestClient(app).get(updated_entry["avatar_url"])
         assert image.status_code == 200 and image.content == photo
-        assert not any(row["is_demo"] for row in ranking)
+        # Demo do admin (conta antiga, provider padrão) entra no rank.
+        assert any(row["is_demo"] and row["username"] == "dash_redesign_other" for row in ranking)
         assert not any("@" in row["display_name"] for row in ranking)
+
+
+def test_old_demo_users_show_in_rank():
+    """Demos criados antes da conta 'demo' ficaram com provider 'instagrapi' e sem media_id."""
+    init_db()
+    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(minutes=2)
+    with SessionLocal() as db:
+        demo = User(username="demo_antigo_rank", password_hash="unused", plan_id="pro", is_demo=True)
+        db.add(demo)
+        db.flush()
+        acc = InstagramAccount(user_id=demo.id, username="demo_antigo_ig", provider="instagrapi", status="active")
+        db.add(acc)
+        db.flush()
+        for _ in range(3):
+            db.add(PublishLog(account_id=acc.id, status="success", content_type="reel", media_id=None, created_at=now))
+        db.flush()
+        start, end = dash._brt_day_bounds(dash.brt_now().date())
+        players = dash._top_platform_players(db, start, end, limit=100)
+        db.rollback()
+    entry = next(p for p in players if p["username"] == "demo_antigo_rank")
+    assert entry["post_count"] == 3 and entry["is_demo"]

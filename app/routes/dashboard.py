@@ -17,7 +17,7 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
-from sqlalchemy import and_, desc, func, or_, select, text
+from sqlalchemy import String, and_, cast, desc, func, or_, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, load_only, selectinload
 
@@ -922,7 +922,8 @@ def _rank_entry_filters(start: dt.datetime, end: dt.datetime):
                 InstagramAccount.provider == "meta",
                 PublishLog.media_id.regexp_match(r"^[0-9]+$"),
             ),
-            and_(User.is_demo.is_(True), InstagramAccount.provider == "demo"),
+            # Demos do admin: a conta deles é fantasma; as antigas ficaram com provider "instagrapi".
+            User.is_demo.is_(True),
         ),
         PublishLog.status == "success",
         PublishLog.content_type == "reel",
@@ -933,7 +934,8 @@ def _rank_entry_filters(start: dt.datetime, end: dt.datetime):
 
 def _reel_post_count():
     """Reels únicos: o mesmo post registrado duas vezes conta uma vez."""
-    return func.count(PublishLog.media_id.distinct())
+    # Log sem media_id (demos antigos) conta pelo próprio id.
+    return func.count(func.coalesce(PublishLog.media_id, "log-" + cast(PublishLog.id, String)).distinct())
 
 
 _RANK_MIN_PLAYERS = 15
