@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import settings
 from app.deps import get_current_user
 from app.templating import automation_preview_media
+from app.utils.dashboard_data import dashboard_real_account, dashboard_real_publication
 from app.utils.error_messages import friendly_error
 from core.database import SessionLocal, get_db
 from core.webpush import send_test_push, vapid_configured
@@ -288,7 +289,7 @@ def _fetch_logs_since(db: Session, user: User, since_id: int, *, limit: int = 20
     q = (
         select(PublishLog)
         .join(PublishLog.account)
-        .where(InstagramAccount.user_id == user.id)
+        .where(InstagramAccount.user_id == user.id, dashboard_real_account(), dashboard_real_publication())
         .options(selectinload(PublishLog.account), selectinload(PublishLog.automation))
         .order_by(PublishLog.created_at.desc())
         .limit(limit)

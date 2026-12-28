@@ -99,8 +99,9 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         own = InstagramAccount(user_id=user.id, username="dash_owned", status="expired",
                                profile_pic_url="https://example.test/rank-avatar.jpg")
         removed = InstagramAccount(user_id=user.id, username="dash_removed", status="deleted")
+        demo_account = InstagramAccount(user_id=user.id, username="dash_demo_account", provider="demo")
         foreign = InstagramAccount(user_id=other.id, username="dash_foreign")
-        db.add_all((own, removed, foreign))
+        db.add_all((own, removed, demo_account, foreign))
         db.flush()
         created = dash._utc_naive(dash._brt_day_bounds(dash.brt_now().date())[0])
         db.add_all([
@@ -110,6 +111,10 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
                        created_at=created, like_count=1000, play_count=1000),
             PublishLog(account_id=foreign.id, status="success", content_type="reel",
                        created_at=created, like_count=999, play_count=999),
+            PublishLog(account_id=demo_account.id, status="success", content_type="reel",
+                       created_at=created, like_count=777, play_count=777),
+            PublishLog(account_id=own.id, status="success", content_type="reel",
+                       created_at=created, media_id="demo_legacy", like_count=888, play_count=888),
         ])
         db.commit()
         own_id, other_id, user_id = own.id, foreign.id, user.id
@@ -133,6 +138,8 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         assert 'data-value="999"' not in panel.text
         assert 'dash_foreign' not in panel.text
         assert 'dash_removed' not in panel.text
+        assert 'dash_demo_account' not in panel.text
+        assert 'data-value="888"' not in panel.text
         assert re.search(r'Contas conectadas</span>\s*<strong[^>]*>0</strong>', panel.text)
         assert "Total de 1 conta" in panel.text
         assert '<circle' not in panel.text

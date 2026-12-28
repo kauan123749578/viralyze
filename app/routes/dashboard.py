@@ -26,6 +26,7 @@ from app.media_access import signed_media_path, signed_media_url
 from app.templating import templates
 from app.config import settings
 from app.utils.charts import attach_area_paths, attach_chart_paths
+from app.utils.dashboard_data import dashboard_real_account, dashboard_real_publication
 from app.utils.official_analytics import user_official_insights_summary
 from app.utils.timezone import brt_now
 from core.database import get_db
@@ -200,6 +201,7 @@ def _reels_metric_sums(
                 func.count(PublishLog.like_count),
             ).where(
                 PublishLog.account_id.in_(account_ids),
+                dashboard_real_publication(),
                 PublishLog.status == "success",
                 PublishLog.content_type == "reel",
                 PublishLog.created_at >= _utc_naive(start_dt),
@@ -246,6 +248,7 @@ def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> l
             rows = db.scalars(
                 select(PublishLog.created_at).where(
                     PublishLog.account_id.in_(account_ids),
+                    dashboard_real_publication(),
                     PublishLog.status == "success",
                     PublishLog.content_type == "reel",
                     PublishLog.created_at >= _utc_naive(start),
@@ -301,6 +304,7 @@ def _reels_daily_views_chart(
         rows = db.execute(
             select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(
                 PublishLog.account_id.in_(account_ids),
+                dashboard_real_publication(),
                 PublishLog.status == "success",
                 PublishLog.content_type == "reel",
                 PublishLog.created_at >= _utc_naive(start_dt),
@@ -440,6 +444,7 @@ def _dashboard_insight_charts(db: Session, account_ids: list[int], start: dt.dat
     end_at = _utc_naive(_brt_day_bounds(end)[1])
     filters = (
             PublishLog.account_id.in_(account_ids),
+            dashboard_real_publication(),
             PublishLog.content_type == "reel",
             PublishLog.status == "success",
             PublishLog.created_at >= start_at,
@@ -536,6 +541,7 @@ def _dashboard_status_counts(db: Session, user_id: int, accounts: list[Instagram
         reel_status.update(dict(db.execute(
             select(PublishLog.status, func.count()).where(
                 PublishLog.account_id.in_(ids),
+                dashboard_real_publication(),
                 PublishLog.content_type == "reel",
                 PublishLog.status.in_(("success", "failed")),
                 PublishLog.created_at >= start,
@@ -581,6 +587,7 @@ def _visible_account_ids(db: Session, user_id: int) -> list[int]:
             select(InstagramAccount.id).where(
                 InstagramAccount.user_id == user_id,
                 InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+                dashboard_real_account(),
             )
         ).all()
     )
@@ -607,7 +614,7 @@ def _count_logs_by_accounts(
 ) -> int:
     if not account_ids:
         return 0
-    q = select(func.count(PublishLog.id)).where(PublishLog.account_id.in_(account_ids))
+    q = select(func.count(PublishLog.id)).where(PublishLog.account_id.in_(account_ids), dashboard_real_publication())
     if status:
         q = q.where(PublishLog.status == status)
     if day is not None:
@@ -650,6 +657,7 @@ def _orbit_day_payload(
                 select(PublishLog.created_at)
                 .where(
                     PublishLog.account_id.in_(ids),
+                    dashboard_real_publication(),
                     PublishLog.status == "success",
                     PublishLog.created_at >= _utc_naive(start),
                     PublishLog.created_at < _utc_naive(end),
@@ -759,7 +767,7 @@ def _recent_publish_logs(
         return []
     q = (
         select(PublishLog)
-        .where(PublishLog.account_id.in_(account_ids))
+        .where(PublishLog.account_id.in_(account_ids), dashboard_real_publication())
         .options(
             selectinload(PublishLog.account),
             selectinload(PublishLog.automation),
@@ -799,7 +807,7 @@ def _batch_status_counts(
     # jogava posts da noite de hoje no dia seguinte → KPI 0 e gráfico vazio.
     rows = db.execute(
         select(PublishLog.created_at, PublishLog.status)
-        .where(PublishLog.account_id.in_(account_ids), *time_filters)
+        .where(PublishLog.account_id.in_(account_ids), dashboard_real_publication(), *time_filters)
     ).all()
     for created_at, status in rows:
         day = _brt_date_from_db(created_at)
@@ -949,6 +957,8 @@ def _top_platform_players(
             PublishLog.status == "success",
             PublishLog.content_type == "reel",
             User.is_demo.is_not(True),
+            dashboard_real_account(),
+            dashboard_real_publication(),
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
         )
@@ -1027,6 +1037,8 @@ def _viewer_rank_entry(
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
+            dashboard_real_account(),
+            dashboard_real_publication(),
             PublishLog.status == "success",
             PublishLog.content_type == "reel",
             PublishLog.created_at >= _utc_naive(start),
@@ -1039,6 +1051,8 @@ def _viewer_rank_entry(
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
+            dashboard_real_account(),
+            dashboard_real_publication(),
             PublishLog.status == "success",
             PublishLog.content_type == "reel",
             PublishLog.created_at >= _utc_naive(start),
@@ -1049,6 +1063,8 @@ def _viewer_rank_entry(
 
     better_filters = [
         User.is_demo.is_not(True),
+        dashboard_real_account(),
+        dashboard_real_publication(),
         PublishLog.status == "success",
         PublishLog.content_type == "reel",
         PublishLog.created_at >= _utc_naive(start),
@@ -1243,6 +1259,7 @@ def _dashboard_context(
         .where(
             InstagramAccount.user_id == user.id,
             InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+            dashboard_real_account(),
         )
         .options(load_only(InstagramAccount.id, InstagramAccount.status))
     ).all()
@@ -1309,6 +1326,7 @@ def _dashboard_fast_context(db: Session, user: User, chart_days: int) -> dict:
         select(func.count(InstagramAccount.id)).where(
             InstagramAccount.user_id == user.id,
             InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+            dashboard_real_account(),
             InstagramAccount.created_at >= _utc_naive(_brt_day_bounds(month_start)[0]),
         ),
         label="new_accounts_month",
@@ -1351,6 +1369,7 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
         .where(
             InstagramAccount.user_id == user.id,
             InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
+            dashboard_real_account(),
         )
         .order_by(InstagramAccount.username.asc())
     ).all()
@@ -1382,6 +1401,7 @@ def _dashboard_heavy_context(db: Session, user: User, chart_days: int) -> dict:
                 select(PublishLog.account_id, func.count(PublishLog.id))
                 .where(
                     PublishLog.account_id.in_(account_ids),
+                    dashboard_real_publication(),
                     PublishLog.status == "success",
                     PublishLog.created_at
                     >= _utc_naive(_brt_day_bounds(today - dt.timedelta(days=30))[0]),
