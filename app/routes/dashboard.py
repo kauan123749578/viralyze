@@ -223,48 +223,6 @@ def _reels_metric_sums(
         raise
 
 
-def _reels_hourly_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
-    """Reels por hora nas 24 horas que terminam em `end` (BRT): a linha ocupa o gráfico todo."""
-    hour = dt.timedelta(hours=1)
-    last = end.astimezone(BRT).replace(minute=0, second=0, microsecond=0)
-    if last == end:
-        last -= hour
-    start = last - hour * 23
-    counts = [0] * 24
-    if account_ids:
-        try:
-            rows = db.scalars(
-                select(PublishLog.created_at).where(
-                    PublishLog.account_id.in_(account_ids),
-                    dashboard_real_publication(),
-                    PublishLog.status == "success",
-                    PublishLog.content_type == "reel",
-                    PublishLog.created_at >= _utc_naive(start),
-                    PublishLog.created_at < _utc_naive(end),
-                )
-            ).all()
-        except OperationalError as exc:
-            log.warning("reels hourly chart timeout: %s", exc)
-            try:
-                db.rollback()
-            except Exception:
-                pass
-            rows = []
-        for created_at in rows:
-            if created_at.tzinfo is None:
-                created_at = created_at.replace(tzinfo=dt.timezone.utc)
-            counts[min(23, max(0, int((created_at - start) / hour)))] += 1
-    out = []
-    for i in range(24):
-        since = start + hour * i
-        out.append({
-            "label": f"{since:%H}:00",
-            "tip": f"{since:%H}:00 às {since + hour:%H}:00",
-            "reels": counts[i],
-        })
-    return out
-
-
 def _reels_daily_views_chart(
     db: Session, account_ids: list[int], start: dt.date, end: dt.date
 ) -> list[dict]:
@@ -321,7 +279,7 @@ def _reels_daily_views_chart(
         n = by_day[d]["reels"]
         eng = round(lk / v * 100, 1) if v else 0.0
         label = WEEKDAY_LABELS[d.weekday()] if len(day_list) <= 7 else d.strftime("%d/%m")
-        out.append({"label": label, "views": v, "eng": eng, "reels": n, "success": n})
+        out.append({"label": label, "tip": f"{WEEKDAY_LABELS[d.weekday()]} · {d:%d/%m}", "views": v, "eng": eng, "reels": n, "success": n})
     return out
 
 
@@ -362,16 +320,11 @@ def _build_reels_overview(
     prev_eng = round(prev["likes"] / prev["views"] * 100, 1) if prev["views"] else 0.0
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
 
-    if period_key in ("today", "yesterday"):
-        # Reels por hora nas últimas 24h (ontem: o dia inteiro), sem média: a linha enche o gráfico.
-        window_end = brt_now() if period_key == "today" else _brt_day_bounds(start)[1]
-        chart = _reels_hourly_chart(db, account_ids, window_end)
-        values = [pt["reels"] for pt in chart]
-        low, top = 0, _nice_chart_max(max(values, default=0))
-    else:
-        chart = _reels_daily_views_chart(db, account_ids, start, end)
-        values = [pt["reels"] for pt in chart]
-        low, top = 0, _nice_chart_max(max(values, default=0))
+    # Gráfico por dia. Hoje/Ontem: os 7 dias que terminam no dia escolhido (um dia só daria um ponto).
+    chart_start = end - dt.timedelta(days=6) if period_key in ("today", "yesterday") else start
+    chart = _reels_daily_views_chart(db, account_ids, chart_start, end)
+    values = [pt["reels"] for pt in chart]
+    low, top = 0, _nice_chart_max(max(values, default=0))
     plot_top, plot_bottom = 18, 198
     line_path, area_path = attach_area_paths(
         chart, values, low=low, top=top, max_h=plot_bottom - plot_top, base_y=plot_bottom,

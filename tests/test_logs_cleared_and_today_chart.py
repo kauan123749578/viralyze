@@ -63,20 +63,20 @@ def test_cleared_logs_can_be_shown_again_and_support_sees_everything():
         assert "Mostrando 1-5 de 7 resultados" in seen
 
 
-def test_today_chart_is_hourly_over_last_24_hours(monkeypatch):
+def test_today_chart_is_by_day_over_last_7_days(monkeypatch):
     init_db()
     now = dt.datetime(2026, 12, 27, 6, 37, tzinfo=dash.BRT)
     monkeypatch.setattr(dash, "brt_now", lambda: now)
     with SessionLocal() as db:
-        user = User(username="chart_hourly", password_hash="unused", plan_id="pro")
+        user = User(username="chart_daily", password_hash="unused", plan_id="pro")
         db.add(user)
         db.flush()
-        account = InstagramAccount(user_id=user.id, username="conta_hourly")
+        account = InstagramAccount(user_id=user.id, username="conta_daily")
         db.add(account)
         db.flush()
-        # 06:27, 05:37, 05:30, 00:07 hoje, 22:17 de ontem e uma fora da janela.
-        for minutes in (10, 60, 67, 390, 500, 1500):
-            created = (now - dt.timedelta(minutes=minutes)).astimezone(dt.timezone.utc).replace(tzinfo=None)
+        # hoje 2x, ontem 1x, 6 dias atrás 1x e uma de 8 dias atrás (fora da janela)
+        for days, minutes in ((0, 10), (0, 60), (1, 0), (6, 0), (8, 0)):
+            created = (now - dt.timedelta(days=days, minutes=minutes)).astimezone(dt.timezone.utc).replace(tzinfo=None)
             db.add(PublishLog(account_id=account.id, status="success", content_type="reel", created_at=created))
         db.flush()
         result = dash._build_reels_overview(
@@ -84,12 +84,8 @@ def test_today_chart_is_hourly_over_last_24_hours(monkeypatch):
             comment_replies_total=0, total_followers=None,
         )
     chart = result["chart"]
-    reels = [pt["reels"] for pt in chart]
-    assert len(reels) == 24
-    assert chart[0]["label"] == "07:00" and chart[-1]["label"] == "06:00"
-    assert reels[-7:] == [1, 0, 0, 0, 0, 2, 1]
-    assert reels[15] == 1 and sum(reels) == 5
-    assert chart[-1]["tip"] == "06:00 às 07:00"
+    assert [pt["reels"] for pt in chart] == [1, 0, 0, 0, 0, 1, 2]
+    assert chart[-1]["label"] == "Dom" and chart[-1]["tip"] == "Dom · 27/12"
 
 
 def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, tmp_path):
