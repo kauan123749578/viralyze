@@ -147,7 +147,7 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, 
         assert "Total de 1 conta" in panel.text
         assert '<circle' not in panel.text
         assert re.search(r'data-dash-mount="kpi".*?>17</strong>', panel.text, re.S)
-        assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong>1</strong>', panel.text)
+        assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong[^>]*>1</strong>', panel.text)
         with SessionLocal() as db:
             db.add_all(
                 PublishLog(account_id=own_id, status="success", content_type="reel",

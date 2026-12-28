@@ -3,7 +3,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=102" />
-<link rel="stylesheet" href="/static/dash-zb.css?v=3" />
+<link rel="stylesheet" href="/static/dash-zb.css?v=4" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -53,7 +53,7 @@
       </div>
     </article>
     <article class="og-glass-card dash-activity" id="dashActivityCard" data-latest-id="{{ latest_log_id or 0 }}">
-      {{ card_head('Log de atividades', 'Eventos recentes', 'trending-up', '/logs', 'Ver todos') }}
+      {{ card_head('Log de atividades', 'Eventos recentes', 'activity', '/logs', 'Ver todos') }}
       <div class="dash-activity-body" id="dash-activity-mount" tabindex="0" aria-label="Eventos recentes">
         {% if dash_lazy %}<p class="og-empty">Carregando atividades&hellip;</p>
         {% else %}{% include "partials/dashboard_activity.html" %}{% endif %}

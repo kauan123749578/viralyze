@@ -2394,7 +2394,8 @@
       if (!res.ok) throw new Error("fail");
       const data = await res.json();
       if (!listMount.isConnected) return;
-      const players = (data.top_players || []).filter((player) => !player.is_demo);
+      // Demos de marketing configurados no admin também entram no Top do Dia.
+      const players = data.top_players || [];
       listMount.innerHTML = renderRankListHtml(players.slice(0, 3));
       if (modalMount) {
         modalMount.innerHTML = renderRankModalHtml(players, data.my_rank);
@@ -2602,6 +2603,39 @@
       } catch (_) {}
     }
 
+    // Número que muda sozinho quando o log recebe um Reel novo (sem recarregar).
+    function bumpCount(el, delta) {
+      if (!el) return;
+      const current = Number(String(el.textContent).replace(/\D/g, "")) || 0;
+      const next = Math.max(0, current + delta);
+      el.textContent = next.toLocaleString("pt-BR");
+      el.classList.remove("is-bump");
+      void el.offsetWidth;
+      el.classList.add("is-bump");
+      return next;
+    }
+
+    function syncCounters(fresh) {
+      const reels = fresh.filter((it) => it.content_type === "reel");
+      const ok = reels.filter((it) => it.status === "success").length;
+      const failed = reels.filter((it) => it.status === "failed").length;
+      if (!ok && !failed) return;
+      if (ok) {
+        bumpCount(document.querySelector('[data-status-count="success"]'), ok);
+        // "Ontem" não inclui o post de agora
+        const days = document.querySelector(".dash-redesign")?.dataset.chartDays;
+        if (days !== "0") bumpCount(document.querySelector('[data-kpi="reels"]'), ok);
+        const proc = document.querySelector('[data-status-count="processing"]');
+        if (proc && /\d/.test(proc.textContent)) {
+          const left = bumpCount(proc, -ok);
+          if (!left) proc.closest(".dash-status-row")?.classList.remove("is-live");
+        }
+      }
+      if (failed) bumpCount(document.querySelector('[data-status-count="failed"]'), failed);
+      clearTimeout(syncCounters.rankTimer);
+      syncCounters.rankTimer = setTimeout(() => { loadDashboardRank(); }, 1500);
+    }
+
     function ingest(items) {
       if (!items || !items.length) return;
       const fresh = items.filter(
@@ -2609,6 +2643,7 @@
       );
       if (!fresh.length) return;
       prependItems(fresh);
+      syncCounters(fresh);
     }
 
     async function pollOnce() {

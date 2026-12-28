@@ -17,7 +17,7 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
-from sqlalchemy import desc, func, select, text
+from sqlalchemy import and_, desc, func, or_, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, load_only, selectinload
 
@@ -945,6 +945,24 @@ def _rank_reel_filters(start: dt.datetime, end: dt.datetime):
     )
 
 
+def _rank_entry_filters(start: dt.datetime, end: dt.datetime):
+    """Quem entra no Top do Dia: reais pela regra da Meta + demos de marketing do admin."""
+    return (
+        or_(
+            and_(
+                User.is_demo.is_not(True),
+                InstagramAccount.provider == "meta",
+                PublishLog.media_id.regexp_match(r"^[0-9]+$"),
+            ),
+            and_(User.is_demo.is_(True), InstagramAccount.provider == "demo"),
+        ),
+        PublishLog.status == "success",
+        PublishLog.content_type == "reel",
+        PublishLog.created_at >= _utc_naive(start),
+        PublishLog.created_at < _utc_naive(end),
+    )
+
+
 def _reel_post_count():
     """Reels únicos: o mesmo post registrado duas vezes conta uma vez."""
     return func.count(PublishLog.media_id.distinct())
@@ -974,10 +992,7 @@ def _top_platform_players(
         )
         .join(InstagramAccount, InstagramAccount.user_id == User.id)
         .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
-        .where(
-            User.is_demo.is_not(True),
-            *_rank_reel_filters(start, end),
-        )
+        .where(*_rank_entry_filters(start, end))
     )
     if not _rank_sees_private_users(viewer):
         query = query.where(User.owner_private.isnot(True))
@@ -1066,10 +1081,7 @@ def _viewer_rank_entry(
     ) or 0
     my_views = int(my_views)
 
-    better_filters = [
-        User.is_demo.is_not(True),
-        *_rank_reel_filters(start, end),
-    ]
+    better_filters = [*_rank_entry_filters(start, end)]
     if not _rank_sees_private_users(viewer):
         better_filters.append(User.owner_private.isnot(True))
     better_q = (

@@ -4,7 +4,7 @@
     ('Contas conectadas', 'instagram', connected_accounts_count|default(0), none, 'Contas ativas no Instagram'),
     ('Curtidas', 'heart', R.likes_total, R.likes_growth|default(none), 'Nos Reels do período · acumuladas'),
     ('Reels publicados', 'zap', R.reels_published, R.reels_growth, 'Publicações concluídas'),
-    ('Novos seguidores', 'users', none, none, 'Histórico indisponível')
+    ('Novos seguidores', 'users', none, none, 'Seguidores ganhos no período')
   ] %}
   <article class="og-glass-card ib2-kpi__card" role="listitem">
     <header class="dash-kpi-head">
@@ -12,13 +12,13 @@
       <span class="dash-card-icon"><i data-lucide="{{ icon }}"></i></span>
     </header>
     <div class="dash-kpi-copy">
-      <strong class="ib2-kpi__value">{{ '{:,}'.format(value)|replace(',', '.') if value is not none and not dash_lazy else '—' }}</strong>
+      {# Sem dado (insights/seguidores) mostra 0 em vez de traço. #}
+      <strong class="ib2-kpi__value"{% if icon == 'zap' %} data-kpi="reels"{% endif %}>{{ '—' if dash_lazy else '{:,}'.format(value or 0)|replace(',', '.') }}</strong>
       <span class="ib2-kpi__hint">
         {% if dash_lazy %}Carregando…
         {% elif growth is not none %}
           <span class="dash-growth{% if growth > 0 %} is-up{% elif growth < 0 %} is-down{% endif %}">{{ '↗ +' if growth > 0 else ('↘ ' if growth < 0 else '') }}{{ growth|string|replace('.', ',') }}%</span>
           {{ comparison }}
-        {% elif value is none and icon != 'users' %}Insights indisponíveis
         {% else %}{{ note }}{% endif %}
       </span>
     </div>
@@ -61,7 +61,7 @@
       <li class="dash-status-row{% if key == 'processing' and value %} is-live{% endif %}">
         <span class="dash-status-label">{% if icon %}<i data-lucide="{{ icon }}"></i>{% endif %}{{ label }}</span>
         <span class="dash-status-track" aria-hidden="true"><span class="dash-status-fill dash-fill-{{ key }}" style="width:{{ pct }}%"></span></span>
-        <strong{% if value is none %} title="Estado indisponível na fila"{% endif %}>{{ format_count(value) if value is not none else '—' }}</strong>
+        <strong data-status-count="{{ key }}"{% if value is none %} title="Estado indisponível na fila"{% endif %}>{{ format_count(value) if value is not none else '—' }}</strong>
         {% if is_accounts %}<small>{{ pct|string|replace('.', ',') }}%</small>{% endif %}
       </li>
     {% endfor %}

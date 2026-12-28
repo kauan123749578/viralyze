@@ -141,26 +141,32 @@ body:has(.dash-redesign) .shark-content { background: #060608; }
 .dash-redesign .ib2-chart-line { filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.35)); }
 
 /* ---------- Log de atividades ---------- */
-/* ícone tendência num quadrado com a cor de destaque (brand) */
-.dash-redesign .dash-activity {
-  --brand-500: #22c55e;
-  --brand-400: #4ade80;
-}
+/* ícone de atividade num quadrado branco translúcido (brand = branco) */
+.dash-redesign .dash-activity { --brand-500: #ffffff; }
 .dash-redesign .dash-activity .dash-section-head .dash-card-icon {
-  flex-basis: 36px;
-  width: 36px;
-  height: 36px;
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
   border: 1px solid color-mix(in srgb, var(--brand-500) 20%, transparent);
   border-radius: 8px;
   background: color-mix(in srgb, var(--brand-500) 8%, transparent);
   color: var(--brand-500);
-  transition: all 0.3s ease;
 }
-.dash-redesign .dash-activity:hover .dash-section-head .dash-card-icon {
-  background: color-mix(in srgb, var(--brand-500) 14%, transparent);
-  color: var(--brand-400);
+.dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 20px; height: 20px; stroke-width: 2; }
+@media (max-width: 768px) {
+  .dash-redesign .dash-activity .dash-section-head .dash-card-icon { flex-basis: 36px; width: 36px; height: 36px; }
+  .dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 18px; height: 18px; }
 }
-.dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 18px; height: 18px; stroke-width: 2; }
+
+/* número que muda ao vivo (Reel novo no log): flash verde e volta ao branco */
+.dash-redesign .is-bump { animation: zb-bump 1.1s ease-out; }
+@keyframes zb-bump {
+  0% { color: #fff; transform: scale(1); }
+  18% { color: #4ade80; transform: scale(1.14); text-shadow: 0 0 14px rgba(74, 222, 128, 0.7); }
+  100% { color: inherit; transform: scale(1); text-shadow: none; }
+}
+.dash-redesign [data-status-count], .dash-redesign [data-kpi] { display: inline-block; transform-origin: right center; }
+.dash-redesign [data-kpi] { transform-origin: left center; }
 .dash-redesign .dash-activity { display: flex; flex-direction: column; }
 .dash-redesign .dash-activity-body { flex: 1; min-height: 0; max-height: none; }
 @media (min-width: 1101px) {
