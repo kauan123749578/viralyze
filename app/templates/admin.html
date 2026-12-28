@@ -2,7 +2,7 @@
 {% block title %}Painel Admin — ZayonFlow{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74">
-<link rel="stylesheet" href="/static/admin.css?v=4">
+<link rel="stylesheet" href="/static/admin.css?v=5">
 <link rel="stylesheet" href="/static/admin-manage.css?v=1">
 {% endblock %}
 {% block content %}
@@ -200,6 +200,12 @@
     {% if error == 'creator_key_secret' or not creator_keys_ready %}
     <div class="alert alert-error">Falta configurar a variável <code>CREATOR_ACCESS_SECRET</code> no servidor (Railway) com o mesmo segredo do Creator. Sem ela as chaves não funcionam no programa.</div>
     {% endif %}
+    {% if error == 'creator_key_noplan' %}
+    <div class="alert alert-error">Esse cliente não tem plano pago ativo. Desmarque "Vencer junto com o plano" para gerar pelos dias escolhidos.</div>
+    {% endif %}
+    {% if ok == 'creator_key_deleted' %}
+    <div class="alert alert-ok">Chave removida do histórico.</div>
+    {% endif %}
     {% if error == 'creator_key_user' %}
     <div class="alert alert-error">Esse usuário não existe no ZayonFlow. Escolha um da lista ou deixe o campo Cliente vazio.</div>
     {% endif %}
@@ -227,8 +233,12 @@
       <label class="ad-ckeys-user">Cliente (opcional)
         <input type="text" name="assigned_user" list="ckeys-users" placeholder="@usuário do ZayonFlow" autocomplete="off">
         <datalist id="ckeys-users">
-          {% for u in creator_key_users %}<option value="@{{ u.username }}">{{ u.email or '' }}</option>{% endfor %}
+          {% for u in creator_key_users %}{% set pu = creator_key_plan_until.get(u.username|lower) %}<option value="@{{ u.username }}">{{ u.email or '' }}{% if pu %} · plano até {{ pu|localtime('%d/%m/%Y') }}{% endif %}</option>{% endfor %}
         </datalist>
+      </label>
+      <label class="ad-ckeys-check" title="Com cliente pagante selecionado, a chave vence junto com o plano dele (ignora os dias escolhidos)">
+        <span><input type="checkbox" name="follow_plan" value="1" checked> Vencer junto com o plano</span>
+        <small>só para cliente com plano pago</small>
       </label>
       <label class="ad-ckeys-note">Observação (opcional)
         <input type="text" name="note" maxlength="255" placeholder="ex.: nome do cliente / WhatsApp">
@@ -239,16 +249,32 @@
     <div class="admin-scroll-card ad-ckeys-table">
       <div class="admin-scroll-card-body" style="max-height:360px">
         <table class="og-table" style="margin:0">
-          <thead><tr><th>Quando</th><th>Dias</th><th>Cliente</th><th>Observação</th><th>Chave</th><th></th></tr></thead>
+          <thead><tr><th>Quando</th><th>Validade</th><th>Cliente</th><th>Observação</th><th>Chave</th><th></th></tr></thead>
           <tbody>
             {% for k in creator_keys %}
             <tr{% if k.id in new_key_ids %} class="ad-ckeys-row-new"{% endif %}>
               <td class="muted" style="font-size:12px;white-space:nowrap">{{ k.created_at|localtime('%d/%m/%Y %H:%M') }}</td>
-              <td>{{ k.days }}</td>
+              <td style="white-space:nowrap">
+                {% if k.expires_at %}
+                  {% set exp = k.expires_at if k.expires_at.tzinfo else k.expires_at.replace(tzinfo=now_utc.tzinfo) %}
+                  {% set left = ((exp - now_utc).total_seconds() / 86400)|round(0, 'ceil')|int %}
+                  {% if left > 0 %}<span class="ad-ckeys-left{% if left <= 5 %} is-low{% endif %}">{{ left }} dia{{ 's' if left != 1 }} restante{{ 's' if left != 1 }}</span>{% else %}<span class="ad-ckeys-left is-out">Vencida</span>{% endif %}
+                  <small class="muted">até {{ k.expires_at|localtime('%d/%m/%Y') }} (plano)</small>
+                {% else %}
+                  {{ k.days }} dias<small class="muted">após o 1º login</small>
+                {% endif %}
+              </td>
               <td>{% if k.assigned_user_id and creator_key_user_names.get(k.assigned_user_id) %}<a href="/admin/users/{{ k.assigned_user_id }}/manage">@{{ creator_key_user_names[k.assigned_user_id] }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
               <td class="muted" style="font-size:12px">{{ k.note or '—' }}</td>
               <td><code class="ad-ckeys-key" title="{{ k.access_key }}">{{ k.access_key[:22] }}…</code></td>
-              <td><button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ k.access_key }}">Copiar</button></td>
+              <td style="white-space:nowrap">
+                <button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ k.access_key }}">Copiar</button>
+                <form method="post" action="/admin/creator-keys/{{ k.id }}/delete" style="display:inline;margin:0 0 0 6px"
+                      onsubmit="return confirm('Excluir esta chave do histórico?\n\nAtenção: se o cliente já usou a chave, ela continua funcionando no programa até vencer (a validação é offline).');">
+                  <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+                  <button type="submit" class="btn btn-sm ad-ckeys-del" title="Excluir do histórico">Excluir</button>
+                </form>
+              </td>
             </tr>
             {% endfor %}
           </tbody>

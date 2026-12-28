@@ -386,6 +386,12 @@ def admin_dashboard(
             "creator_keys_ready": creator_keys_configured(),
             "creator_key_users": users if show_creator_keys else [],
             "creator_key_user_names": {u.id: u.username for u in users} if show_creator_keys else {},
+            "creator_key_plan_until": {
+                u.username.lower(): (u.plan_paid_until.replace(tzinfo=dt.timezone.utc) if u.plan_paid_until.tzinfo is None else u.plan_paid_until)
+                for u in users
+                if show_creator_keys and (u.plan_id or "free") in PAID_PLAN_IDS and u.plan_paid_until and not trial_or_plan_expired(u)
+            },
+            "now_utc": dt.datetime.now(dt.timezone.utc),
             "creator_key_max_days": MAX_DAYS,
             "creator_key_max_batch": MAX_BATCH,
         },
@@ -398,6 +404,7 @@ def admin_create_creator_keys(
     count: int = Form(1),
     note: str = Form(""),
     assigned_user: str = Form(""),
+    follow_plan: str = Form(""),
     db: Session = Depends(get_db),
     owner: User = Depends(get_admin_user),
 ):
@@ -413,12 +420,22 @@ def admin_create_creator_keys(
         if target is None:
             return RedirectResponse("/admin?chaves=1&error=creator_key_user", status_code=status.HTTP_303_SEE_OTHER)
         assigned_id = target.id
+    expires_at: dt.datetime | None = None
+    if follow_plan and assigned_id:
+        until = target.plan_paid_until
+        if until is not None and until.tzinfo is None:
+            until = until.replace(tzinfo=dt.timezone.utc)
+        now = dt.datetime.now(dt.timezone.utc)
+        if (target.plan_id or "free") not in PAID_PLAN_IDS or until is None or until <= now:
+            return RedirectResponse("/admin?chaves=1&error=creator_key_noplan", status_code=status.HTTP_303_SEE_OTHER)
+        expires_at = until
+        days = max(1, min(MAX_DAYS, int(-(-(until - now).total_seconds() // 86400))))
     rows: list[CreatorAccessKey] = []
     for _ in range(count):
-        key, kid, valid_days = generate_creator_key(days)
+        key, kid, valid_days = generate_creator_key(days, expires_at.timestamp() if expires_at else None)
         row = CreatorAccessKey(
             key_id=kid, access_key=key, days=valid_days, note=note,
-            created_by_id=owner.id, assigned_user_id=assigned_id,
+            created_by_id=owner.id, assigned_user_id=assigned_id, expires_at=expires_at,
         )
         db.add(row)
         rows.append(row)
@@ -428,6 +445,20 @@ def admin_create_creator_keys(
         f"/admin?chaves=1&ok=creator_keys&from={first}#admin-creator-keys",
         status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@router.post("/creator-keys/{key_row_id}/delete")
+def admin_delete_creator_key(
+    key_row_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_admin_user),
+):
+    """Remove a chave do histórico do painel (não bloqueia no PC do cliente: validação é offline)."""
+    row = db.get(CreatorAccessKey, key_row_id)
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return RedirectResponse("/admin?chaves=1&ok=creator_key_deleted#admin-creator-keys", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/users/{user_id}/impersonate")

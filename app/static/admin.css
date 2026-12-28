@@ -166,3 +166,13 @@ body.premium-app .shark-content:has(.admin-ops) { background-color: #060608; }
 .ad-ckeys-row-new td { background: rgba(34,197,94,.06); }
 .ad-ckeys-user { min-width: 200px; }
 .ad-ckeys-user input { width: 220px; }
+.ad-ckeys-check { justify-content: flex-end; }
+.ad-ckeys-check span { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: #0b0b0e; color: #e4e4e8; font-size: 13px; cursor: pointer; }
+.ad-ckeys-check input { width: 15px; height: 15px; accent-color: #22c55e; margin: 0; }
+.ad-ckeys-check small { order: -1; font-size: 11px; }
+.ad-ckeys-table td small { display: block; margin-top: 2px; font-size: 11px; }
+.ad-ckeys-left { font-weight: 600; color: #86efac; }
+.ad-ckeys-left.is-low { color: #fcd34d; }
+.ad-ckeys-left.is-out { color: #fca5a5; }
+.ad-ckeys-del { color: #fca5a5; }
+.ad-ckeys-del:hover { border-color: rgba(239,68,68,.5); }

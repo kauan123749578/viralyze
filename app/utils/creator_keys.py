@@ -41,13 +41,19 @@ def _sign(payload_b64: str) -> str:
     return _b64url_encode(sig)
 
 
-def generate_creator_key(days: int) -> tuple[str, str, int]:
-    """Retorna (chave, key_id, dias). Dias contam a partir do 1º login do cliente."""
+def generate_creator_key(days: int, expires_at: float | None = None) -> tuple[str, str, int]:
+    """Retorna (chave, key_id, dias). Dias contam a partir do 1º login do cliente.
+
+    expires_at (timestamp UTC): data final fixa (ex.: fim do plano pago). O Creator
+    novo para na data que vier primeiro; o antigo ignora e usa só os dias.
+    """
     if not creator_keys_configured():
         raise RuntimeError("CREATOR_ACCESS_SECRET não configurado")
     days = max(1, min(MAX_DAYS, int(days)))
     kid = secrets.token_hex(4)
-    payload = {"kid": kid, "days": days, "iat": int(time.time()), "v": 1}
+    payload: dict = {"kid": kid, "days": days, "iat": int(time.time()), "v": 1}
+    if expires_at:
+        payload["exp"] = int(expires_at)
     payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     return f"{KEY_PREFIX}-{payload_b64}.{_sign(payload_b64)}", kid, days
 

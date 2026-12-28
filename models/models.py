@@ -186,6 +186,8 @@ class CreatorAccessKey(Base):
     assigned_user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Fim fixo da chave (ex.: vencimento do plano pago do cliente). None = só dias após 1º login.
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
