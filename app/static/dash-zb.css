@@ -467,3 +467,18 @@ body:has(.dash-redesign) .ib2-periods--bar .ib2-period.is-active { background: #
   will-change: transform;
   backface-visibility: hidden;
 }
+
+/* Rank: lista com scroll invisível (até 20 usuários) sem esticar o card. */
+.dash-redesign .ib2-bottom > .dash-rank { display: flex; flex-direction: column; }
+.dash-redesign .dash-rank #rank-list-mount {
+  display: block;
+  flex: 1 1 0;
+  min-height: 150px;
+  contain: size;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dash-redesign .dash-rank #rank-list-mount::-webkit-scrollbar { width: 0; height: 0; display: none; }

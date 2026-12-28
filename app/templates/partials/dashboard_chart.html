@@ -4,7 +4,7 @@
 {% if R.chart_line_path %}
 {# Dados para o desenho estilo ZayonBot (static/dash-chart.js) #}
 <script type="application/json" data-zb-chart>{{ {
-  'metric': R.metric_label|default('Média por hora (7 h)' if R.period_key in ('today', 'yesterday') else 'Reels publicados'),
+  'metric': R.metric_label|default('Reels publicados'),
   'points': R.chart|map(attribute='label')|list,
   'tips': R.chart|map(attribute='tip', default='')|list,
   'values': R.chart|map(attribute='pace' if R.chart and R.chart[0].pace is defined else 'reels')|list,
@@ -37,7 +37,7 @@
     <div hidden>
       {% for pt in R.chart %}
       <span data-chart-x="{{ pt.x }}" data-label="{{ pt.tip|default(pt.label) }}"
-        data-value="{{ (pt.pace|string|replace('.', ',')) if pt.pace is defined else ('{:,}'.format(pt.reels)|replace(',', '.')) }}"></span>
+        data-value="{{ (pt.pace|string|replace('.', ',')) if pt.pace is defined else ('{:,}'.format(pt.reels or 0)|replace(',', '.')) }}"></span>
       {% endfor %}
     </div>
     <div class="ib2-chart-axis">
@@ -50,7 +50,7 @@
     </div>
     <div class="ib2-chart-tooltip" hidden>
       <strong class="ib2-chart-tooltip__time"></strong>
-      <span class="ib2-chart-tooltip__row">{{ R.metric_label|default('Média por hora (7 h)' if R.period_key in ('today', 'yesterday') else 'Reels publicados') }} <b></b></span>
+      <span class="ib2-chart-tooltip__row">{{ R.metric_label|default('Reels publicados') }} <b></b></span>
     </div>
   </div>
 </div>

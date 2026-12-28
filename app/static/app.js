@@ -2396,7 +2396,7 @@
       if (!listMount.isConnected) return;
       // Demos de marketing configurados no admin também entram no Top do Dia.
       const players = data.top_players || [];
-      listMount.innerHTML = renderRankListHtml(players.slice(0, 3));
+      listMount.innerHTML = renderRankListHtml(players.slice(0, 20));
       if (modalMount) {
         modalMount.innerHTML = renderRankModalHtml(players, data.my_rank);
       }

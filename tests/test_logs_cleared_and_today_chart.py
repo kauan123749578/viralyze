@@ -63,18 +63,19 @@ def test_cleared_logs_can_be_shown_again_and_support_sees_everything():
         assert "Mostrando 1-5 de 7 resultados" in seen
 
 
-def test_today_chart_covers_last_24_hours(monkeypatch):
+def test_today_chart_is_hourly_from_midnight(monkeypatch):
     init_db()
-    now = dt.datetime(2026, 12, 27, 0, 37, tzinfo=dash.BRT)
+    now = dt.datetime(2026, 12, 27, 6, 37, tzinfo=dash.BRT)
     monkeypatch.setattr(dash, "brt_now", lambda: now)
     with SessionLocal() as db:
-        user = User(username="chart_24h", password_hash="unused", plan_id="pro")
+        user = User(username="chart_hourly", password_hash="unused", plan_id="pro")
         db.add(user)
         db.flush()
-        account = InstagramAccount(user_id=user.id, username="conta_24h")
+        account = InstagramAccount(user_id=user.id, username="conta_hourly")
         db.add(account)
         db.flush()
-        for minutes in (10, 60, 200, 1430, 1450, 3000):
+        # 06:27, 05:37, 05:30, 00:07 hoje e uma de ontem (fora do gráfico).
+        for minutes in (10, 60, 67, 390, 500):
             created = (now - dt.timedelta(minutes=minutes)).astimezone(dt.timezone.utc).replace(tzinfo=None)
             db.add(PublishLog(account_id=account.id, status="success", content_type="reel", created_at=created))
         db.flush()
@@ -84,10 +85,10 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
         )
     reels = [pt["reels"] for pt in result["chart"]]
     assert len(reels) == 24
-    assert (reels[0], reels[20], reels[22], reels[23], sum(reels)) == (1, 1, 0, 2, 4)
-    assert result["chart"][-1]["label"] == "00h"
-    assert result["chart"][-1]["tip"] == "23:37 às 00:37"
-    assert result["chart_line_path"].count("C") == 23
+    assert reels[:7] == [1, 0, 0, 0, 0, 2, 1]
+    assert reels[7:] == [None] * 17
+    assert result["chart"][0]["label"] == "00:00"
+    assert result["chart"][-1]["tip"] == "23:00 às 00:00"
 
 
 def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, tmp_path):
@@ -179,28 +180,3 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, 
         assert image.status_code == 200 and image.content == photo
         assert not any(row["is_demo"] for row in ranking)
         assert not any("@" in row["display_name"] for row in ranking)
-
-
-@pytest.mark.parametrize("every", [1, 2, 3, 4])
-def test_steady_rounds_draw_a_calm_line(every):
-    counts = [120 if hour % every == 0 else 0 for hour in range(24 + dash._PACE_LEAD_HOURS)]
-    pace = dash._smooth_hourly(counts)
-    assert len(pace) == 24
-    assert max(pace) - min(pace) < 0.2
-    assert abs(pace[0] - 120 / every) < 0.2
-    assert abs(pace[-1] - pace[0]) <= pace[0] * 0.2
-    low, top = dash._chart_range(pace)
-    assert low < min(pace) and top >= max(pace)
-
-
-def test_empty_pace_starts_at_zero():
-    assert dash._chart_range(dash._smooth_hourly([0] * (24 + dash._PACE_LEAD_HOURS))) == (0, 4)
-
-
-def test_reels_chart_uses_observed_values_and_keeps_vertical_headroom():
-    counts = [60] * 29 + [84]
-    pace = dash._smooth_hourly(counts)
-    assert pace[-2:] == [60.0, 61.0]
-    low, top = dash._chart_range([54.5, 60, 64.5])
-    assert low < 54.5 < 64.5 < top
-    assert top - low <= 20

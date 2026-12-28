@@ -223,26 +223,11 @@ def _reels_metric_sums(
         raise
 
 
-# Médias de 2h, 3h e 4h combinadas: anula rodadas nesses intervalos, que virariam ondinhas.
-_PACE_WEIGHTS = (1, 3, 5, 6, 5, 3, 1)
-_PACE_LEAD_HOURS = len(_PACE_WEIGHTS) - 1
-
-
-def _smooth_hourly(counts: list[int]) -> list[float]:
-    """Média móvel ponderada das últimas sete horas observadas."""
-    total = sum(_PACE_WEIGHTS)
-    return [
-        round(sum(n * w for n, w in zip(counts[i - _PACE_LEAD_HOURS : i + 1], _PACE_WEIGHTS)) / total, 1)
-        for i in range(_PACE_LEAD_HOURS, len(counts))
-    ]
-
-
-def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
-    """24 faixas completas de 1h terminando em `end` (BRT)."""
+def _reels_day_hourly_chart(db: Session, account_ids: list[int], day: dt.date, now: dt.datetime) -> list[dict]:
+    """Reels por hora de 00:00 a 23:00 (BRT), como o gráfico da ZayonBot. Horas futuras ficam vazias."""
     hour = dt.timedelta(hours=1)
-    hours = 24 + _PACE_LEAD_HOURS
-    start = end - hour * hours
-    counts = [0] * hours
+    start, end = _brt_day_bounds(day)
+    counts = [0] * 24
     if account_ids:
         try:
             rows = db.scalars(
@@ -256,7 +241,7 @@ def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> l
                 )
             ).all()
         except OperationalError as exc:
-            log.warning("reels 24h chart timeout: %s", exc)
+            log.warning("reels hourly chart timeout: %s", exc)
             try:
                 db.rollback()
             except Exception:
@@ -265,15 +250,14 @@ def _reels_24h_chart(db: Session, account_ids: list[int], end: dt.datetime) -> l
         for created_at in rows:
             if created_at.tzinfo is None:
                 created_at = created_at.replace(tzinfo=dt.timezone.utc)
-            counts[min(hours - 1, max(0, int((created_at - start) / hour)))] += 1
+            counts[min(23, max(0, int((created_at - start) / hour)))] += 1
     out = []
-    for i, pace in enumerate(_smooth_hourly(counts), start=_PACE_LEAD_HOURS):
-        since = (start + hour * i).astimezone(BRT)
+    for h in range(24):
+        since = start + hour * h
         out.append({
-            "label": (since + hour).strftime("%Hh"),
-            "tip": f"{since:%H:%M} às {since + hour:%H:%M}",
-            "reels": counts[i],
-            "pace": pace,
+            "label": f"{h:02d}:00",
+            "tip": f"{h:02d}:00 às {(h + 1) % 24:02d}:00",
+            "reels": counts[h] if since <= now else None,
         })
     return out
 
@@ -352,25 +336,6 @@ def _nice_chart_max(raw: int) -> int:
     return int(step * 4)
 
 
-def _chart_range(values: list[float]) -> tuple[int, int]:
-    """(base, topo) do eixo. Ritmo alto e estável não começa do zero, senão vira uma reta."""
-    peak = max(values, default=0)
-    if peak < 8:
-        return 0, _nice_chart_max(math.ceil(peak))
-    minimum = min(values)
-    padding = max(1, (peak - minimum) * 0.12, peak * 0.035)
-    low = max(0, minimum - padding)
-    upper = peak + padding
-    step = max(1, math.ceil((upper - low) / 4))
-    while True:
-        grain = 5 if step >= 10 else 1
-        step = math.ceil(step / grain) * grain
-        base = int(low // step) * step
-        if base + step * 4 >= upper:
-            return base, base + step * 4
-        step += 1
-
-
 def _build_reels_overview(
     db: Session,
     user: User,
@@ -395,11 +360,10 @@ def _build_reels_overview(
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
 
     if period_key in ("today", "yesterday"):
-        # Janela de 24h: zerar à meia-noite deixava o gráfico vazio de madrugada.
-        window_end = brt_now() if period_key == "today" else _brt_day_bounds(start)[1]
-        chart = _reels_24h_chart(db, account_ids, window_end)
-        values = [pt["pace"] for pt in chart]
-        low, top = _chart_range(values)
+        # Igual à ZayonBot: reels por hora do dia, de 00:00 a 23:00.
+        chart = _reels_day_hourly_chart(db, account_ids, start, brt_now())
+        values = [pt["reels"] or 0 for pt in chart]
+        low, top = 0, _nice_chart_max(max(values, default=0))
     else:
         chart = _reels_daily_views_chart(db, account_ids, start, end)
         values = [pt["reels"] for pt in chart]
