@@ -186,18 +186,18 @@ body:has(.dash-redesign) :is(.app, .main-wrap, .shark-content, .topbar, .ambient
 /* ícone de atividade num quadrado branco translúcido (brand = branco) */
 .dash-redesign .dash-activity { --brand-500: #ffffff; }
 .dash-redesign .dash-activity .dash-section-head .dash-card-icon {
-  flex-basis: 40px;
-  width: 40px;
-  height: 40px;
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
   border: 1px solid color-mix(in srgb, var(--brand-500) 20%, transparent);
   border-radius: 8px;
   background: color-mix(in srgb, var(--brand-500) 8%, transparent);
   color: var(--brand-500);
 }
-.dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 20px; height: 20px; stroke-width: 2; }
+.dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 16px; height: 16px; stroke-width: 2; }
 @media (max-width: 768px) {
-  .dash-redesign .dash-activity .dash-section-head .dash-card-icon { flex-basis: 36px; width: 36px; height: 36px; }
-  .dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 18px; height: 18px; }
+  .dash-redesign .dash-activity .dash-section-head .dash-card-icon { flex-basis: 30px; width: 30px; height: 30px; }
+  .dash-redesign .dash-activity .dash-section-head .dash-card-icon svg { width: 15px; height: 15px; }
 }
 
 /* número que muda ao vivo (Reel novo no log): flash verde e volta ao branco */

@@ -63,7 +63,7 @@ def test_cleared_logs_can_be_shown_again_and_support_sees_everything():
         assert "Mostrando 1-5 de 7 resultados" in seen
 
 
-def test_today_chart_is_hourly_from_midnight(monkeypatch):
+def test_today_chart_is_hourly_over_last_24_hours(monkeypatch):
     init_db()
     now = dt.datetime(2026, 12, 27, 6, 37, tzinfo=dash.BRT)
     monkeypatch.setattr(dash, "brt_now", lambda: now)
@@ -74,8 +74,8 @@ def test_today_chart_is_hourly_from_midnight(monkeypatch):
         account = InstagramAccount(user_id=user.id, username="conta_hourly")
         db.add(account)
         db.flush()
-        # 06:27, 05:37, 05:30, 00:07 hoje e uma de ontem (fora do gráfico).
-        for minutes in (10, 60, 67, 390, 500):
+        # 06:27, 05:37, 05:30, 00:07 hoje, 22:17 de ontem e uma fora da janela.
+        for minutes in (10, 60, 67, 390, 500, 1500):
             created = (now - dt.timedelta(minutes=minutes)).astimezone(dt.timezone.utc).replace(tzinfo=None)
             db.add(PublishLog(account_id=account.id, status="success", content_type="reel", created_at=created))
         db.flush()
@@ -83,12 +83,13 @@ def test_today_chart_is_hourly_from_midnight(monkeypatch):
             db, user, chart_days=1, account_ids=[account.id], active_automations=0,
             comment_replies_total=0, total_followers=None,
         )
-    reels = [pt["reels"] for pt in result["chart"]]
+    chart = result["chart"]
+    reels = [pt["reels"] for pt in chart]
     assert len(reels) == 24
-    assert reels[:7] == [1, 0, 0, 0, 0, 2, 1]
-    assert reels[7:] == [None] * 17
-    assert result["chart"][0]["label"] == "00:00"
-    assert result["chart"][-1]["tip"] == "23:00 às 00:00"
+    assert chart[0]["label"] == "07:00" and chart[-1]["label"] == "06:00"
+    assert reels[-7:] == [1, 0, 0, 0, 0, 2, 1]
+    assert reels[15] == 1 and sum(reels) == 5
+    assert chart[-1]["tip"] == "06:00 às 07:00"
 
 
 def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch, tmp_path):

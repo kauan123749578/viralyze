@@ -223,10 +223,13 @@ def _reels_metric_sums(
         raise
 
 
-def _reels_day_hourly_chart(db: Session, account_ids: list[int], day: dt.date, now: dt.datetime) -> list[dict]:
-    """Reels por hora de 00:00 a 23:00 (BRT), como o gráfico da ZayonBot. Horas futuras ficam vazias."""
+def _reels_hourly_chart(db: Session, account_ids: list[int], end: dt.datetime) -> list[dict]:
+    """Reels por hora nas 24 horas que terminam em `end` (BRT): a linha ocupa o gráfico todo."""
     hour = dt.timedelta(hours=1)
-    start, end = _brt_day_bounds(day)
+    last = end.astimezone(BRT).replace(minute=0, second=0, microsecond=0)
+    if last == end:
+        last -= hour
+    start = last - hour * 23
     counts = [0] * 24
     if account_ids:
         try:
@@ -252,12 +255,12 @@ def _reels_day_hourly_chart(db: Session, account_ids: list[int], day: dt.date, n
                 created_at = created_at.replace(tzinfo=dt.timezone.utc)
             counts[min(23, max(0, int((created_at - start) / hour)))] += 1
     out = []
-    for h in range(24):
-        since = start + hour * h
+    for i in range(24):
+        since = start + hour * i
         out.append({
-            "label": f"{h:02d}:00",
-            "tip": f"{h:02d}:00 às {(h + 1) % 24:02d}:00",
-            "reels": counts[h] if since <= now else None,
+            "label": f"{since:%H}:00",
+            "tip": f"{since:%H}:00 às {since + hour:%H}:00",
+            "reels": counts[i],
         })
     return out
 
@@ -360,9 +363,10 @@ def _build_reels_overview(
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
 
     if period_key in ("today", "yesterday"):
-        # Igual à ZayonBot: reels por hora do dia, de 00:00 a 23:00.
-        chart = _reels_day_hourly_chart(db, account_ids, start, brt_now())
-        values = [pt["reels"] or 0 for pt in chart]
+        # Reels por hora nas últimas 24h (ontem: o dia inteiro), sem média: a linha enche o gráfico.
+        window_end = brt_now() if period_key == "today" else _brt_day_bounds(start)[1]
+        chart = _reels_hourly_chart(db, account_ids, window_end)
+        values = [pt["reels"] for pt in chart]
         low, top = 0, _nice_chart_max(max(values, default=0))
     else:
         chart = _reels_daily_views_chart(db, account_ids, start, end)
@@ -932,6 +936,9 @@ def _reel_post_count():
     return func.count(PublishLog.media_id.distinct())
 
 
+_RANK_MIN_PLAYERS = 15
+
+
 def _top_platform_players(
     db: Session,
     start: dt.datetime,
@@ -944,29 +951,36 @@ def _top_platform_players(
 
     Usuários Meu (owner_private) só ficam ocultos no rank para quem não é Owner nem Meu.
     """
-    post_count = _reel_post_count()
-    query = (
-        select(
-            User.id,
-            User.username,
-            User.display_name,
-            User.is_demo,
-            post_count.label("post_count"),
-            func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
+    limit = max(1, min(int(limit or 50), 100))
+
+    def ranked(since: dt.datetime, until: dt.datetime, skip: list[int], size: int):
+        post_count = _reel_post_count()
+        query = (
+            select(
+                User.id,
+                User.username,
+                User.display_name,
+                User.is_demo,
+                post_count.label("post_count"),
+                func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
+            )
+            .join(InstagramAccount, InstagramAccount.user_id == User.id)
+            .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
+            .where(*_rank_entry_filters(since, until))
         )
-        .join(InstagramAccount, InstagramAccount.user_id == User.id)
-        .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
-        .where(*_rank_entry_filters(start, end))
-    )
-    if not _rank_sees_private_users(viewer):
-        query = query.where(User.owner_private.isnot(True))
-    rows = db.execute(
-        query
-        .group_by(User.id, User.username, User.display_name, User.is_demo)
-        .order_by(desc(post_count), User.id)
-        .limit(max(1, min(int(limit or 50), 100)))
-    ).all()
-    return [
+        if skip:
+            query = query.where(User.id.not_in(skip))
+        if not _rank_sees_private_users(viewer):
+            query = query.where(User.owner_private.isnot(True))
+        return db.execute(
+            query
+            .group_by(User.id, User.username, User.display_name, User.is_demo)
+            .order_by(desc(post_count), User.id)
+            .limit(size)
+        ).all()
+
+    rows = ranked(start, end, [], limit)
+    out = [
         {
             "user_id": r.id,
             "username": r.username,
@@ -978,6 +992,20 @@ def _top_platform_players(
         }
         for r in rows
     ]
+    # Poucos postaram hoje (madrugada): completa com quem postou nos últimos 7 dias, com 0 hoje.
+    missing = min(limit, _RANK_MIN_PLAYERS) - len(out)
+    if missing > 0:
+        for r in ranked(start - dt.timedelta(days=7), start, [p["user_id"] for p in out], missing):
+            out.append({
+                "user_id": r.id,
+                "username": r.username,
+                "display_name": (r.display_name or r.username),
+                "post_count": 0,
+                "view_count": 0,
+                "tier": _rank_tier(0),
+                "is_demo": bool(r.is_demo),
+            })
+    return out
 
 
 def _cached_top_platform_players(
