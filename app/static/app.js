@@ -129,6 +129,7 @@
   const drawer = document.getElementById("mobile-drawer");
   const drawerOpen = document.getElementById("drawer-open");
   const drawerBackdrop = document.getElementById("drawer-backdrop");
+  const drawerClose = document.getElementById("drawer-close");
   const sidebar = document.getElementById("sidebar");
   const sidebarPinBtn = document.getElementById("sidebar-pin-btn");
   const SIDEBAR_PIN_KEY = "viralyze_sidebar_pinned";
@@ -220,7 +221,13 @@
     applySidebarPin(next, true);
   });
 
-  function closeDrawer() { drawer?.classList.remove("open"); }
+  function closeDrawer() {
+    if (!drawer?.classList.contains("open")) return;
+    if (drawer.contains(document.activeElement)) drawerOpen?.focus();
+    drawer.classList.remove("open");
+    drawer.inert = true;
+    drawerOpen?.setAttribute("aria-expanded", "false");
+  }
 
   function refreshCurrentScreen() {
     const drawerBtn = document.getElementById("drawer-refresh-btn");
@@ -319,9 +326,19 @@
     document.addEventListener("ib:page", syncPullToRefresh);
   })();
 
-  drawerOpen?.addEventListener("click", () => drawer?.classList.add("open"));
+  drawerOpen?.addEventListener("click", () => {
+    if (!drawer) return;
+    drawer.inert = false;
+    drawer.classList.add("open");
+    drawerOpen.setAttribute("aria-expanded", "true");
+    drawerClose?.focus({ preventScroll: true });
+  });
   drawerBackdrop?.addEventListener("click", closeDrawer);
-  document.getElementById("drawer-close")?.addEventListener("click", closeDrawer);
+  drawerClose?.addEventListener("click", closeDrawer);
+  drawer?.querySelector("[data-drawer-dismiss]")?.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeDrawer();
+  });
 
   document.getElementById("mobile-menu-btn")?.addEventListener("click", () => {
     sidebar?.classList.toggle("mobile-open");
@@ -338,7 +355,7 @@
         ? path === href
         : path === href || (href !== "/" && path.startsWith(href));
       el.classList.toggle("active", isActive);
-      if (el.closest("#sidebar nav")) {
+      if (el.closest("#sidebar nav, .drawer-nav")) {
         if (isActive) el.setAttribute("aria-current", "page");
         else el.removeAttribute("aria-current");
       }

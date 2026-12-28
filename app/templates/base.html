@@ -49,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=127" />
+  <link rel="stylesheet" href="/static/style.css?v=128" />
   <link rel="stylesheet" href="/static/dashboard.css?v=76" />
   {% block head %}{% endblock %}
 </head>
@@ -188,7 +188,8 @@
           {% endblock %}
         </div>
           <div class="topbar-slot topbar-right">
-          <a class="icon-btn topbar-support" href="https://wa.me/5511960453298?text=Oi%2C%20preciso%20de%20suporte%20sobre%20planos%2Fcontas%20no%20ZayonFlow" target="_blank" rel="noopener noreferrer" title="Suporte no WhatsApp" aria-label="Suporte no WhatsApp">
+          {% set support_url = "https://wa.me/5511960453298?text=Oi%2C%20preciso%20de%20suporte%20sobre%20planos%2Fcontas%20no%20ZayonFlow" %}
+          <a class="icon-btn topbar-support" href="{{ support_url }}" target="_blank" rel="noopener noreferrer" title="Suporte no WhatsApp" aria-label="Suporte no WhatsApp">
             <i data-lucide="message-circle"></i>
           </a>
           <button type="button" class="icon-btn" id="privacy-blur-btn" title="Desfocar @ das contas (para prints)" aria-label="Desfocar usernames" aria-pressed="false">
@@ -236,12 +237,12 @@
     <a href="/accounts/connected" class="bottom-tab" data-nav="/accounts/connected"><i data-lucide="instagram"></i><span>Contas</span></a>
     <a href="/automations" class="bottom-tab" data-nav="/automations"><i data-lucide="git-branch"></i><span>Fluxos</span></a>
     <a href="/membros" class="bottom-tab" data-nav="/membros"><i data-lucide="library"></i><span>Membros</span></a>
-    <button type="button" class="bottom-tab" id="drawer-open"><i data-lucide="layout-grid"></i><span>Mais</span></button>
+    <button type="button" class="bottom-tab" id="drawer-open" aria-controls="mobile-drawer" aria-expanded="false"><i data-lucide="layout-grid"></i><span>Mais</span></button>
   </nav>
 
-  <div class="mobile-drawer" id="mobile-drawer">
+  <div class="mobile-drawer" id="mobile-drawer" inert>
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
-    <div class="drawer-panel">
+    <div class="drawer-panel" role="dialog" aria-label="Menu de navegação">
       <div class="drawer-handle" aria-hidden="true"></div>
       <div class="drawer-head">
         <a href="/dashboard" class="drawer-brand" data-nav="/dashboard">
@@ -252,49 +253,48 @@
           <i data-lucide="x"></i>
         </button>
       </div>
-      <a href="/perfil" class="drawer-user-card" data-nav="/perfil">
-        <span class="drawer-user">
-          {% if user_avatar_url(user) %}
-          <img src="{{ user_avatar_url(user) }}" alt="" class="drawer-user-avatar">
-          {% else %}
-          <span class="drawer-user-avatar drawer-user-avatar--letter">{{ user.username[0]|upper }}</span>
-          {% endif %}
-          <span class="drawer-user-text">
-            <strong>{{ user_display_name(user) }}</strong>
-            <span>{{ user_plan_label(user) }}</span>
+      <div class="drawer-body">
+        <a href="/perfil" class="drawer-user-card" data-nav="/perfil">
+          <span class="drawer-user">
+            {% if user_avatar_url(user) %}
+            <img src="{{ user_avatar_url(user) }}" alt="" class="drawer-user-avatar">
+            {% else %}
+            <span class="drawer-user-avatar drawer-user-avatar--letter">{{ user.username[0]|upper }}</span>
+            {% endif %}
+            <span class="drawer-user-text">
+              <strong>{{ user_display_name(user) }}</strong>
+              <span>{{ user_plan_label(user) }}</span>
+            </span>
           </span>
-        </span>
-        <i data-lucide="user-round" class="drawer-user-go"></i>
-      </a>
-      <a href="/accounts/connected" class="drawer-switch" data-nav="/accounts/connected">
-        <span>Trocar conta</span>
-        <i data-lucide="chevron-down"></i>
-      </a>
-      <nav class="drawer-nav">
-        <div class="drawer-section-label">Principal</div>
-        <div class="drawer-grid">
-          <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-          <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
-          <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas</span></a>
-          <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar</span></a>
-          {% if not request.state.view_as_active %}
-          <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
-          {% endif %}
-          <a href="/automations" data-nav="/automations"><i data-lucide="refresh-cw"></i><span>Automações</span></a>
-        </div>
-        <div class="drawer-section-label">Ferramentas</div>
-        <div class="drawer-grid">
-          <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
-          <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
-          <a href="/billing/contas-extras" data-nav="/billing/contas-extras"><i data-lucide="plus-circle"></i><span>Contas extras</span></a>
-          {% if nav_auth.is_admin %}
-          <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
-          {% endif %}
-          <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
-            <i data-lucide="rotate-cw"></i><span>Atualizar</span>
-          </button>
-        </div>
-      </nav>
+          <i data-lucide="user-round" class="drawer-user-go"></i>
+        </a>
+        <nav class="drawer-nav" aria-label="Atalhos do painel">
+          <div class="drawer-section-label">Principal</div>
+          <div class="drawer-grid">
+            <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
+            <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas</span></a>
+            <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar</span></a>
+            {% if not request.state.view_as_active %}
+            <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
+            {% endif %}
+            <a href="/automations" data-nav="/automations"{% if request.state.view_as_active %} class="drawer-grid-wide"{% endif %}><i data-lucide="refresh-cw"></i><span>Automações</span></a>
+          </div>
+          <div class="drawer-section-label">Ferramentas</div>
+          <div class="drawer-grid">
+            <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
+            <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
+            <a href="/billing/contas-extras" data-nav="/billing/contas-extras"{% if not nav_auth.is_admin %} class="drawer-grid-wide"{% endif %}><i data-lucide="plus-circle"></i><span>Contas extras</span></a>
+            {% if nav_auth.is_admin %}
+            <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
+            {% endif %}
+            <button type="button" class="drawer-refresh" id="drawer-refresh-btn">
+              <i data-lucide="rotate-cw"></i><span>Atualizar</span>
+            </button>
+            <a href="{{ support_url }}" target="_blank" rel="noopener noreferrer" data-drawer-dismiss><i data-lucide="message-circle"></i><span>Suporte</span></a>
+          </div>
+        </nav>
+      </div>
       <form action="/logout" method="post" class="drawer-logout">
         <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
         <button type="submit"><i data-lucide="log-out"></i><span>Sair</span></button>
@@ -395,7 +395,7 @@
   {% if _panel_guard_auth and not _panel_guard_auth.is_owner %}
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
-  <script src="/static/app.js?v=221"></script>
+  <script src="/static/app.js?v=222"></script>
   <script src="/static/new-automation.js?v=3" defer></script>
   <script src="/static/billing-extras.js?v=1" defer></script>
   {% block scripts %}{% endblock %}
