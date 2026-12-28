@@ -2056,6 +2056,75 @@ body:has(.ib2) #privacy-blur-btn {
   }
 }
 
+@media (max-width: 768px) {
+  body:has(.ib2) .topbar--dash {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 8px;
+    background: #060608;
+  }
+
+  body:has(.ib2) .topbar-mobile-brand {
+    max-width: 100%;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  body:has(.ib2) .topbar-mobile-brand img { flex-shrink: 0; }
+  body:has(.ib2) .topbar-mobile-brand svg { min-width: 0; }
+  body:has(.ib2) .topbar-right { gap: 6px; }
+
+  body:has(.ib2) .topbar-right :is(.icon-btn, .user-avatar-link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 1px solid #1e1e26;
+    border-radius: 50%;
+    background: #0b0b0e;
+  }
+
+  body:has(.ib2) .topbar-right .user-avatar {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: #fff;
+  }
+
+  .ib2-livebar .ib2-periods--bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    padding: 4px;
+    border: 1px solid #1e1e26;
+    border-radius: 12px;
+    background: #0b0b0e;
+    overflow-x: hidden;
+  }
+
+  .ib2-livebar .ib2-periods--bar .ib2-period {
+    display: grid;
+    place-items: center;
+    min-height: 36px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #8e8e98;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ib2-livebar .ib2-periods--bar .ib2-period:hover { color: #fff; }
+  .ib2-livebar .ib2-periods--bar .ib2-period.is-active {
+    border-color: #2e2e38;
+    background: #1a1a20;
+    color: #fff;
+  }
+}
+
 @media (max-width: 720px) {
   .ib2-hero {
     padding: 18px 16px 20px;

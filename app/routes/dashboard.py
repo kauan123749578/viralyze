@@ -139,7 +139,15 @@ def _parse_chart_days(raw: str | int | None) -> int:
 def _chart_days_from_request(request: Request, days: int | None) -> int:
     if days is not None:
         return _parse_chart_days(days)
-    return _parse_chart_days(request.cookies.get(DASH_DAYS_COOKIE))
+    saved_days = request.cookies.get(DASH_DAYS_COOKIE)
+    if saved_days is not None:
+        return _parse_chart_days(saved_days)
+    mobile_hint = request.headers.get("sec-ch-ua-mobile")
+    if mobile_hint == "?1" or (
+        mobile_hint is None and "mobile" in request.headers.get("user-agent", "").lower()
+    ):
+        return 7
+    return _parse_chart_days(None)
 
 
 def _remember_chart_days(response, chart_days: int) -> None:
