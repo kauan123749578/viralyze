@@ -280,7 +280,16 @@ def create_app() -> FastAPI:
         path = (request.url.path or "/")[:48]
         set_pg_app_context(f"http:{request.method} {path}")
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            browser = getattr(request.state, "login_browser_cookie", None)
+            if browser:
+                from app.utils.login_sessions import BROWSER_COOKIE
+
+                response.set_cookie(
+                    BROWSER_COOKIE, browser, max_age=365 * 24 * 60 * 60,
+                    httponly=True, secure=settings.is_production, samesite="lax",
+                )
+            return response
         finally:
             clear_pg_app_context()
 

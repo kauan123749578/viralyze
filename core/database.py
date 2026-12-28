@@ -485,6 +485,12 @@ def _sqlite_migrate(bind=None) -> None:
                         "ON user_login_sessions (user_id)"
                     )
                 )
+            if "users" in insp.get_table_names():
+                session_columns = {col["name"] for col in inspect(conn).get_columns("user_login_sessions")}
+                if "browser_id" not in session_columns:
+                    conn.execute(text("ALTER TABLE user_login_sessions ADD COLUMN browser_id VARCHAR(64)"))
+                if "expires_at" not in session_columns:
+                    conn.execute(text("ALTER TABLE user_login_sessions ADD COLUMN expires_at DATETIME"))
             if "folder_id" not in acols:
                 conn.execute(text("ALTER TABLE instagram_accounts ADD COLUMN folder_id INTEGER"))
             if "previous_folder_id" not in acols:

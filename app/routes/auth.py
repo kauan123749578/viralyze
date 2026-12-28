@@ -71,15 +71,10 @@ def _allows_multi_session(user: User) -> bool:
     )
 
 
-def _issue_exclusive_session(
+def _issue_login_session(
     request: Request, db: Session, user: User, *, remember: bool = False
 ) -> None:
-    """Novo login: por padrão invalida sessões anteriores (anti-compartilhamento)."""
-    if not _allows_multi_session(user):
-        user.session_version = int(getattr(user, "session_version", 0) or 0) + 1
-        db.add(user)
-        db.commit()
-        db.refresh(user)
+    """Abre uma sessão sem desconectar o outro tipo de dispositivo."""
     # Preserva destino pós-login (checkout) — session.clear() apagava e 2FA ia pro dashboard.
     keep_next = request.session.get("post_login_next")
     keep_guest = request.session.get("billing_guest_external_ids")
@@ -107,10 +102,11 @@ def _issue_exclusive_session(
             request,
             db,
             user,
-            revoke_others=not _allows_multi_session(user),
+            limit_device_type=not _allows_multi_session(user),
         )
     except Exception:
-        pass
+        db.rollback()
+        log.exception("Falha ao registrar a sessão de login")
 
 
 def _billing_next_from_request(request: Request, *, form_next: str = "") -> str | None:
@@ -227,7 +223,14 @@ def login_page(request: Request, db: Session = Depends(get_db)):
                     ok_ver = int(cookie_ver) if cookie_ver is not None else 0
                 except (TypeError, ValueError):
                     ok_ver = -1
-                if ok_ver == db_ver or _allows_multi_session(user):
+                from app.utils.login_sessions import session_still_valid
+                from app.utils.session_ttl import session_ttl_ok
+
+                if (
+                    (ok_ver == db_ver or _allows_multi_session(user))
+                    and session_ttl_ok(request)
+                    and session_still_valid(request, db, user)
+                ):
                     qnext = (request.query_params.get("next") or "").strip()
                     dest = qnext if qnext.startswith("/billing/") else "/dashboard"
                     return RedirectResponse(dest, status_code=status.HTTP_303_SEE_OTHER)
@@ -359,7 +362,7 @@ async def login(
         )
 
     form_next = (await _form_str(request, "next")).strip()
-    _issue_exclusive_session(request, db, user, remember=remember)
+    _issue_login_session(request, db, user, remember=remember)
     request.session["promo_zayonotp"] = 1
     nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
@@ -407,7 +410,7 @@ async def login_2fa(
     clear_login_rate_limit(request, user.username)
     remember = pop_pending_remember(request)
     _clear_pending_login(request)
-    _issue_exclusive_session(request, db, user, remember=remember)
+    _issue_login_session(request, db, user, remember=remember)
     request.session["promo_zayonotp"] = 1
     nxt = _billing_next_from_request(request, form_next=form_next)
     return RedirectResponse(nxt or "/dashboard", status_code=status.HTTP_303_SEE_OTHER)
@@ -506,7 +509,7 @@ async def register(
         )
     db.refresh(user)
 
-    _issue_exclusive_session(request, db, user, remember=False)
+    _issue_login_session(request, db, user, remember=False)
     return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 

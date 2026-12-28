@@ -2677,6 +2677,22 @@ body:has(.profile-page) .sidebar-power-btn:hover { background: #181820; }
 }
 .pf-sec-action { margin-left: auto; }
 
+#info-pessoal .pf-sec-icon {
+  color: #93c5fd; background: #142234; border-color: #263d56;
+}
+#trocar-senha .pf-sec-icon {
+  color: #fcd38a; background: #2b2316; border-color: #4b3b24;
+}
+#seguranca-2fa :is(.pf-sec-icon, .pf-row-icon) {
+  color: #86efac; background: #14281e; border-color: #294936;
+}
+#sessoes :is(.pf-sec-icon, .pf-session-icon) {
+  color: #99e8e1; background: #132829; border-color: #284648;
+}
+#notificacoes .pf-sec-icon {
+  color: #c4b5fd; background: #241d35; border-color: #403353;
+}
+
 .pf-form { display: grid; gap: 8px; }
 .pf-form > .btn { justify-self: start; }
 .pf-form--tight { margin-top: 10px; }

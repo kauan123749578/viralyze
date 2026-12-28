@@ -181,7 +181,7 @@ async def profile_update(
         try:
             revoke_all_sessions(db, user.id)
             db.commit()
-            register_login_session(request, db, user, revoke_others=False)
+            register_login_session(request, db, user)
         except Exception:
             pass
         return RedirectResponse("/perfil?ok=senha", status_code=303)
