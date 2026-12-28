@@ -30,7 +30,6 @@
   {% else %}
   {% set publication_caption = 'Últimas 24 horas · média móvel de 7 h' if chart_days == 1 else ('Ontem · média móvel de 7 h' if chart_days == 0 else 'Publicações por dia · horário de Brasília') %}
   <div class="dash-chart-toolbar">
-    <p class="og-card-sub" data-chart-caption>{{ publication_caption }}</p>
     {# Só Reels publicados. O select fica escondido porque o app.js liga o tooltip por ele. #}
     <select class="dash-chart-select" aria-hidden="true" tabindex="-1" hidden data-chart-metric>
       <option value="reels" selected>Reels publicados</option>

@@ -3,7 +3,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=102" />
-<link rel="stylesheet" href="/static/dash-zb.css?v=5" />
+<link rel="stylesheet" href="/static/dash-zb.css?v=6" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -46,8 +46,7 @@
   </section>
 
   <section class="ib2-reels-main" aria-label="An&aacute;lise e atividades">
-    <article class="og-glass-card ib2-reels-chart">
-      {{ card_head('Evolução dos Reels', '', '') }}
+    <article class="og-glass-card ib2-reels-chart" aria-label="Evolução dos Reels">
       <div id="dash-chart-mount">
         {% with card='chart' %}{% include "partials/dashboard_cards.html" %}{% endwith %}
       </div>
