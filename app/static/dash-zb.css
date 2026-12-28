@@ -1,0 +1,303 @@
+/* Dashboard — visual da ZayonBot aplicado à ZayonFlow.
+   Carrega depois de dash-v2.css e só mexe na aparência (dados e JS iguais). */
+.dash-redesign {
+  --zb-card: #0c0c0f;
+  --zb-line: #1c1c24;
+  --zb-line-hi: #2a2a34;
+  --zb-txt-2: #9a9aa3;
+  --zb-txt-3: #62626b;
+  --zb-green: #22c55e;
+  --zb-green-hi: #4ade80;
+  gap: 14px;
+}
+body:has(.dash-redesign),
+body:has(.dash-redesign) .shark-content { background: #060608; }
+
+/* ---------- Cards: charcoal sólido + feixe prata girando na borda ---------- */
+.dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card {
+  position: relative;
+  isolation: isolate;
+  padding: 20px;
+  border: 1px solid var(--zb-line);
+  border-radius: 14px;
+  background: var(--zb-card);
+  box-shadow: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+.dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card:hover { border-color: var(--zb-line-hi); }
+.dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--zb-beam, 0deg),
+    transparent 0%, transparent 72%,
+    rgba(255, 255, 255, 0.02) 78%, rgba(255, 255, 255, 0.55) 86%,
+    rgba(210, 210, 218, 0.35) 90%, transparent 96%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.7;
+  animation: zb-beam 9s linear infinite;
+}
+/* cada card começa o feixe num ponto diferente, para não girarem juntos */
+.dash-redesign .ib2-kpi > :nth-child(2)::before { animation-delay: -2.2s; }
+.dash-redesign .ib2-kpi > :nth-child(3)::before { animation-delay: -4.5s; }
+.dash-redesign .ib2-kpi > :nth-child(4)::before { animation-delay: -6.7s; }
+.dash-redesign .ib2-reels-main > :nth-child(2)::before { animation-delay: -3.4s; animation-duration: 11s; }
+.dash-redesign .ib2-bottom > :nth-child(1)::before { animation-delay: -1.1s; animation-duration: 10s; }
+.dash-redesign .ib2-bottom > :nth-child(2)::before { animation-delay: -5.6s; animation-duration: 10s; }
+.dash-redesign .ib2-bottom > :nth-child(3)::before { animation-delay: -7.9s; animation-duration: 10s; }
+@property --zb-beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes zb-beam { to { --zb-beam: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card::before { animation: none; opacity: 0.35; }
+}
+
+/* ---------- KPIs: rótulo em caixa alta + ícone quadrado à direita ---------- */
+.dash-redesign .ib2-kpi { gap: 14px; }
+.dash-redesign .ib2-kpi__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 0;
+  padding: 15px 18px 16px !important;
+}
+.dash-redesign .ib2-kpi__card:hover { transform: translateY(-1px); }
+.dash-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.dash-redesign .ib2-kpi__label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--zb-txt-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dash-redesign .dash-card-icon,
+.dash-redesign .ib2-kpi__card .dash-card-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--zb-line);
+  border-radius: 10px;
+  background: #161617;
+  color: #e4e4e7;
+}
+.dash-redesign .dash-card-icon svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.dash-redesign .dash-kpi-copy { gap: 10px; }
+.dash-redesign .ib2-kpi__value {
+  color: #fff;
+  font-size: clamp(1.6rem, 2.4vw, 2.3rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.dash-redesign .ib2-kpi__hint { gap: 8px; margin: 0; color: var(--zb-txt-2); font-size: 11.5px; }
+.dash-redesign .dash-growth {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--zb-line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dash-redesign .dash-growth.is-up { color: var(--zb-green-hi); background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.32); }
+.dash-redesign .dash-growth.is-down { color: #f87171; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); }
+
+/* ---------- Títulos dos cards (ícone quadrado 40px, título 17px) ---------- */
+.dash-redesign .dash-section-head { flex-direction: row; align-items: center; gap: 12px; margin: 0 0 14px; }
+.dash-redesign .dash-section-head .dash-card-icon { flex-basis: 40px; width: 40px; height: 40px; border-radius: 12px; }
+.dash-redesign .dash-section-head .dash-card-icon svg { width: 18px; height: 18px; }
+.dash-redesign .og-card-title { color: #fff; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.dash-redesign .og-card-sub,
+.dash-redesign .og-card-sub--caps { margin: 3px 0 0; color: #8b8b94; font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.dash-redesign .og-link { color: #e4e4e7; font-size: 12px; font-weight: 600; }
+.dash-redesign .og-link:hover { color: #fff; }
+
+/* ---------- Gráfico: mais alto, linha com brilho ---------- */
+.dash-redesign .ib2-reels-chart .dash-section-head { margin-bottom: 2px; }
+.dash-redesign .ib2-reels-chart .og-card-sub { font-size: 12.5px; color: var(--zb-txt-2); }
+.dash-redesign .ib2-chart-plot { --ib2-plot-height: clamp(170px, calc(100vh - 720px), 400px); }
+.dash-redesign .dash-chart-select {
+  top: 18px;
+  right: 20px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-color: var(--zb-line);
+  border-radius: 999px;
+  background: #0a0a0a;
+  font-weight: 600;
+}
+.dash-redesign .ib2-chart-line { filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.35)); }
+
+/* ---------- Log de atividades ---------- */
+.dash-redesign .dash-activity { display: flex; flex-direction: column; }
+.dash-redesign .dash-activity-body { flex: 1; min-height: 0; max-height: none; }
+@media (min-width: 1101px) {
+  /* a altura vem do gráfico; o log só rola dentro dela */
+  .dash-redesign .dash-activity { contain: size; }
+}
+.dash-redesign .dash-activity .og-timeline-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dash-redesign .dash-activity .og-timeline-item:last-child { border-bottom: none; }
+.dash-redesign .dash-activity .og-timeline-icon {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.7px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: #a1a1aa;
+}
+.dash-redesign .dash-activity .og-timeline-icon svg { width: 12px; height: 12px; stroke-width: 2.4; }
+.dash-redesign .dash-activity .og-timeline-icon--success { color: var(--zb-green-hi); }
+.dash-redesign .dash-activity .og-timeline-icon--failed { color: #f87171; }
+.dash-redesign .dash-activity .og-timeline-icon--skipped { color: #fbbf24; }
+.dash-redesign .dash-activity .og-timeline-body strong {
+  display: block;
+  overflow: hidden;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-redesign .dash-activity .og-timeline-body > span {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--zb-txt-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-redesign .dash-activity .og-timeline-badge {
+  padding: 3px 9px;
+  border: 1px solid var(--zb-line-hi);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #d4d4d8;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.dash-redesign .dash-activity .og-timeline-badge.badge-green { color: var(--zb-green-hi); border-color: rgba(34, 197, 94, 0.32); background: rgba(34, 197, 94, 0.1); }
+.dash-redesign .dash-activity .og-timeline-badge.badge-red { color: #f87171; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08); }
+.dash-redesign .dash-activity .og-timeline-badge.badge-yellow { color: #fbbf24; border-color: rgba(245, 158, 11, 0.32); background: rgba(245, 158, 11, 0.1); }
+.dash-redesign .dash-activity .og-empty { padding: 8px 2px; color: var(--zb-txt-2); font-size: 13px; line-height: 1.5; text-align: left; border: 0; background: none; }
+
+/* ---------- Faixa de baixo: rótulo em caixa alta, sem ícone ---------- */
+.dash-redesign .ib2-bottom { gap: 14px; }
+.dash-redesign .ib2-bottom > .og-glass-card { display: flex; flex-direction: column; padding: 16px 18px; }
+.dash-redesign .ib2-bottom .dash-section-head .dash-card-icon { display: none; }
+.dash-redesign .ib2-bottom .og-card-title {
+  color: var(--zb-txt-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.dash-redesign .ib2-bottom .og-card-sub { font-size: 11px; color: var(--zb-txt-3); }
+.dash-redesign .ib2-bottom .dash-section-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; margin-bottom: 12px; }
+.dash-redesign .ib2-bottom .dash-section-head .og-link { flex-shrink: 0; white-space: nowrap; }
+.dash-redesign .dash-rank .og-rank-empty { min-height: 0; padding: 22px 12px; border: 1px dashed var(--zb-line-hi); border-radius: 10px; background: none; color: var(--zb-txt-2); font-size: 12px; text-align: center; }
+.dash-redesign .ib2-bottom .dash-rank-head .dash-section-head { margin-bottom: 12px; }
+
+/* linhas de status (barras finas, hover suave) */
+.dash-redesign .dash-status-list { display: flex; flex-direction: column; gap: 2px; }
+.dash-redesign .dash-status-row {
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  transition: background 0.15s;
+}
+.dash-redesign .dash-status-row:hover { background: rgba(255, 255, 255, 0.035); }
+.dash-redesign .dash-status-label { color: #e4e4e7; font-weight: 600; }
+.dash-redesign .dash-status-row strong { color: #fff; font-weight: 700; }
+.dash-redesign .dash-status-row small { color: var(--zb-txt-2); font-weight: 600; }
+.dash-redesign .dash-status-track { height: 6px; background: #17171d; }
+.dash-redesign .dash-status-fill { height: 6px; transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.dash-redesign .dash-fill-active { background: var(--zb-green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.45); }
+.dash-redesign .dash-fill-attention { background: #f59e0b; }
+.dash-redesign .dash-fill-problem,
+.dash-redesign .dash-fill-failed { background: #ef4444; }
+.dash-redesign .dash-fill-success { background: var(--zb-green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.45); }
+.dash-redesign .dash-fill-scheduled { background: #e4e4e7; }
+.dash-redesign .dash-fill-processing { background: #a1a1aa; }
+.dash-redesign .dash-status-total { margin-top: auto; padding-top: 10px; color: var(--zb-txt-3); font-size: 11px; }
+
+/* ranking: medalhas coloridas e chip Top */
+.dash-redesign .dash-rank-link { color: #e4e4e7; font-size: 12px; font-weight: 600; }
+.dash-redesign .dash-rank-link:hover { color: #fbbf24; }
+.dash-redesign .dash-rank-row {
+  grid-template-columns: 22px 26px minmax(0, 1fr) auto;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 6px;
+  border-bottom: 0;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+.dash-redesign .dash-rank-row:hover { background: rgba(255, 255, 255, 0.035); }
+.dash-redesign .dash-rank-row strong { color: #e4e4e7; font-weight: 600; }
+.dash-redesign .dash-rank-row > span:last-child {
+  padding: 2px 8px;
+  border: 1px solid var(--zb-line-hi);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #d4d4d8;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dash-redesign .dash-rank-position { width: 22px; font-size: 11px; font-weight: 700; }
+.dash-redesign .dash-rank-avatar { width: 26px; font-size: 11px; font-weight: 700; color: #e4e4e7; background: #1c1c22; }
+.dash-redesign .dash-rank-row[data-position="1"] .dash-rank-position { background: #eab308; color: #09090c; box-shadow: 0 0 10px rgba(234, 179, 8, 0.35); }
+.dash-redesign .dash-rank-row[data-position="2"] .dash-rank-position { background: #a1a1aa; color: #09090c; }
+.dash-redesign .dash-rank-row[data-position="3"] .dash-rank-position { background: #c2703d; color: #09090c; }
+.dash-redesign .dash-rank-row[data-position="1"] > span:last-child { color: var(--zb-green-hi); border-color: rgba(34, 197, 94, 0.32); background: rgba(34, 197, 94, 0.1); }
+.dash-redesign .dash-rank-row[data-position="2"] > span:last-child { color: #d4d4d8; border-color: rgba(212, 212, 216, 0.28); background: rgba(212, 212, 216, 0.08); }
+.dash-redesign .dash-rank-row[data-position="3"] > span:last-child { color: #e0905e; border-color: rgba(194, 112, 61, 0.35); background: rgba(194, 112, 61, 0.1); }
+
+/* ---------- Topbar: pílula dos períodos igual à ZayonBot ---------- */
+body:has(.dash-redesign) .ib2-periods--bar { padding: 3px; gap: 2px; border: 1px solid #1c1c24; border-radius: 999px; background: #0a0a0a; }
+body:has(.dash-redesign) .ib2-periods--bar .ib2-period { padding: 7px 14px; border-radius: 999px; color: var(--zb-txt-2, #9a9aa3); font-size: 12px; font-weight: 600; }
+body:has(.dash-redesign) .ib2-periods--bar .ib2-period:hover { color: #fff; }
+body:has(.dash-redesign) .ib2-periods--bar .ib2-period.is-active { background: #fff; color: #0a0a0a; }
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 1100px) {
+  .dash-redesign .dash-activity-body { max-height: 320px; }
+}
+@media (max-width: 768px) {
+  .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card { padding: 14px; }
+  .dash-redesign .ib2-kpi { gap: 10px; }
+  .dash-redesign .ib2-kpi__card { gap: 10px; padding: 12px 14px 14px !important; }
+  .dash-redesign .ib2-kpi__value { font-size: 1.5rem; }
+  .dash-redesign .ib2-kpi__label { font-size: 9.5px; letter-spacing: 0.06em; white-space: normal; line-height: 1.3; }
+  .dash-kpi-head { align-items: flex-start; }
+  .dash-redesign .ib2-kpi__card .dash-card-icon { flex-basis: 28px; width: 28px; height: 28px; }
+  .dash-redesign .dash-section-head .dash-card-icon { flex-basis: 34px; width: 34px; height: 34px; }
+  .dash-redesign .og-card-title { font-size: 15px; }
+  .dash-redesign .dash-chart-select { top: 14px; right: 14px; }
+}

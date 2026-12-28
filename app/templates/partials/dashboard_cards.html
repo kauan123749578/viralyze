@@ -7,9 +7,11 @@
     ('Novos seguidores', 'users', none, none, 'Histórico indisponível')
   ] %}
   <article class="og-glass-card ib2-kpi__card" role="listitem">
-    <span class="dash-card-icon"><i data-lucide="{{ icon }}"></i></span>
-    <div class="dash-kpi-copy">
+    <header class="dash-kpi-head">
       <span class="ib2-kpi__label">{{ title }}</span>
+      <span class="dash-card-icon"><i data-lucide="{{ icon }}"></i></span>
+    </header>
+    <div class="dash-kpi-copy">
       <strong class="ib2-kpi__value">{{ '{:,}'.format(value)|replace(',', '.') if value is not none and not dash_lazy else '—' }}</strong>
       <span class="ib2-kpi__hint">
         {% if dash_lazy %}Carregando…
