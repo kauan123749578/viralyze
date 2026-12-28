@@ -125,7 +125,7 @@ body:has(.dash-redesign) .shark-content { background: #060608; }
 .dash-redesign .og-link:hover { color: #fff; }
 
 /* ---------- Gráfico: mais alto, linha com brilho ---------- */
-.dash-redesign .ib2-reels-chart .dash-section-head { margin-bottom: 2px; }
+.dash-redesign .ib2-reels-chart .dash-section-head { margin-bottom: 2px; padding-right: 0; }
 .dash-redesign .ib2-reels-chart .og-card-sub { font-size: 12.5px; color: var(--zb-txt-2); }
 .dash-redesign .ib2-chart-plot { --ib2-plot-height: clamp(170px, calc(100vh - 720px), 400px); }
 .dash-redesign .dash-chart-select {

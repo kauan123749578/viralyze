@@ -4053,6 +4053,20 @@ body.is-billing-locked .view-as-banner {
 body.is-view-as .app {
   padding-top: 0;
 }
+/* A faixa ocupa altura acima do .app: sem isto o fim da página fica cortado
+   (body tem overflow hidden e o .main-wrap tinha 100dvh fixo). */
+body.is-view-as {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+body.is-view-as .view-as-banner { flex: 0 0 auto; }
+body.is-view-as .app { flex: 1 1 auto; height: auto; min-height: 0; }
+body.is-view-as .main-wrap { height: 100%; max-height: 100%; }
+@media (min-width: 769px) {
+  body.is-view-as .sidebar { position: absolute; height: auto; }
+}
 
 .notes-import {
   padding: 18px;
