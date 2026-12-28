@@ -384,6 +384,8 @@ def admin_dashboard(
             "creator_keys": creator_keys,
             "new_key_ids": new_key_ids,
             "creator_keys_ready": creator_keys_configured(),
+            "creator_key_users": users if show_creator_keys else [],
+            "creator_key_user_names": {u.id: u.username for u in users} if show_creator_keys else {},
             "creator_key_max_days": MAX_DAYS,
             "creator_key_max_batch": MAX_BATCH,
         },
@@ -395,6 +397,7 @@ def admin_create_creator_keys(
     days: int = Form(30),
     count: int = Form(1),
     note: str = Form(""),
+    assigned_user: str = Form(""),
     db: Session = Depends(get_db),
     owner: User = Depends(get_admin_user),
 ):
@@ -403,10 +406,20 @@ def admin_create_creator_keys(
         return RedirectResponse("/admin?chaves=1&error=creator_key_secret", status_code=status.HTTP_303_SEE_OTHER)
     count = max(1, min(MAX_BATCH, int(count or 1)))
     note = (note or "").strip()[:255] or None
+    assigned_id: int | None = None
+    who = (assigned_user or "").strip().lstrip("@").lower()
+    if who:
+        target = db.scalar(select(User).where(func.lower(User.username) == who))
+        if target is None:
+            return RedirectResponse("/admin?chaves=1&error=creator_key_user", status_code=status.HTTP_303_SEE_OTHER)
+        assigned_id = target.id
     rows: list[CreatorAccessKey] = []
     for _ in range(count):
         key, kid, valid_days = generate_creator_key(days)
-        row = CreatorAccessKey(key_id=kid, access_key=key, days=valid_days, note=note, created_by_id=owner.id)
+        row = CreatorAccessKey(
+            key_id=kid, access_key=key, days=valid_days, note=note,
+            created_by_id=owner.id, assigned_user_id=assigned_id,
+        )
         db.add(row)
         rows.append(row)
     db.commit()

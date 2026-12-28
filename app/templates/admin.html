@@ -2,7 +2,7 @@
 {% block title %}Painel Admin — ZayonFlow{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/dash-v2.css?v=74">
-<link rel="stylesheet" href="/static/admin.css?v=3">
+<link rel="stylesheet" href="/static/admin.css?v=4">
 <link rel="stylesheet" href="/static/admin-manage.css?v=1">
 {% endblock %}
 {% block content %}
@@ -200,6 +200,9 @@
     {% if error == 'creator_key_secret' or not creator_keys_ready %}
     <div class="alert alert-error">Falta configurar a variável <code>CREATOR_ACCESS_SECRET</code> no servidor (Railway) com o mesmo segredo do Creator. Sem ela as chaves não funcionam no programa.</div>
     {% endif %}
+    {% if error == 'creator_key_user' %}
+    <div class="alert alert-error">Esse usuário não existe no ZayonFlow. Escolha um da lista ou deixe o campo Cliente vazio.</div>
+    {% endif %}
     {% if ok == 'creator_keys' and new_key_ids %}
     {% set fresh = creator_keys | selectattr('id', 'in', new_key_ids) | list %}
     <div class="ad-ckeys-new">
@@ -221,6 +224,12 @@
       <label>Quantidade
         <input type="number" name="count" value="1" min="1" max="{{ creator_key_max_batch }}">
       </label>
+      <label class="ad-ckeys-user">Cliente (opcional)
+        <input type="text" name="assigned_user" list="ckeys-users" placeholder="@usuário do ZayonFlow" autocomplete="off">
+        <datalist id="ckeys-users">
+          {% for u in creator_key_users %}<option value="@{{ u.username }}">{{ u.email or '' }}</option>{% endfor %}
+        </datalist>
+      </label>
       <label class="ad-ckeys-note">Observação (opcional)
         <input type="text" name="note" maxlength="255" placeholder="ex.: nome do cliente / WhatsApp">
       </label>
@@ -230,12 +239,13 @@
     <div class="admin-scroll-card ad-ckeys-table">
       <div class="admin-scroll-card-body" style="max-height:360px">
         <table class="og-table" style="margin:0">
-          <thead><tr><th>Quando</th><th>Dias</th><th>Observação</th><th>Chave</th><th></th></tr></thead>
+          <thead><tr><th>Quando</th><th>Dias</th><th>Cliente</th><th>Observação</th><th>Chave</th><th></th></tr></thead>
           <tbody>
             {% for k in creator_keys %}
             <tr{% if k.id in new_key_ids %} class="ad-ckeys-row-new"{% endif %}>
               <td class="muted" style="font-size:12px;white-space:nowrap">{{ k.created_at|localtime('%d/%m/%Y %H:%M') }}</td>
               <td>{{ k.days }}</td>
+              <td>{% if k.assigned_user_id and creator_key_user_names.get(k.assigned_user_id) %}<a href="/admin/users/{{ k.assigned_user_id }}/manage">@{{ creator_key_user_names[k.assigned_user_id] }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
               <td class="muted" style="font-size:12px">{{ k.note or '—' }}</td>
               <td><code class="ad-ckeys-key" title="{{ k.access_key }}">{{ k.access_key[:22] }}…</code></td>
               <td><button type="button" class="btn btn-sm copy-url-btn" data-copy="{{ k.access_key }}">Copiar</button></td>
