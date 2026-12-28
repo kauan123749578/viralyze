@@ -88,6 +88,54 @@ def test_today_chart_covers_last_24_hours(monkeypatch):
     assert result["chart_line_path"].count("C") == 23
 
 
+def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
+    init_db()
+    with SessionLocal() as db:
+        user = User(username="dash_redesign", password_hash=hash_password("pytest-pass"), plan_id="pro")
+        other = User(username="dash_redesign_other", password_hash="unused", plan_id="pro")
+        db.add_all((user, other))
+        db.flush()
+        own = InstagramAccount(user_id=user.id, username="dash_owned")
+        foreign = InstagramAccount(user_id=other.id, username="dash_foreign")
+        db.add_all((own, foreign))
+        db.flush()
+        created = dash._utc_naive(dash._brt_day_bounds(dash.brt_now().date())[0])
+        db.add_all([
+            PublishLog(account_id=own.id, status="success", content_type="reel",
+                       created_at=created, like_count=17, play_count=123),
+            PublishLog(account_id=own.id, status="success", content_type="story",
+                       created_at=created, like_count=1000, play_count=1000),
+            PublishLog(account_id=foreign.id, status="success", content_type="reel",
+                       created_at=created, like_count=999, play_count=999),
+        ])
+        db.commit()
+        own_id, other_id, user_id = own.id, foreign.id, user.id
+
+    class PendingMeta:
+        def mget(self, keys):
+            assert keys == [f"meta:pending:{own_id}"]
+            assert f"meta:pending:{other_id}" not in keys
+            return [f'{{"owner_user_id":{user_id},"account_id":{own_id},"content_type":"reel"}}']
+
+    monkeypatch.setattr(dash, "_dashboard_publish_redis", PendingMeta)
+    with TestClient(app) as client:
+        _login(client, "dash_redesign")
+        shell = client.get("/dashboard?days=7")
+        assert shell.status_code == 200
+        assert 'id="dash-reel-status-mount"' in shell.text
+        panel = client.get("/api/dashboard/panel?days=7")
+        assert panel.status_code == 200
+        assert 'data-chart-series="views"' in panel.text
+        assert 'data-value="123"' in panel.text
+        assert 'data-value="999"' not in panel.text
+        assert 'dash_foreign' not in panel.text
+        assert '<circle' not in panel.text
+        assert re.search(r'data-dash-mount="kpi".*?>17</strong>', panel.text, re.S)
+        assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong>1</strong>', panel.text)
+        ranking = client.get("/api/dashboard/rank").json()["top_players"]
+        assert next(row for row in ranking if row["username"] == "dash_redesign")["posts_today"] == 1
+
+
 @pytest.mark.parametrize("every", [1, 2, 3, 4])
 def test_steady_rounds_draw_a_calm_line(every):
     counts = [120 if hour % every == 0 else 0 for hour in range(24 + dash._PACE_LEAD_HOURS)]

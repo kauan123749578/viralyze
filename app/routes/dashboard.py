@@ -2,15 +2,21 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 import threading
 import time
 from zoneinfo import ZoneInfo
 
 import logging
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
+from redis.retry import Retry
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, load_only, selectinload
@@ -188,9 +194,10 @@ def _reels_metric_sums(
     try:
         row = db.execute(
             select(
-                func.coalesce(func.sum(PublishLog.play_count), 0),
-                func.coalesce(func.sum(PublishLog.like_count), 0),
+                func.sum(PublishLog.play_count),
+                func.sum(PublishLog.like_count),
                 func.count(PublishLog.id),
+                func.count(PublishLog.like_count),
             ).where(
                 PublishLog.account_id.in_(account_ids),
                 PublishLog.status == "success",
@@ -203,6 +210,7 @@ def _reels_metric_sums(
             "views": int(row[0] or 0),
             "likes": int(row[1] or 0),
             "reels": int(row[2] or 0),
+            "likes_complete": row[2] == row[3],
         }
     except OperationalError as exc:
         log.warning("reels metric sums timeout: %s", exc)
@@ -210,7 +218,7 @@ def _reels_metric_sums(
             db.rollback()
         except Exception:
             pass
-        return {"views": 0, "likes": 0, "reels": 0}
+        raise
 
 
 # Médias de 2h, 3h e 4h combinadas: anula rodadas nesses intervalos, que virariam ondinhas.
@@ -377,7 +385,7 @@ def _build_reels_overview(
     prev = _reels_metric_sums(db, account_ids, prev_start, prev_end)
 
     views_growth = _growth_pct(cur["views"], prev["views"])
-    reels_growth = _growth_pct(cur["reels"], prev["reels"])
+    reels_growth = _growth_pct(cur["reels"], prev["reels"]) if prev["reels"] else None
     engagement = round(cur["likes"] / cur["views"] * 100, 1) if cur["views"] else 0.0
     prev_eng = round(prev["likes"] / prev["views"] * 100, 1) if prev["views"] else 0.0
     eng_delta = round(engagement - prev_eng, 1) if cur["views"] or prev["views"] else None
@@ -403,7 +411,12 @@ def _build_reels_overview(
         "views_growth": views_growth,
         "engagement_pct": engagement,
         "engagement_delta": eng_delta,
-        "likes_total": cur["likes"],
+        "likes_total": cur["likes"] if cur.get("likes_complete", not account_ids) else None,
+        "likes_growth": (
+            _growth_pct(cur["likes"], prev["likes"])
+            if cur.get("likes_complete") and prev.get("likes_complete") and prev["likes"]
+            else None
+        ),
         "comment_replies_total": comment_replies_total,
         "reels_published": cur["reels"],
         "reels_growth": reels_growth,
@@ -417,7 +430,131 @@ def _build_reels_overview(
         "chart_max_val": top,
         "chart_y_ticks": [low + (top - low) * k // 4 for k in (4, 3, 2, 1, 0)],
         "chart_grid_y": [plot_top + (plot_bottom - plot_top) * k / 4 for k in range(5)],
+        "insight_charts": _dashboard_insight_charts(db, account_ids, start, end),
     }
+
+
+def _dashboard_insight_charts(db: Session, account_ids: list[int], start: dt.date, end: dt.date) -> dict:
+    """Insights acumulados por mídia, agrupados pela data de publicação."""
+    start_at = _utc_naive(_brt_day_bounds(start)[0])
+    end_at = _utc_naive(_brt_day_bounds(end)[1])
+    filters = (
+            PublishLog.account_id.in_(account_ids),
+            PublishLog.content_type == "reel",
+            PublishLog.status == "success",
+            PublishLog.created_at >= start_at,
+            PublishLog.created_at < end_at,
+    )
+    if account_ids and db.get_bind().dialect.name == "postgresql":
+        bucket = func.date(func.timezone("America/Sao_Paulo", PublishLog.created_at))
+        rows = db.execute(
+            select(
+                bucket, func.sum(PublishLog.play_count), func.sum(PublishLog.like_count),
+                func.count(), func.count(PublishLog.play_count), func.count(PublishLog.like_count),
+            ).where(*filters).group_by(bucket)
+        )
+    elif account_ids:
+        logs = db.execute(select(PublishLog.created_at, PublishLog.play_count, PublishLog.like_count).where(*filters))
+        rows = ((_brt_date_from_db(date), views, likes, 1, int(views is not None), int(likes is not None))
+                for date, views, likes in logs)
+    else:
+        rows = ()
+    days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
+    charts = {}
+    totals = {key: dict.fromkeys(days, 0) for key in ("views", "likes")}
+    incomplete = set()
+    for day, views, likes, count, views_count, likes_count in rows:
+        if day not in totals["views"]:
+            continue
+        for key, value, known in (("views", views, views_count), ("likes", likes, likes_count)):
+            if known != count:
+                incomplete.add(key)
+            totals[key][day] += value or 0
+    for key, label in (("views", "Visualizações"), ("likes", "Curtidas")):
+        series = totals[key]
+        chart = [{"label": day.strftime("%d/%m"), "reels": value} for day, value in series.items()]
+        top = _nice_chart_max(max(series.values()))
+        line, area = attach_area_paths(chart, list(series.values()), low=0, top=top, max_h=180, base_y=198)
+        charts[key] = {
+            "metric_label": label,
+            "chart": chart,
+            "chart_line_path": line if len(chart) > 1 and key not in incomplete else "",
+            "chart_area_path": area,
+            "chart_y_ticks": [top * step // 4 for step in (4, 3, 2, 1, 0)],
+            "chart_single": chart[0]["reels"] if len(chart) == 1 and key not in incomplete else None,
+        }
+    return charts
+
+
+@lru_cache(maxsize=1)
+def _dashboard_publish_redis() -> Redis:
+    return Redis.from_url(
+        settings.redis_url, socket_connect_timeout=0.25, socket_timeout=0.25,
+        retry=Retry(NoBackoff(), 0),
+    )
+
+
+def _processing_reels(account_ids: list[int], user_id: int) -> int | None:
+    if not account_ids:
+        return 0
+    try:
+        # One read of the existing Meta worker's pending containers, scoped to these accounts.
+        payloads = _dashboard_publish_redis().mget([f"meta:pending:{key}" for key in account_ids])
+    except (RedisError, ValueError):
+        return None
+    count = 0
+    for account_id, payload in zip(account_ids, payloads):
+        if not payload:
+            continue
+        try:
+            job = json.loads(payload)
+        except (ValueError, UnicodeError):
+            return None
+        if (
+            isinstance(job, dict)
+            and job.get("owner_user_id") == user_id
+            and job.get("account_id") == account_id
+            and job.get("content_type") == "reel"
+        ):
+            count += 1
+    return count
+
+
+def _dashboard_status_counts(db: Session, user_id: int, accounts: list[InstagramAccount], today: dt.date):
+    account_status = {"active": 0, "attention": 0, "problem": 0}
+    for account in accounts:
+        if account.status == "active":
+            account_status["active"] += 1
+        elif account.status in PROBLEM_ACCOUNT_STATUSES:
+            account_status["problem"] += 1
+        else:
+            account_status["attention"] += 1
+    ids = [account.id for account in accounts]
+    reel_status = {"success": 0, "scheduled": 0, "processing": _processing_reels(ids, user_id), "failed": 0}
+    if ids:
+        start, end = map(_utc_naive, _brt_day_bounds(today))
+        reel_status.update(dict(db.execute(
+            select(PublishLog.status, func.count()).where(
+                PublishLog.account_id.in_(ids),
+                PublishLog.content_type == "reel",
+                PublishLog.status.in_(("success", "failed")),
+                PublishLog.created_at >= start,
+                PublishLog.created_at < end,
+            ).group_by(PublishLog.status)
+        ).all()))
+        reel_status["scheduled"] = db.scalar(
+            select(func.count()).select_from(Automation).join(
+                automation_accounts, automation_accounts.c.automation_id == Automation.id
+            ).where(
+                Automation.user_id == user_id,
+                Automation.content_type == "reel",
+                Automation.status == "active",
+                Automation.next_run_at >= _utc_naive(brt_now()),
+                Automation.next_run_at < end,
+                automation_accounts.c.account_id.in_([a.id for a in accounts if a.status == "active"]),
+            )
+        ) or 0
+    return account_status, reel_status
 
 
 def _brt_day_bounds(day: dt.date) -> tuple[dt.datetime, dt.datetime]:
@@ -788,6 +925,7 @@ def _top_platform_players(
     viewer: User | None = None,
     *,
     limit: int = 50,
+    demo: bool = False,
 ) -> list[dict]:
     """Top usuários da plataforma por publicações no período.
 
@@ -807,6 +945,8 @@ def _top_platform_players(
         .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
         .where(
             PublishLog.status == "success",
+            PublishLog.content_type == "reel",
+            User.is_demo.is_(True) if demo else User.is_demo.is_not(True),
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
         )
@@ -816,7 +956,7 @@ def _top_platform_players(
     rows = db.execute(
         query
         .group_by(User.id, User.username, User.display_name, User.avatar_key, User.is_demo)
-        .order_by(desc(func.count(PublishLog.id)))
+        .order_by(desc(func.count(PublishLog.id)), User.id)
         .limit(max(1, min(int(limit or 50), 100)))
     ).all()
     return [
@@ -841,17 +981,18 @@ def _cached_top_platform_players(
     viewer: User | None = None,
     *,
     limit: int = 50,
+    demo: bool = False,
 ) -> list[dict]:
     viewer_key = (
         viewer.id if viewer else None,
         _rank_sees_private_users(viewer),
     )
-    key = (start.isoformat(), end.isoformat(), viewer_key, limit)
+    key = (start.isoformat(), end.isoformat(), viewer_key, limit, demo)
     now = time.time()
     hit = _RANK_CACHE.get(key)
     if hit and now - hit[0] < _RANK_CACHE_TTL:
         return hit[1]
-    data = _top_platform_players(db, start, end, viewer=viewer, limit=limit)
+    data = _top_platform_players(db, start, end, viewer=viewer, limit=limit, demo=demo)
     _RANK_CACHE[key] = (now, data)
     if len(_RANK_CACHE) > 48:
         _RANK_CACHE.clear()
@@ -878,12 +1019,15 @@ def _viewer_rank_entry(
     viewer: User,
 ) -> dict | None:
     """Posição do usuário logado no ranking (mesmo fora do top)."""
+    if viewer.is_demo:
+        return None
     my_count = db.scalar(
         select(func.count(PublishLog.id))
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
             PublishLog.status == "success",
+            PublishLog.content_type == "reel",
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
         )
@@ -895,6 +1039,7 @@ def _viewer_rank_entry(
         .where(
             InstagramAccount.user_id == viewer.id,
             PublishLog.status == "success",
+            PublishLog.content_type == "reel",
             PublishLog.created_at >= _utc_naive(start),
             PublishLog.created_at < _utc_naive(end),
         )
@@ -904,6 +1049,7 @@ def _viewer_rank_entry(
     better_filters = [
         User.is_demo.is_not(True),
         PublishLog.status == "success",
+        PublishLog.content_type == "reel",
         PublishLog.created_at >= _utc_naive(start),
         PublishLog.created_at < _utc_naive(end),
     ]
@@ -938,6 +1084,7 @@ def _top_platform_players_today(db: Session, day: dt.date, viewer: User | None =
     """Top da plataforma só no dia (BRT)."""
     start, end = _brt_day_bounds(day)
     items = _cached_top_platform_players(db, start, end, viewer=viewer, limit=50)
+    items = items + _cached_top_platform_players(db, start, end, viewer=viewer, limit=50, demo=True)
     return [{**item, "posts_today": item["post_count"]} for item in items]
 
 
@@ -1089,261 +1236,27 @@ def _dashboard_context(
     *,
     statement_timeout_ms: int = 4000,
 ) -> dict:
-    """Monta o painel inteiro com o mínimo de round-trips ao Postgres."""
-    # 4s: Insights agregados + gráfico; 1.5s estourava e o painel vinha vazio.
+    """Contexto compartilhado pelo painel direto e pelo carregamento assíncrono."""
     _dashboard_statement_timeout(db, statement_timeout_ms)
-
-    today = brt_now().date()
-    yesterday = today - dt.timedelta(days=1)
-    month_start = today.replace(day=1)
-    chart_days = _parse_chart_days(chart_days)
-    if chart_days == 0:
-        day_list = [yesterday]
-    else:
-        day_list = [today - dt.timedelta(days=(chart_days - 1 - i)) for i in range(chart_days)]
-
-    try:
-        account_ids = _visible_account_ids(db, user.id)
-        log_by_day = _batch_status_counts(db, account_ids, day_list)
-        accounts = db.scalars(
-            select(InstagramAccount)
-            .where(
-                InstagramAccount.user_id == user.id,
-                InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-            )
-            .order_by(InstagramAccount.username.asc())
-        ).all()
-    except OperationalError as exc:
-        log.warning("dashboard accounts/batch timeout — nova tentativa: %s", exc)
-        try:
-            db.rollback()
-        except Exception:
-            pass
-        try:
-            _dashboard_statement_timeout(db, statement_timeout_ms)
-            account_ids = _visible_account_ids(db, user.id)
-            log_by_day = _batch_status_counts(db, account_ids, day_list)
-            accounts = db.scalars(
-                select(InstagramAccount)
-                .where(
-                    InstagramAccount.user_id == user.id,
-                    InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-                )
-                .order_by(InstagramAccount.username.asc())
-            ).all()
-        except OperationalError:
-            log.exception("dashboard accounts/batch timeout após nova tentativa")
-            raise
-
-    # NÃO fazer COUNT(*) em automations — sob FOR UPDATE do worker isso trava
-    # o painel (QueryCanceled em loop). KPI vem da lista limitada abaixo.
-    new_accounts_month = _dashboard_safe_scalar(
-        db,
-        select(func.count(InstagramAccount.id)).where(
-            InstagramAccount.user_id == user.id,
-            InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES),
-            InstagramAccount.created_at >= _utc_naive(_brt_day_bounds(month_start)[0]),
-        ),
-        label="new_accounts_month",
-    )
-    new_automations_month = 0
-    comment_replies_total = _count_comment_replies(db, user.id)
-
-    # KPI do dia: bounds BRT (igual /logs e Top do Dia), não só o dict do gráfico.
-    pubs_today = _count_logs_by_accounts(db, account_ids, status="success", day=today)
-    pubs_yesterday = _count_logs_by_accounts(db, account_ids, status="success", day=yesterday)
-    failed_today = _count_logs_by_accounts(db, account_ids, status="failed", day=today)
-    skipped_today = _count_logs_by_accounts(db, account_ids, status="skipped", day=today)
-    failed_yesterday = _count_logs_by_accounts(db, account_ids, status="failed", day=yesterday)
-    skipped_yesterday = _count_logs_by_accounts(db, account_ids, status="skipped", day=yesterday)
-    pubs_growth = _growth_pct(pubs_today, pubs_yesterday)
-    total_logs_today = pubs_today + failed_today + skipped_today
-    total_yesterday = pubs_yesterday + failed_yesterday + skipped_yesterday
-    success_rate = round(pubs_today / total_logs_today * 100, 1) if total_logs_today else 0.0
-    rate_yesterday = (
-        round(pubs_yesterday / total_yesterday * 100, 1) if total_yesterday else 0.0
-    )
-    rate_delta = round(success_rate - rate_yesterday, 1) if total_yesterday or total_logs_today else None
-
-    try:
-        automations = db.scalars(
-            select(Automation)
-            .where(Automation.user_id == user.id, Automation.status == "active")
-            .options(load_only(*_AUTOMATION_DASH_COLS))
-            .order_by(Automation.next_run_at.asc().nullslast(), desc(Automation.created_at))
-            .limit(8)
-        ).all()
-        next_publications = db.scalars(
-            select(Automation)
-            .where(
-                Automation.user_id == user.id,
-                Automation.status == "active",
-                Automation.next_run_at.is_not(None),
-            )
-            .options(load_only(*_AUTOMATION_DASH_COLS))
-            .order_by(Automation.next_run_at.asc())
-            .limit(6)
-        ).all()
-        auto_ids = list({a.id for a in automations} | {a.id for a in next_publications})
-        automation_account_counts = _automation_account_counts(db, auto_ids)
-    except OperationalError as exc:
-        log.warning("dashboard automations list timeout — lista vazia: %s", exc)
-        try:
-            db.rollback()
-        except Exception:
-            pass
-        automations = []
-        next_publications = []
-        automation_account_counts = {}
-
-    active_automations = len(automations)
-    total_automations = active_automations
-
-    # Contagem de posts por conta (30d). Timeout local já está em 1500ms.
-    account_publish_counts: dict[int, int] = {}
-    if account_ids:
-        try:
-            account_publish_counts = dict(
-                db.execute(
-                    select(PublishLog.account_id, func.count(PublishLog.id))
-                    .where(
-                        PublishLog.account_id.in_(account_ids),
-                        PublishLog.status == "success",
-                        PublishLog.created_at
-                        >= _utc_naive(_brt_day_bounds(today - dt.timedelta(days=30))[0]),
-                    )
-                    .group_by(PublishLog.account_id)
-                ).all()
-            )
-        except OperationalError as exc:
-            log.warning("dashboard account publish counts timeout: %s", exc)
-            try:
-                db.rollback()
-            except Exception:
-                pass
-            if not settings.is_sqlite:
-                try:
-                    db.execute(text("SET LOCAL lock_timeout = '500ms'"))
-                    db.execute(text("SET LOCAL statement_timeout = '1500ms'"))
-                except Exception:
-                    pass
-
-    accounts_data = [
-        {"account": acc, "publish_count": account_publish_counts.get(acc.id, 0)}
-        for acc in accounts
-    ]
-    accounts_data.sort(key=lambda x: (-x["publish_count"], x["account"].username.lower()))
-    problem_accounts = _problem_accounts(accounts)
-    _maybe_enqueue_profile_pics(user.id, accounts)
-
-    max_val = 1
-    chart_performance: list[dict] = []
-    for d in day_list:
-        stats = log_by_day.get(d, {"success": 0, "failed": 0, "skipped": 0})
-        pubs = stats["success"]
-        max_val = max(max_val, pubs, stats["failed"])
-        label = WEEKDAY_LABELS[d.weekday()] if chart_days <= 7 else d.strftime("%d/%m")
-        chart_performance.append(
-            {
-                "label": label,
-                "date": d.strftime("%d/%m"),
-                "pubs": pubs,
-                "success": stats["success"],
-                "failed": stats["failed"],
-                "skipped": stats["skipped"],
-            }
-        )
-    for pt in chart_performance:
-        m = max_val or 1
-        pt["pubs_pct"] = round(pt["pubs"] / m * 100, 1)
-        pt["success_pct"] = round(pt["success"] / m * 100, 1)
-        pt["failed_pct"] = round(pt["failed"] / m * 100, 1)
-
-    chart_performance, chart_line_path, chart_area_path, chart_max_val = attach_chart_paths(
-        chart_performance
-    )
-
-    insights_days = 1 if chart_days in (0, 1) else chart_days
-    try:
-        official = user_official_insights_summary(
-            db,
-            user.id,
-            reel_views_days=insights_days,
-            include_recent_reels=False,
-        )
-    except OperationalError as exc:
-        log.warning("dashboard official insights timeout: %s", exc)
-        try:
-            db.rollback()
-        except Exception:
-            pass
-        from app.utils.official_analytics import empty_official_summary
-
-        official = empty_official_summary(reel_views_days=insights_days)
-
-    recent_activity: list[PublishLog] = []
-    recent_failures: list[PublishLog] = []
-    try:
-        recent_activity = _recent_publish_logs(db, account_ids, limit=12, user=user)
-        recent_failures = _recent_publish_logs(
-            db, account_ids, limit=8, status="failed", user=user
-        )
-    except OperationalError as exc:
-        log.warning("dashboard recent logs timeout: %s", exc)
-        try:
-            db.rollback()
-        except Exception:
-            pass
-
-    latest_log_id = recent_activity[0].id if recent_activity else 0
-
-    orbit = _orbit_day_payload(
-        db,
-        user,
-        account_ids=account_ids,
-        accounts_count=len(account_ids),
-        success_rate=success_rate,
-        active_automations=active_automations,
-    )
-
-    reels = _build_reels_overview(
-        db,
-        user,
-        chart_days=chart_days,
-        account_ids=account_ids,
-        active_automations=active_automations,
-        comment_replies_total=comment_replies_total,
-        total_followers=official.get("total_followers"),
-    )
-
+    accounts = db.scalars(
+        select(InstagramAccount)
+        .where(InstagramAccount.user_id == user.id)
+        .options(load_only(InstagramAccount.id, InstagramAccount.status))
+    ).all()
+    account_ids = [account.id for account in accounts]
+    account_status, reel_status = _dashboard_status_counts(db, user.id, accounts, brt_now().date())
+    recent_activity = _recent_publish_logs(db, account_ids, limit=12, user=user)
     return {
         "chart_days": chart_days,
-        "accounts_count": len(account_ids),
-        "accounts_data": accounts_data,
-        "problem_accounts": problem_accounts,
-        "active_automations": active_automations,
-        "comment_replies_total": comment_replies_total,
-        "total_automations": total_automations,
-        "automations": automations,
-        "pubs_today": pubs_today,
-        "pubs_growth": pubs_growth,
-        "success_rate": success_rate,
-        "rate_delta": rate_delta,
-        "new_accounts_month": new_accounts_month,
-        "new_automations_month": new_automations_month,
-        "next_publications": next_publications,
-        "automation_account_counts": automation_account_counts,
+        "accounts_count": len(accounts),
+        "account_status": account_status,
+        "reel_status": reel_status,
         "recent_activity": recent_activity,
-        "recent_failures": recent_failures,
-        "latest_log_id": latest_log_id,
-        "chart_performance": chart_performance,
-        "chart_line_path": chart_line_path,
-        "chart_area_path": chart_area_path,
-        "chart_max_val": chart_max_val,
-        "now_brt": brt_now(),
-        "official": official,
-        "orbit": orbit,
-        "reels": reels,
+        "latest_log_id": recent_activity[0].id if recent_activity else 0,
+        "reels": _build_reels_overview(
+            db, user, chart_days=chart_days, account_ids=account_ids,
+            active_automations=0, comment_replies_total=0, total_followers=None,
+        ),
     }
 
 

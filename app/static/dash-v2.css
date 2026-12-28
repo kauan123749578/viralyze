@@ -537,13 +537,9 @@ body:has(.ib2) #privacy-blur-btn {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.ib2-chart-area {
-  fill: url(#ib2ChartFill);
-  stroke: none;
-}
+.ib2-chart-area { stroke: none; }
 .ib2-chart-glow,
-.ib2-chart-line,
-.ib2-chart-cursor {
+.ib2-chart-line {
   fill: none;
   stroke: #ffffff;
   stroke-linecap: round;
@@ -554,9 +550,6 @@ body:has(.ib2) #privacy-blur-btn {
 .ib2-chart-glow--wide { stroke-width: 9px; stroke-opacity: 0.09; filter: blur(2px); }
 .ib2-chart-glow--1 { stroke-width: 4.5px; stroke-opacity: 0.23; filter: blur(0.7px); }
 .ib2-chart-line { stroke: #fff; stroke-width: 2.15px; }
-.ib2-chart-cursor { stroke-width: 9px; }
-.ib2-chart-cursor[hidden] { display: none; }
-.ib2-chart-dot { fill: transparent; stroke: none; }
 .ib2-chart-tooltip {
   position: absolute;
   z-index: 3;
@@ -2344,4 +2337,153 @@ body:has(.ib2) #privacy-blur-btn {
 }
 @media (prefers-reduced-motion: reduce) {
   .zo-promo, .zo-promo::backdrop, .zo-promo__logo svg { animation: none; }
+}
+
+/* Main dashboard cards */
+.dash-redesign { color: #fafafa; font-variant-numeric: tabular-nums; }
+.dash-redesign .ib2-kpi,
+.dash-redesign > :is(.ib2-reels-main, .ib2-bottom) { display: grid; gap: 16px; }
+.dash-redesign .ib2-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dash-redesign > .ib2-reels-main { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
+.dash-redesign > .ib2-bottom { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #1c1c24;
+  border-radius: 14px;
+  background: #0c0c0f;
+}
+.dash-redesign .ib2-reels-chart { grid-column: auto; min-height: 320px; }
+.dash-redesign .ib2-reels-chart .dash-section-head { padding-right: 145px; margin-bottom: 3px; }
+.dash-redesign .ib2-reels-chart #dash-chart-mount { position: static; }
+.dash-redesign .ib2-bottom > article { min-height: 300px; }
+.dash-redesign .ib2-kpi__card {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 120px;
+}
+.dash-card-icon {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #17171a;
+  color: #fafafa;
+}
+.dash-card-icon svg { width: 18px; height: 18px; }
+.dash-redesign .ib2-kpi__card .dash-card-icon { flex-basis: 42px; width: 42px; height: 42px; }
+.dash-kpi-copy { display: grid; min-width: 0; gap: 3px; }
+.dash-redesign .ib2-kpi__label { color: #fafafa; font-size: 13px; }
+.dash-redesign .ib2-kpi__value { font-size: clamp(1.35rem, 2.35vw, 2rem); }
+.dash-redesign .ib2-kpi__hint { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: #a1a1aa; }
+.dash-growth {
+  padding: 1px 6px;
+  border: 1px solid #323238;
+  border-radius: 999px;
+  font-weight: 650;
+}
+.dash-growth.is-up { color: #4ade80; background: #22c55e19; border-color: #22c55e50; }
+.dash-growth.is-down { color: #fca5a5; background: #ef444419; border-color: #ef444450; }
+.dash-redesign .dash-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.dash-section-copy { flex: 1; min-width: 0; }
+.dash-redesign .og-card-title { margin: 0; font-size: 15px; }
+.dash-redesign .og-card-sub { margin: 3px 0 0; color: #a1a1aa; }
+.dash-redesign .og-link { color: #fafafa; font-size: 12px; }
+.dash-chart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.dash-chart-select {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  max-width: 48%;
+  min-height: 34px;
+  padding: 4px 7px;
+  border: 1px solid #1c1c24;
+  border-radius: 8px;
+  background: #09090c;
+  color: #fafafa;
+  font: inherit;
+  font-size: 12px;
+}
+.dash-chart-summary { display: grid; justify-items: center; align-content: center; min-height: 220px; gap: 8px; }
+.dash-chart-summary strong { font-size: 1.8rem; }
+.dash-redesign [data-chart-series][hidden], .dash-redesign .ib2-chart-hover[hidden] { display: none; }
+.dash-redesign .ib2-chart-tooltip { pointer-events: none; }
+.dash-activity-body, .dash-rank #rank-list-mount { max-height: 252px; overflow: auto; scrollbar-width: thin; }
+.dash-redesign .dash-activity .og-timeline { padding: 0; margin: 0; max-height: none; overflow: visible; }
+.dash-redesign .dash-activity .og-timeline::before { content: none; }
+.dash-redesign .dash-activity .og-timeline-item { padding: 8px 0; border-bottom: 1px solid #1c1c24; }
+.dash-redesign .dash-activity .og-timeline-body { min-width: 0; overflow-wrap: anywhere; }
+.dash-redesign .dash-activity .og-timeline-body strong .ig-handle { display: inline; }
+.dash-redesign .dash-activity .og-timeline-badge { border-radius: 999px; }
+.dash-status-list, .dash-rank-list { list-style: none; padding: 0; margin: 0; }
+.dash-status-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) minmax(24px, 1.35fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.dash-status-row:has(small) { grid-template-columns: minmax(84px, 1fr) minmax(24px, 1.35fr) minmax(24px, auto) 46px; }
+.dash-status-row :is(strong, small) { text-align: right; }
+.dash-status-label { display: flex; align-items: center; gap: 6px; }
+.dash-status-label svg { width: 14px; height: 14px; flex-shrink: 0; }
+.dash-status-track, .dash-status-fill { display: block; height: 7px; border-radius: 999px; }
+.dash-status-track { background: #242428; overflow: hidden; }
+.dash-fill-active { background: #22c55e; }
+.dash-fill-attention { background: #eab308; }
+.dash-fill-problem, .dash-fill-failed { background: #ef4444; }
+.dash-fill-success { background: #a855f7; }
+.dash-fill-scheduled { background: #c4b5fd; }
+.dash-fill-processing { background: #7da2f8; }
+.dash-status-total { margin: 14px 0 0; font-size: 12px; color: #a1a1aa; }
+.dash-rank-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.dash-rank-link { flex-shrink: 0; padding: 5px 0; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.dash-rank-row {
+  display: grid;
+  grid-template-columns: 24px 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 0;
+  border-bottom: 1px solid #1c1c24;
+  font-size: 12px;
+}
+.dash-rank-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-rank-position, .dash-rank-avatar { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: #27272a; }
+.dash-rank-avatar { overflow: hidden; }
+.dash-rank-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.dash-rank-row[data-position="1"] .dash-rank-position { background: #facc15; color: #09090c; }
+.dash-rank-row[data-position="2"] .dash-rank-position { background: #d4d4d8; color: #09090c; }
+.dash-rank-row[data-position="3"] .dash-rank-position { background: #e5a568; color: #09090c; }
+.dash-rank-demo { margin-top: 10px; color: #a1a1aa; font-size: 12px; }
+.dash-rank-demo summary { cursor: pointer; }
+body:has(.dash-redesign) .ib2-periods--bar .ib2-period.is-active { background: #fff; color: #09090c; }
+
+@media (max-width: 1100px) {
+  .dash-redesign .ib2-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-redesign > .ib2-reels-main { grid-template-columns: minmax(0, 1fr); }
+  .dash-redesign > .ib2-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-redesign > .ib2-bottom > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 768px) {
+  .dash-redesign > .ib2-bottom { grid-template-columns: minmax(0, 1fr); }
+  .dash-redesign :is(.ib2-kpi, .ib2-reels-main, .ib2-bottom) > .og-glass-card { padding: 12px; }
+  .dash-redesign .ib2-kpi__card { gap: 7px; min-height: 105px; }
+  .dash-redesign .ib2-kpi__card .dash-card-icon { flex-basis: 26px; width: 26px; height: 26px; }
+  .dash-redesign .ib2-kpi__card .dash-card-icon svg { width: 14px; height: 14px; }
+  .dash-redesign .ib2-kpi__label { font-size: 11px; overflow-wrap: anywhere; }
+  .dash-redesign .ib2-bottom > article { min-height: auto; }
+  .dash-chart-select { top: 12px; right: 12px; }
 }

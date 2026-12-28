@@ -1,0 +1,28 @@
+  {% if recent_activity %}
+  <div class="og-empty" id="dashActivityEmpty" hidden>Nenhuma atividade registrada ainda. Publicações aparecem aqui automaticamente.</div>
+  <ul class="og-timeline" id="dashActivityFeed">
+    {% for log in recent_activity[:12] %}
+    <li class="og-timeline-item" data-log-id="{{ log.id }}">
+      <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">
+        <i data-lucide="{% if log.status == 'success' %}check{% elif log.status == 'failed' %}x{% else %}minus{% endif %}"></i>
+      </span>
+      <div class="og-timeline-body">
+        <strong>
+          {% if log.status == 'success' %}{{ 'Reel publicado' if log.content_type == 'reel' else 'Publicação concluída' }}
+          {% elif log.status == 'failed' %}Falha na publicação
+          {% else %}Publicação ignorada{% endif %} ·
+          <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
+          {% if log.automation %} · {{ log.automation.name }}{% endif %}
+        </strong>
+        <span>{{ log.created_at | localtime('%d/%m %H:%M') if log.created_at else '' }}{% if log.status == 'failed' and log.error %} — {{ log.error[:72] }}{% endif %}</span>
+      </div>
+      <span class="og-badge og-timeline-badge {% if log.status == 'success' %}badge-green{% elif log.status == 'failed' %}badge-red{% else %}badge-yellow{% endif %}">
+        {% if log.status == 'success' %}Concluído{% elif log.status == 'failed' %}Falhou{% else %}Ignorada{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade ainda. Conecte uma conta e crie uma automação — o log atualiza em tempo real. <a href="/accounts" class="og-link" data-nav="/accounts">Adicionar conta</a></div>
+  <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
+  {% endif %}

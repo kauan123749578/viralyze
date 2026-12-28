@@ -1,0 +1,79 @@
+{% if card == 'kpi' %}
+  {% set comparison = 'vs. dia anterior' if chart_days in (0, 1) else 'vs. período anterior' %}
+  {% for title, icon, value, growth, note in [
+    ('Contas no painel', 'instagram', accounts_count, none, 'Contas conectadas'),
+    ('Curtidas', 'heart', R.likes_total, R.likes_growth|default(none), 'Nos Reels do período · acumuladas'),
+    ('Reels publicados', 'zap', R.reels_published, R.reels_growth, 'Publicações concluídas'),
+    ('Novos seguidores', 'users', none, none, 'Histórico indisponível')
+  ] %}
+  <article class="og-glass-card ib2-kpi__card" role="listitem">
+    <span class="dash-card-icon"><i data-lucide="{{ icon }}"></i></span>
+    <div class="dash-kpi-copy">
+      <span class="ib2-kpi__label">{{ title }}</span>
+      <strong class="ib2-kpi__value">{{ '{:,}'.format(value)|replace(',', '.') if value is not none and not dash_lazy else '—' }}</strong>
+      <span class="ib2-kpi__hint">
+        {% if dash_lazy %}Carregando…
+        {% elif growth is not none %}
+          <span class="dash-growth{% if growth > 0 %} is-up{% elif growth < 0 %} is-down{% endif %}">{{ '↗ +' if growth > 0 else ('↘ ' if growth < 0 else '') }}{{ growth|string|replace('.', ',') }}%</span>
+          {{ comparison }}
+        {% elif value is none and icon != 'users' %}Insights indisponíveis
+        {% else %}{{ note }}{% endif %}
+      </span>
+    </div>
+  </article>
+  {% endfor %}
+{% elif card == 'chart' %}
+  {% if dash_lazy %}
+  <p class="og-empty">Carregando gráfico…</p>
+  {% else %}
+  {% set publication_caption = 'Últimas 24 horas · média móvel de 7 h' if chart_days == 1 else ('Ontem · média móvel de 7 h' if chart_days == 0 else 'Publicações por dia · horário de Brasília') %}
+  {% set insight_caption = 'Acumuladas por data de publicação · Reels do período' %}
+  {% set initial_metric = 'views' if R.insight_charts.views.chart_line_path else 'reels' %}
+  <div class="dash-chart-toolbar">
+    <p class="og-card-sub" data-chart-caption>{{ insight_caption if initial_metric == 'views' else publication_caption }}</p>
+    <select class="dash-chart-select" aria-label="Métrica do gráfico" data-chart-metric>
+      <option value="reels">Reels publicados</option>
+      <option value="views"{% if initial_metric == 'views' %} selected{% endif %}>Visualizações</option>
+      <option value="likes">Curtidas</option>
+    </select>
+  </div>
+  {% set publication_series = R %}
+  {% for key in ['reels', 'views', 'likes'] %}
+    <div data-chart-series="{{ key }}" data-caption="{{ publication_caption if key == 'reels' else insight_caption }}"{% if key != initial_metric %} hidden{% endif %}>
+      {% with R=publication_series if key == 'reels' else publication_series.insight_charts[key], fill_id='dash-chart-fill-' ~ key %}
+        {% include "partials/dashboard_chart.html" %}
+      {% endwith %}
+    </div>
+  {% endfor %}
+  {% endif %}
+{% elif card in ('accounts', 'reel-status') %}
+  {% if dash_lazy %}<p class="og-empty">Carregando status…</p>
+  {% else %}
+  {% set is_accounts = card == 'accounts' %}
+  {% set states = account_status if is_accounts else reel_status %}
+  {% set total = accounts_count if is_accounts else states.values()|reject('none')|sum %}
+  {% set items = [
+      ('active', 'Ativas', none), ('attention', 'Em atenção', none), ('problem', 'Com problema', none)
+    ] if is_accounts else [
+      ('success', 'Publicados', 'circle-check'), ('scheduled', 'Agendados', 'calendar-clock'),
+      ('processing', 'Processando', 'loader-circle'), ('failed', 'Falharam', 'circle-x')
+    ] %}
+  <ul class="dash-status-list">
+    {% for key, label, icon in items %}
+      {% set value = states[key] %}
+      {% set pct = (value * 100 / total)|round(1) if total and value is not none else 0 %}
+      <li class="dash-status-row">
+        <span class="dash-status-label">{% if icon %}<i data-lucide="{{ icon }}"></i>{% endif %}{{ label }}</span>
+        <span class="dash-status-track" aria-hidden="true"><span class="dash-status-fill dash-fill-{{ key }}" style="width:{{ pct }}%"></span></span>
+        <strong{% if value is none %} title="Estado indisponível na fila"{% endif %}>{{ format_count(value) if value is not none else '—' }}</strong>
+        {% if is_accounts %}<small>{{ pct|string|replace('.', ',') }}%</small>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  {% if is_accounts %}
+  <p class="dash-status-total">Total de {{ format_count(total) }} {{ 'conta' if total == 1 else 'contas' }}</p>
+  {% else %}
+  <p class="dash-status-total">Agendados para hoje · Processando na Meta agora</p>
+  {% endif %}
+  {% endif %}
+{% endif %}

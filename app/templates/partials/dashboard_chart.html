@@ -9,9 +9,9 @@
     {% endfor %}
   </div>
   <div class="ib2-chart-canvas">
-    <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Evolução dos Reels, Reels publicados no período">
+    <svg class="ib2-chart-svg" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="{{ R.metric_label|default('Reels publicados') }}">
       <defs>
-        <linearGradient id="ib2ChartFill" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="{{ fill_id }}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#ffffff" stop-opacity="0.44"/>
           <stop offset="36%" stop-color="#ffffff" stop-opacity="0.23"/>
           <stop offset="75%" stop-color="#ffffff" stop-opacity="0.06"/>
@@ -21,19 +21,18 @@
       {% for y in grid_y %}
       <line class="ib2-chart-grid" x1="0" y1="{{ y }}" x2="700" y2="{{ y }}"></line>
       {% endfor %}
-      <path class="ib2-chart-area" d="{{ R.chart_area_path }}"></path>
+      <path class="ib2-chart-area" style="fill:url(#{{ fill_id }})" d="{{ R.chart_area_path }}"></path>
       <path class="ib2-chart-glow ib2-chart-glow--wide" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-glow ib2-chart-glow--1" d="{{ R.chart_line_path }}"></path>
       <path class="ib2-chart-line" d="{{ R.chart_line_path }}"></path>
       <line class="ib2-chart-hover" x1="0" y1="{{ grid_y[0] }}" x2="0" y2="{{ grid_y[-1] }}" hidden></line>
-      {% for pt in R.chart %}
-      <circle class="ib2-chart-dot" cx="{{ pt.x }}" cy="{{ pt.y }}" r="10"
-        data-label="{{ pt.tip|default(pt.label) }}"
-        data-now="{{ pt.reels|default(0) }}"{% if pt.pace is defined %}
-        data-pace="{{ pt.pace|string|replace(".", ",") }}"{% endif %}></circle>
-      {% endfor %}
-      <path class="ib2-chart-cursor" hidden></path>
     </svg>
+    <div hidden>
+      {% for pt in R.chart %}
+      <span data-chart-x="{{ pt.x }}" data-label="{{ pt.tip|default(pt.label) }}"
+        data-value="{{ (pt.pace|string|replace('.', ',')) if pt.pace is defined else ('{:,}'.format(pt.reels)|replace(',', '.')) }}"></span>
+      {% endfor %}
+    </div>
     <div class="ib2-chart-axis">
       {% set axis_step = (((R.chart|length - 1) / 6)|round(0, 'ceil')|int) if R.chart|length > 8 else 1 %}
       {% for pt in R.chart %}
@@ -44,13 +43,16 @@
     </div>
     <div class="ib2-chart-tooltip" hidden>
       <strong class="ib2-chart-tooltip__time"></strong>
-      <span class="ib2-chart-tooltip__row">Publicados <b></b></span>
-      {% if R.period_key in ('today', 'yesterday') %}
-      <span class="ib2-chart-tooltip__row">Média por hora (7 h) <b></b></span>
-      {% endif %}
+      <span class="ib2-chart-tooltip__row">{{ R.metric_label|default('Média por hora (7 h)' if R.period_key in ('today', 'yesterday') else 'Reels publicados') }} <b></b></span>
     </div>
   </div>
 </div>
+{% elif R.chart_single is defined and R.chart_single is not none %}
+<div class="dash-chart-summary">
+  <span>{{ R.chart[0].label }} · {{ R.metric_label }}</span>
+  <strong>{{ '{:,}'.format(R.chart_single)|replace(',', '.') }}</strong>
+  <p class="og-card-sub">O histórico disponível tem resolução diária.</p>
+</div>
 {% else %}
-<div class="og-empty">Sem Reels neste período.</div>
+<div class="og-empty">Dados indisponíveis neste período.</div>
 {% endif %}

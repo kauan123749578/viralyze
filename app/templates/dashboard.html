@@ -2,7 +2,7 @@
 {% block title %}Dashboard — zayonflow{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/dash-v2.css?v=98" />
+<link rel="stylesheet" href="/static/dash-v2.css?v=99" />
 {% endblock %}
 
 {% block topbar_left %}
@@ -24,291 +24,64 @@
 {% endblock %}
 
 {% block content %}
-{% set dash_empty = (accounts_count|default(0) == 0) %}
-{% set R = reels if reels is defined and reels else {} %}
+{% set R = reels %}
 {% set dash_lazy = dash_lazy|default(false) %}
+{% macro card_head(title, subtitle, icon, url='', action='') %}
+  <div class="og-card-head dash-section-head">
+    {% if icon %}<span class="dash-card-icon"><i data-lucide="{{ icon }}"></i></span>{% endif %}
+    <div class="dash-section-copy">
+      <h2 class="og-card-title">{{ title }}</h2>
+      {% if subtitle %}<p class="og-card-sub og-card-sub--caps">{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if url %}<a href="{{ url }}" class="og-link" data-nav="{{ url }}">{{ action }}</a>{% endif %}
+  </div>
+{% endmacro %}
 
-<div class="ib2" data-dash-lazy="{% if dash_lazy %}1{% else %}0{% endif %}" data-chart-days="{{ chart_days }}">
-  <section class="ib2-overview" id="ib2-hero">
+<div class="ib2 dash-redesign" data-dash-lazy="{{ '1' if dash_lazy else '0' }}" data-chart-days="{{ chart_days }}">
+  <section class="ib2-overview" id="ib2-hero" aria-label="Indicadores">
     <div class="ib2-kpi" id="dash-kpi-mount" role="list">
-      {% if dash_lazy %}
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Contas conectadas</span>
-        <strong class="ib2-kpi__value">—</strong>
-        <span class="ib2-kpi__hint">Carregando…</span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Curtidas</span>
-        <strong class="ib2-kpi__value">—</strong>
-        <span class="ib2-kpi__hint">Carregando…</span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Reels publicados</span>
-        <strong class="ib2-kpi__value">—</strong>
-        <span class="ib2-kpi__hint">Carregando…</span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Novos seguidores</span>
-        <strong class="ib2-kpi__value">—</strong>
-        <span class="ib2-kpi__hint">Carregando…</span>
-      </article>
-      {% else %}
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Contas conectadas</span>
-        <strong class="ib2-kpi__value">{{ format_count(accounts_count|default(0)) }}</strong>
-        <span class="ib2-kpi__hint">Contas no painel</span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Curtidas</span>
-        <strong class="ib2-kpi__value">{{ format_count(R.likes_total|default(0)) }}</strong>
-        <span class="ib2-kpi__hint">Curtidas no período</span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Reels publicados</span>
-        <strong class="ib2-kpi__value">{{ format_count(R.reels_published|default(0)) }}</strong>
-        <span class="ib2-kpi__hint">
-          {{ R.active_automations|default(0) }} automação{% if R.active_automations|default(0) != 1 %}ões{% endif %} ativa{% if R.active_automations|default(0) != 1 %}s{% endif %}
-          {% if R.reels_growth is not none %}
-            · {% if R.reels_growth >= 0 %}+{% endif %}{{ R.reels_growth }}%
-          {% endif %}
-        </span>
-      </article>
-      <article class="og-glass-card ib2-kpi__card" role="listitem">
-        <span class="ib2-kpi__label">Novos seguidores</span>
-        <strong class="ib2-kpi__value">
-          {% if R.followers_total is not none %}{{ format_count(R.followers_total) }}{% else %}—{% endif %}
-        </strong>
-        <span class="ib2-kpi__hint">Base atual · contas Meta</span>
-      </article>
-      {% endif %}
+      {% with card='kpi' %}{% include "partials/dashboard_cards.html" %}{% endwith %}
     </div>
   </section>
 
-  <section class="ib2-reels-main">
+  <section class="ib2-reels-main" aria-label="An&aacute;lise e atividades">
     <article class="og-glass-card ib2-reels-chart">
-      <div class="og-card-head">
-        <div>
-          <h2 class="og-card-title">Evolução dos Reels</h2>
-          <p class="og-card-sub og-card-sub--caps">
-            {% if chart_days == 0 %}Ontem · média móvel de 7 h
-            {% elif chart_days == 1 %}Últimas 24 horas · média móvel de 7 h
-            {% else %}Últimos {{ chart_days }} dias{% endif %}
-          </p>
-        </div>
-      </div>
-      <div class="ib2-chart-wrap" id="dash-chart-mount">
-        {% if dash_lazy %}
-        <div class="og-empty">Carregando gráfico…</div>
-        {% else %}
-        {% include "partials/dashboard_chart.html" %}
-        {% endif %}
+      {{ card_head('Evolução dos Reels', '', '') }}
+      <div id="dash-chart-mount">
+        {% with card='chart' %}{% include "partials/dashboard_cards.html" %}{% endwith %}
       </div>
     </article>
-
-    <article class="og-glass-card ib2-reels-live">
-      <div class="og-card-head">
-        <div>
-          <h2 class="og-card-title">Atividade de Reels</h2>
-          <p class="og-card-sub og-card-sub--caps"><span class="ib2-live ib2-live--inline"><i></i> Ao vivo</span></p>
-        </div>
-        <a href="/logs" class="og-link" data-nav="/logs">Ver todos</a>
-      </div>
-      <div id="dash-live-mount">
-      {% if dash_lazy %}
-      <div class="og-empty">Carregando atividade…</div>
-      {% elif recent_activity %}
-      <ul class="og-timeline ib2-live-feed" tabindex="0" aria-label="Atividade recente de Reels">
-        {% for log in recent_activity[:8] %}
-        <li class="og-timeline-item">
-          <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">
-            <i data-lucide="{% if log.status == 'success' %}check{% elif log.status == 'failed' %}x{% else %}minus{% endif %}"></i>
-          </span>
-          <div class="og-timeline-body">
-            <strong>
-              {% if log.status == 'success' and (log.content_type or '') == 'reel' %}Reel publicado
-              {% elif log.status == 'success' %}Publicação ok
-              {% elif log.status == 'failed' %}Falha ao publicar
-              {% else %}Ignorada{% endif %}
-              · <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
-            </strong>
-            <span>
-              {% if log.automation %}{{ log.automation.name }} · {% endif %}
-              {{ log.created_at | relative_brt if log.created_at else '' }}
-            </span>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="og-empty">Nenhuma atividade ainda. Publique um Reel ou ative uma automação.</div>
-      {% endif %}
+    <article class="og-glass-card dash-activity" id="dashActivityCard" data-latest-id="{{ latest_log_id or 0 }}">
+      {{ card_head('Log de atividades', 'Eventos recentes', 'instagram', '/logs', 'Ver todos') }}
+      <div class="dash-activity-body" id="dash-activity-mount" tabindex="0" aria-label="Eventos recentes">
+        {% if dash_lazy %}<p class="og-empty">Carregando atividades&hellip;</p>
+        {% else %}{% include "partials/dashboard_activity.html" %}{% endif %}
       </div>
     </article>
   </section>
 
-  <section class="og-bottom-grid ib2-bottom">
-
-    <article class="og-glass-card og-panel-activity" id="dashActivityCard" data-latest-id="{{ latest_log_id or 0 }}">
-      <div class="og-card-head">
-        <div>
-          <h2 class="og-card-title">Log de atividades</h2>
-          <p class="og-card-sub og-card-sub--caps">Tempo real</p>
-        </div>
-        <a href="/logs" class="og-link" data-nav="/logs">Ver todos</a>
-      </div>
-      <div id="dash-activity-mount">
-      {% if dash_lazy %}
-      <div class="og-empty" id="dashActivityEmpty">Carregando log…</div>
-      <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
-      {% elif recent_activity %}
-      <div class="og-empty" id="dashActivityEmpty" hidden>Nenhuma atividade registrada ainda. Publicações aparecem aqui automaticamente.</div>
-      <ul class="og-timeline" id="dashActivityFeed">
-        {% for log in recent_activity[:12] %}
-        <li class="og-timeline-item" data-log-id="{{ log.id }}">
-          <span class="og-timeline-icon og-timeline-icon--{{ log.status }}">
-            <i data-lucide="{% if log.status == 'success' %}check{% elif log.status == 'failed' %}x{% else %}minus{% endif %}"></i>
-          </span>
-          <div class="og-timeline-body">
-            <strong>
-              <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
-              {% if log.automation %} · {{ log.automation.name }}{% endif %}
-            </strong>
-            <span>{{ log.created_at | localtime('%d/%m %H:%M') if log.created_at else '' }}{% if log.status == 'failed' and log.error %} — {{ log.error[:72] }}{% endif %}</span>
-          </div>
-          <span class="og-badge og-timeline-badge {% if log.status == 'success' %}badge-green{% elif log.status == 'failed' %}badge-red{% else %}badge-yellow{% endif %}">
-            {% if log.status == 'success' %}Sucesso{% elif log.status == 'failed' %}Erro{% else %}Ignorada{% endif %}
-          </span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="og-empty" id="dashActivityEmpty">Nenhuma atividade ainda. Conecte uma conta e crie uma automação — o log atualiza em tempo real. <a href="/accounts" class="og-link" data-nav="/accounts">Adicionar conta</a></div>
-      <ul class="og-timeline" id="dashActivityFeed" hidden></ul>
-      {% endif %}
-      </div>
-    </article>
-
-    <article class="og-glass-card og-problems-panel">
-      <div class="og-card-head">
-        <div>
-          <h2 class="og-card-title">Contas com problema</h2>
-          <p class="og-card-sub og-card-sub--caps">Sessão · proxy · ban</p>
-        </div>
-        <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Gerenciar</a>
-      </div>
-      <div id="dash-problems-mount">
-      {% if dash_lazy %}
-      <div class="og-empty">Carregando contas…</div>
-      {% elif problem_accounts %}
-      <ul class="og-dash-list og-problems-list">
-        {% for row in problem_accounts[:10] %}
-        <li class="og-dash-list-item">
-          <div class="og-dash-list-body">
-            <strong class="ig-handle">@{{ row.account.username }}</strong>
-            <span>{{ row.hint }}</span>
-          </div>
-          <span class="og-badge {{ status_badge_class(row.status) }}">{{ status_label(row.status) }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="og-empty">
-        Nenhuma conta com problema agora.
-        <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Ver contas</a>
-      </div>
-      {% endif %}
-      </div>
-    </article>
-
-    <article class="og-glass-card og-top-players-shark ib2-panel--rank" id="rankCard">
-      <div class="og-rank-head">
-        <div class="og-rank-title-wrap">
-          <span class="og-rank-crown" aria-hidden="true"><i data-lucide="crown"></i></span>
-          <div>
-            <h2 class="og-card-title">Top do Dia</h2>
-            <p class="og-card-sub og-card-sub--caps">Publicações de hoje (BRT)</p>
-          </div>
-        </div>
-        <button type="button" class="og-rank-eye" id="rankEyeBtn" title="Ver ranking completo" aria-label="Ver ranking completo">
-          <i data-lucide="eye"></i>
-        </button>
-      </div>
-      <div class="og-rank-panel active" id="rank-panel-today" role="tabpanel">
-        <div id="rank-list-mount">
-          <div class="og-rank-empty">Carregando ranking…</div>
-        </div>
-      </div>
-    </article>
-
-    <article class="og-glass-card og-panel-accounts">
-      <div class="og-card-head">
-        <h2 class="og-card-title"><i data-lucide="instagram" class="inline-icon"></i> Contas conectadas</h2>
-        <a href="/accounts/connected" class="og-link" data-nav="/accounts/connected">Gerenciar</a>
-      </div>
+  <section class="ib2-bottom" aria-label="Status e ranking">
+    <article class="og-glass-card">
+      {{ card_head('Contas por status', 'Status das contas', 'instagram', '/accounts/connected', 'Gerenciar') }}
       <div id="dash-accounts-mount">
-      {% if dash_lazy %}
-      <div class="og-empty">Carregando contas…</div>
-      {% elif accounts_data %}
-      <ol class="og-rank-list og-accounts-rank-list">
-        {% for item in accounts_data[:12] %}
-        {% set acc = item.account %}
-        <li class="og-rank-row og-account-rank-row" title="@{{ acc.username }} · {{ item.publish_count }} publicações">
-          <div class="og-rank-avatar og-account-avatar og-account-avatar--{{ acc.status }}{% if acc.profile_pic_url %} og-rank-avatar--photo{% endif %}">
-            {% if acc.profile_pic_url %}
-            <img src="{{ acc.profile_pic_url | signed_media }}" alt="" class="og-rank-avatar-img" loading="lazy" referrerpolicy="no-referrer">
-            {% else %}
-            {{ acc.username[0]|upper }}
-            {% endif %}
-          </div>
-          <div class="og-rank-info">
-            <strong class="ig-handle">@{{ acc.username }}</strong>
-            <span>{{ status_label(acc.status) }}</span>
-          </div>
-          <span class="og-rank-score">{{ item.publish_count }} post{% if item.publish_count != 1 %}s{% endif %}</span>
-        </li>
-        {% endfor %}
-      </ol>
-      {% else %}
-      <div class="og-empty">Nenhuma conta conectada.<br><a href="/accounts" data-nav="/accounts" class="og-link">Conectar agora</a></div>
-      {% endif %}
+        {% with card='accounts' %}{% include "partials/dashboard_cards.html" %}{% endwith %}
       </div>
     </article>
-
-    <article class="og-glass-card og-failed-panel">
-      <div class="og-card-head">
-        <div>
-          <h2 class="og-card-title">Vídeos que falharam</h2>
-          <p class="og-card-sub og-card-sub--caps">Últimas falhas</p>
-        </div>
-        <a href="/logs" class="og-link" data-nav="/logs">Ver logs</a>
-      </div>
-      <div id="dash-failures-mount">
-      {% if dash_lazy %}
-      <div class="og-empty">Carregando falhas…</div>
-      {% elif recent_failures %}
-      <ul class="og-timeline">
-        {% for log in recent_failures[:8] %}
-        <li class="og-timeline-item">
-          <span class="og-timeline-icon og-timeline-icon--failed"><i data-lucide="x"></i></span>
-          <div class="og-timeline-body">
-            <strong>
-              <span class="ig-handle">@{{ log.account.username if log.account else '?' }}</span>
-              {% if log.automation %} · {{ log.automation.name }}{% endif %}
-            </strong>
-            {% set friendly = friendly_error(log.error) if log.error else none %}
-            <span title="{{ friendly.text if friendly else '' }}">{{ friendly.title if friendly else 'Falha' }}</span>
-            {% if friendly and friendly.action %}<span class="og-timeline-hint">{{ friendly.action }}</span>{% endif %}
-          </div>
-          <span class="og-badge badge-red">Erro</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="og-empty">Nenhuma falha recente. Veja o <a href="/logs" class="og-link" data-nav="/logs">Log</a>.</div>
-      {% endif %}
+    <article class="og-glass-card">
+      {{ card_head('Reels por status', 'Publicações de hoje (BRT)', 'play', '/logs?status=failed', 'Ver falhas') }}
+      <div id="dash-reel-status-mount">
+        {% with card='reel-status' %}{% include "partials/dashboard_cards.html" %}{% endwith %}
       </div>
     </article>
-
+    <article class="og-glass-card dash-rank" id="rankCard">
+      <div class="dash-rank-head">
+        {{ card_head('Top Usuários', 'Usuários com mais Reels hoje', 'crown') }}
+        <button type="button" class="og-link dash-rank-link" id="rankEyeBtn">Ver ranking &rarr;</button>
+      </div>
+      <div id="rank-list-mount" tabindex="0" aria-label="Ranking de hoje">
+        <p class="og-empty">Carregando ranking&hellip;</p>
+      </div>
+    </article>
   </section>
 
   <dialog class="rank-modal" id="rankModal">
@@ -384,28 +157,4 @@
 })();
 </script>
 {% endif %}
-<script>
-(function () {
-  function bindPeriodFade() {
-    var hero = document.getElementById("ib2-hero");
-    if (!hero) return;
-    document.querySelectorAll(".ib2-periods a[data-nav]").forEach(function (a) {
-      if (a.dataset.fadeBound === "1") return;
-      a.dataset.fadeBound = "1";
-      a.addEventListener("click", function () {
-        hero.classList.add("is-fading");
-      });
-    });
-  }
-  function boot() {
-    bindPeriodFade();
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
-  document.addEventListener("ib:page", boot);
-})();
-</script>
 {% endblock %}

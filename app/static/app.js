@@ -2309,39 +2309,23 @@
     return String(v);
   }
 
-  function rankRowClass(index) {
-    if (index === 1) return " og-rank-row--gold";
-    if (index === 2) return " og-rank-row--silver";
-    if (index === 3) return " og-rank-row--bronze";
-    return "";
-  }
-
-  function renderRankDisclosure(players) {
-    return players.some((player) => player.is_demo)
-      ? '<p class="muted">Inclui atividade de demonstração.</p>'
-      : "";
-  }
-
   function renderRankListHtml(players) {
     if (!players || !players.length) {
       return '<div class="og-rank-empty">Nenhum player no ranking ainda hoje.</div>';
     }
-    let html = renderRankDisclosure(players) + '<ol class="og-rank-list og-rank-list--card">';
+    let html = '<ol class="dash-rank-list">';
     players.forEach((item, i) => {
-      const index = i + 1;
-      const rankName = item.username ? ("@" + item.username) : (item.display_name || "?");
+      const position = i + 1;
+      const name = item.username ? "@" + item.username : (item.display_name || "?");
       const initial = (item.username || item.display_name || "?")[0].toUpperCase();
       const avatar = item.avatar_url
-        ? `<img src="${escapeHtml(item.avatar_url)}" alt="" class="og-rank-avatar-img">`
+        ? `<img src="${escapeHtml(item.avatar_url)}" alt="" loading="lazy">`
         : escapeHtml(initial);
-      const gold = index === 1 ? " og-rank-avatar--gold" : "";
-      html +=
-        `<li class="og-rank-row${rankRowClass(index)}">` +
-        `<div class="og-rank-avatar${item.avatar_url ? " og-rank-avatar--photo" : ""}${gold}">${avatar}</div>` +
-        `<div class="og-rank-info"><strong>${escapeHtml(rankName)} <span class="og-rank-badge">#${index}</span></strong>` +
-        `<span class="og-rank-tier">${escapeHtml(item.tier || "")}</span></div>` +
-        `<div class="og-rank-score-stack"><span class="og-rank-score-pill">${item.posts_today}</span></div>` +
-        "</li>";
+      const count = Number(item.posts_today).toLocaleString("pt-BR");
+      html += `<li class="dash-rank-row" data-position="${position}">
+        <span class="dash-rank-position">${position}</span><span class="dash-rank-avatar">${avatar}</span>
+        <strong>${escapeHtml(name)}</strong><span>${count} ${Number(item.posts_today) === 1 ? "Reel" : "Reels"}</span>
+      </li>`;
     });
     html += "</ol>";
     return html;
@@ -2374,7 +2358,7 @@
         `<div class="rank-podium-block"><span>${pos}</span></div></div>`
       );
     };
-    let html = renderRankDisclosure(players) + '<div class="rank-podium">' + slot(p2, 2, "") + slot(p1, 1, "") + slot(p3, 3, "") + "</div>";
+    let html = '<div class="rank-podium">' + slot(p2, 2, "") + slot(p1, 1, "") + slot(p3, 3, "") + "</div>";
     if (players.length > 3) {
       html += '<ol class="rank-modal-list">';
       players.slice(3).forEach((item, i) => {
@@ -2412,9 +2396,16 @@
       const res = await fetch("/api/dashboard/rank");
       if (!res.ok) throw new Error("fail");
       const data = await res.json();
-      listMount.innerHTML = renderRankListHtml(data.top_players || []);
+      if (!listMount.isConnected) return;
+      const players = data.top_players || [];
+      const real = players.filter((player) => !player.is_demo);
+      const demo = players.filter((player) => player.is_demo);
+      const demoSection = demo.length
+        ? '<details class="dash-rank-demo"><summary>Ranking de demonstração</summary>' + renderRankListHtml(demo) + '</details>'
+        : "";
+      listMount.innerHTML = renderRankListHtml(real) + demoSection;
       if (modalMount) {
-        modalMount.innerHTML = renderRankModalHtml(data.top_players || [], data.my_rank);
+        modalMount.innerHTML = renderRankModalHtml(real, data.my_rank) + demoSection;
       }
       try { if (window.lucide) lucide.createIcons(); } catch (_) {}
     } catch (_) {
@@ -2433,7 +2424,6 @@
       try { dashPanelAbort.abort(); } catch (_) {}
       dashPanelAbort = null;
     }
-    stopDashboardViewsRefresh();
     if (typeof dashActivityCleanup === "function") {
       try { dashActivityCleanup(); } catch (_) {}
       dashActivityCleanup = null;
@@ -2453,38 +2443,6 @@
     }
   }
 
-  let dashViewsRefreshTimer = 0;
-  let dashViewsRefreshLeft = 0;
-  let dashViewsRefreshArmed = false;
-
-  function stopDashboardViewsRefresh() {
-    dashViewsRefreshLeft = 0;
-    dashViewsRefreshArmed = false;
-    if (dashViewsRefreshTimer) {
-      clearTimeout(dashViewsRefreshTimer);
-      dashViewsRefreshTimer = 0;
-    }
-  }
-
-  function refreshDashboardViewsIfPending(doc) {
-    const pending = doc?.querySelector?.('[data-views-pending="1"]');
-    if (!pending) {
-      stopDashboardViewsRefresh();
-      return;
-    }
-    if (!dashViewsRefreshArmed) {
-      dashViewsRefreshArmed = true;
-      dashViewsRefreshLeft = 4;
-    }
-    if (dashViewsRefreshLeft <= 0 || dashViewsRefreshTimer) return;
-    dashViewsRefreshTimer = window.setTimeout(() => {
-      dashViewsRefreshTimer = 0;
-      dashViewsRefreshLeft -= 1;
-      if (!document.querySelector(".ib2[data-dash-lazy]")) return;
-      hydrateDashboardPanel();
-    }, 3500);
-  }
-
   async function hydrateDashboardPanel() {
     const root = document.querySelector(".ib2[data-dash-lazy='1']");
     if (!root) return;
@@ -2496,11 +2454,9 @@
     const mounts = {
       kpi: document.getElementById("dash-kpi-mount"),
       chart: document.getElementById("dash-chart-mount"),
-      live: document.getElementById("dash-live-mount"),
       activity: document.getElementById("dash-activity-mount"),
-      problems: document.getElementById("dash-problems-mount"),
       accounts: document.getElementById("dash-accounts-mount"),
-      failures: document.getElementById("dash-failures-mount"),
+      "reel-status": document.getElementById("dash-reel-status-mount"),
     };
     try {
       let res = null;
@@ -2544,14 +2500,12 @@
       initLucide(root);
       initDashChart();
       initDashActivityFeed();
-      refreshDashboardViewsIfPending(doc);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if (!document.body.contains(root)) return;
-      const kpi = mounts.kpi;
-      if (kpi) {
-        kpi.innerHTML = '<div class="og-empty">Não foi possível carregar o painel agora.</div>';
-      }
+      Object.values(mounts).forEach((mount) => {
+        if (mount) mount.innerHTML = '<p class="og-empty">Dados indisponíveis no momento.</p>';
+      });
     }
   }
 
@@ -2604,13 +2558,16 @@
           ? " — " + escapeHtml(String(item.error))
           : "";
       const st = item.status || "skipped";
+      const description = st === "success"
+        ? (item.content_type === "reel" ? "Reel publicado" : "Publicação concluída")
+        : (st === "failed" ? "Falha na publicação" : "Publicação ignorada");
       li.innerHTML =
         '<span class="og-timeline-icon og-timeline-icon--' +
         escapeHtml(st) +
         '"><i data-lucide="' +
         statusIcon(st) +
         '"></i></span>' +
-        '<div class="og-timeline-body"><strong>' +
+        '<div class="og-timeline-body"><strong>' + description + ' · ' +
         '<span class="ig-handle">@' +
         escapeHtml(item.username || "?") +
         "</span>" +
@@ -2622,7 +2579,7 @@
         '<span class="og-badge og-timeline-badge ' +
         badgeClass(st) +
         '">' +
-        statusLabel(st) +
+        ({ success: "Concluído", failed: "Falhou" }[st] || statusLabel(st)) +
         "</span>";
       return li;
     }
@@ -2814,75 +2771,52 @@
   function initDashChart() {
     const mount = document.getElementById("dash-chart-mount");
     if (!mount || mount.dataset.chartBound === "1") return;
+    const select = mount.querySelector("[data-chart-metric]");
+    if (!select) return;
     mount.dataset.chartBound = "1";
+    const caption = mount.querySelector("[data-chart-caption]");
+    const series = Array.from(mount.querySelectorAll("[data-chart-series]"));
+    const points = new Map(series.map((panel) => [panel, Array.from(panel.querySelectorAll("[data-chart-x]"))]));
 
-    function clearChartHover(canvas) {
-      if (!canvas) return;
-      canvas.querySelectorAll(".ib2-chart-hover, .ib2-chart-cursor").forEach((el) => {
-        el.setAttribute("hidden", "");
-      });
+    function clearHover(panel) {
+      panel?.querySelector(".ib2-chart-hover")?.setAttribute("hidden", "");
+      const tip = panel?.querySelector(".ib2-chart-tooltip");
+      if (tip) tip.hidden = true;
     }
 
-    mount.addEventListener("mousemove", (event) => {
-      const tip = mount.querySelector(".ib2-chart-tooltip");
-      const canvas = mount.querySelector(".ib2-chart-canvas");
-      const svg = canvas && canvas.querySelector(".ib2-chart-svg");
-      if (!tip || !canvas || !svg) return;
-      const dots = Array.from(canvas.querySelectorAll(".ib2-chart-dot"));
-      if (!dots.length) {
-        tip.hidden = true;
-        clearChartHover(canvas);
+    select?.addEventListener("change", () => {
+      for (const panel of series) {
+        clearHover(panel);
+        panel.hidden = panel.dataset.chartSeries !== select.value;
+        if (!panel.hidden && caption) caption.textContent = panel.dataset.caption;
+      }
+    });
+
+    mount.addEventListener("pointermove", (event) => {
+      const panel = series.find((item) => !item.hidden);
+      const canvas = panel?.querySelector(".ib2-chart-canvas");
+      const svg = canvas?.querySelector(".ib2-chart-svg");
+      const tip = canvas?.querySelector(".ib2-chart-tooltip");
+      const samples = points.get(panel);
+      if (!svg || !tip || !samples?.length || !svg.contains(event.target)) {
+        clearHover(panel);
         return;
       }
-      const svgRect = svg.getBoundingClientRect();
-      if (event.clientY < svgRect.top - 8 || event.clientY > svgRect.bottom + 28) {
-        tip.hidden = true;
-        clearChartHover(canvas);
-        return;
-      }
-      const x = ((event.clientX - svgRect.left) / Math.max(svgRect.width, 1)) * 700;
-      let dot = dots[0];
-      let best = Math.abs(Number(dot.getAttribute("cx")) - x);
-      dots.forEach((item) => {
-        const dist = Math.abs(Number(item.getAttribute("cx")) - x);
-        if (dist < best) {
-          best = dist;
-          dot = item;
-        }
-      });
-      clearChartHover(canvas);
-      const cursor = canvas.querySelector(".ib2-chart-cursor");
-      if (cursor) {
-        cursor.setAttribute("d", `M ${dot.getAttribute("cx")},${dot.getAttribute("cy")} h 0.01`);
-        cursor.removeAttribute("hidden");
-      }
+      const rect = svg.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / Math.max(rect.width, 1) * 700;
+      const sample = samples.reduce((best, item) =>
+        Math.abs(Number(item.dataset.chartX) - x) < Math.abs(Number(best.dataset.chartX) - x) ? item : best);
       const guide = canvas.querySelector(".ib2-chart-hover");
-      if (guide) {
-        const cx = dot.getAttribute("cx") || "0";
-        guide.removeAttribute("hidden");
-        guide.setAttribute("x1", cx);
-        guide.setAttribute("x2", cx);
-      }
-      const now = dot.getAttribute("data-now") || "0";
-      const pace = dot.getAttribute("data-pace") || "0";
-      const timeEl = tip.querySelector(".ib2-chart-tooltip__time");
-      const rows = tip.querySelectorAll(".ib2-chart-tooltip__row b");
-      if (timeEl) timeEl.textContent = dot.getAttribute("data-label") || "";
-      if (rows[0]) rows[0].textContent = now;
-      if (rows[1]) rows[1].textContent = pace;
+      guide.removeAttribute("hidden");
+      guide.setAttribute("x1", sample.dataset.chartX);
+      guide.setAttribute("x2", sample.dataset.chartX);
+      tip.querySelector(".ib2-chart-tooltip__time").textContent = sample.dataset.label;
+      tip.querySelector(".ib2-chart-tooltip__row b").textContent = sample.dataset.value;
       tip.hidden = false;
-      const rect = canvas.getBoundingClientRect();
-      const tipW = tip.offsetWidth || 160;
-      const left = Math.min(rect.width - tipW - 8, Math.max(8, event.clientX - rect.left + 14));
-      const top = Math.max(8, event.clientY - rect.top - tip.offsetHeight - 12);
-      tip.style.left = left + "px";
-      tip.style.top = top + "px";
+      tip.style.left = Math.max(0, Math.min(rect.width - tip.offsetWidth, event.clientX - rect.left + 14)) + "px";
+      tip.style.top = Math.max(0, event.clientY - rect.top - tip.offsetHeight - 12) + "px";
     });
-    mount.addEventListener("mouseleave", () => {
-      const tip = mount.querySelector(".ib2-chart-tooltip");
-      if (tip) tip.hidden = true;
-      clearChartHover(mount.querySelector(".ib2-chart-canvas"));
-    });
+    mount.addEventListener("pointerleave", () => series.forEach(clearHover));
   }
 
   const directUploadConcurrency = 6;
