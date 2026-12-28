@@ -96,7 +96,7 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         other = User(username="dash_redesign_other", password_hash="unused", plan_id="pro", is_demo=True)
         db.add_all((user, other))
         db.flush()
-        own = InstagramAccount(user_id=user.id, username="dash_owned", status="expired",
+        own = InstagramAccount(user_id=user.id, username="dash_owned", status="expired", provider="meta",
                                profile_pic_url="https://example.test/rank-avatar.jpg")
         removed = InstagramAccount(user_id=user.id, username="dash_removed", status="deleted")
         demo_account = InstagramAccount(user_id=user.id, username="dash_demo_account", provider="demo")
@@ -106,7 +106,7 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         created = dash._utc_naive(dash._brt_day_bounds(dash.brt_now().date())[0])
         db.add_all([
             PublishLog(account_id=own.id, status="success", content_type="reel",
-                       created_at=created, like_count=17, play_count=123),
+                       created_at=created, media_id="18000000000000421", like_count=17, play_count=123),
             PublishLog(account_id=own.id, status="success", content_type="story",
                        created_at=created, like_count=1000, play_count=1000),
             PublishLog(account_id=foreign.id, status="success", content_type="reel",
@@ -145,9 +145,25 @@ def test_dashboard_panel_uses_real_reels_and_keeps_other_users_out(monkeypatch):
         assert '<circle' not in panel.text
         assert re.search(r'data-dash-mount="kpi".*?>17</strong>', panel.text, re.S)
         assert re.search(r'dash-fill-processing"[^>]*></span></span>\s*<strong>1</strong>', panel.text)
-        ranking = client.get("/api/dashboard/rank").json()["top_players"]
-        assert next(row for row in ranking if row["username"] == "dash_redesign")["posts_today"] == 1
-        assert next(row for row in ranking if row["username"] == "dash_redesign")["avatar_url"] == "https://example.test/rank-avatar.jpg"
+        with SessionLocal() as db:
+            db.add_all(
+                PublishLog(account_id=own_id, status="success", content_type="reel",
+                           created_at=created, media_id=media_id)
+                for media_id in ("18000000000000421", None, "fixture-unmarked")
+            )
+            db.commit()
+        rank_result = client.get("/api/dashboard/rank").json()
+        ranking = rank_result["top_players"]
+        entry = next(row for row in ranking if row["username"] == "dash_redesign")
+        assert entry["posts_today"] == rank_result["my_rank"]["post_count"] == 1
+        assert entry["avatar_url"] is None
+        with SessionLocal() as db:
+            db.get(User, user_id).avatar_key = f"avatars/user/{user_id}.png"
+            db.commit()
+        dash._RANK_CACHE.clear()
+        updated_entry = next(row for row in client.get("/api/dashboard/rank").json()["top_players"]
+                             if row["username"] == "dash_redesign")
+        assert updated_entry["avatar_url"].startswith(f"/media/avatars/user/{user_id}.png?")
         assert not any(row["is_demo"] for row in ranking)
         assert not any("@" in row["display_name"] for row in ranking)
 

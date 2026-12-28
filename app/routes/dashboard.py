@@ -17,12 +17,12 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
-from sqlalchemy import case, desc, func, select, text
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, load_only, selectinload
 
 from app.deps import get_current_user, maybe_current_user, maybe_effective_user
-from app.media_access import signed_media_path, signed_media_url
+from app.media_access import signed_media_path
 from app.templating import templates
 from app.config import settings
 from app.utils.charts import attach_area_paths, attach_chart_paths
@@ -926,6 +926,17 @@ def _rank_sees_private_users(viewer: User | None) -> bool:
     return bool(getattr(viewer, "owner_private", False))
 
 
+def _rank_reel_filters(start: dt.datetime, end: dt.datetime):
+    return (
+        InstagramAccount.provider == "meta",
+        PublishLog.status == "success",
+        PublishLog.content_type == "reel",
+        PublishLog.media_id.regexp_match(r"^[0-9]+$"),
+        PublishLog.created_at >= _utc_naive(start),
+        PublishLog.created_at < _utc_naive(end),
+    )
+
+
 def _top_platform_players(
     db: Session,
     start: dt.datetime,
@@ -938,6 +949,7 @@ def _top_platform_players(
 
     Usuários Meu (owner_private) só ficam ocultos no rank para quem não é Owner nem Meu.
     """
+    post_count = func.count(PublishLog.media_id.distinct())
     query = (
         select(
             User.id,
@@ -945,22 +957,14 @@ def _top_platform_players(
             User.display_name,
             User.avatar_key,
             User.is_demo,
-            func.max(case(
-                (InstagramAccount.status.in_(VISIBLE_ACCOUNT_STATUSES), InstagramAccount.profile_pic_url),
-            )).label("instagram_avatar"),
-            func.count(PublishLog.id).label("post_count"),
+            post_count.label("post_count"),
             func.coalesce(func.sum(PublishLog.play_count), 0).label("view_count"),
         )
         .join(InstagramAccount, InstagramAccount.user_id == User.id)
         .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
         .where(
-            PublishLog.status == "success",
-            PublishLog.content_type == "reel",
             User.is_demo.is_not(True),
-            dashboard_real_account(),
-            dashboard_real_publication(),
-            PublishLog.created_at >= _utc_naive(start),
-            PublishLog.created_at < _utc_naive(end),
+            *_rank_reel_filters(start, end),
         )
     )
     if not _rank_sees_private_users(viewer):
@@ -968,7 +972,7 @@ def _top_platform_players(
     rows = db.execute(
         query
         .group_by(User.id, User.username, User.display_name, User.avatar_key, User.is_demo)
-        .order_by(desc(func.count(PublishLog.id)), User.id)
+        .order_by(desc(post_count), User.id)
         .limit(max(1, min(int(limit or 50), 100)))
     ).all()
     return [
@@ -976,7 +980,7 @@ def _top_platform_players(
             "user_id": r.id,
             "username": r.username,
             "display_name": (r.display_name or r.username),
-            "avatar_url": signed_media_url(r.avatar_key) or signed_media_url(r.instagram_avatar),
+            "avatar_url": signed_media_path(r.avatar_key) if r.avatar_key else None,
             "post_count": int(r.post_count),
             "view_count": int(r.view_count or 0),
             "tier": _rank_tier(int(r.post_count)),
@@ -1033,16 +1037,11 @@ def _viewer_rank_entry(
     if viewer.is_demo:
         return None
     my_count = db.scalar(
-        select(func.count(PublishLog.id))
+        select(func.count(PublishLog.media_id.distinct()))
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
-            dashboard_real_account(),
-            dashboard_real_publication(),
-            PublishLog.status == "success",
-            PublishLog.content_type == "reel",
-            PublishLog.created_at >= _utc_naive(start),
-            PublishLog.created_at < _utc_naive(end),
+            *_rank_reel_filters(start, end),
         )
     ) or 0
     my_count = int(my_count)
@@ -1051,24 +1050,14 @@ def _viewer_rank_entry(
         .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
         .where(
             InstagramAccount.user_id == viewer.id,
-            dashboard_real_account(),
-            dashboard_real_publication(),
-            PublishLog.status == "success",
-            PublishLog.content_type == "reel",
-            PublishLog.created_at >= _utc_naive(start),
-            PublishLog.created_at < _utc_naive(end),
+            *_rank_reel_filters(start, end),
         )
     ) or 0
     my_views = int(my_views)
 
     better_filters = [
         User.is_demo.is_not(True),
-        dashboard_real_account(),
-        dashboard_real_publication(),
-        PublishLog.status == "success",
-        PublishLog.content_type == "reel",
-        PublishLog.created_at >= _utc_naive(start),
-        PublishLog.created_at < _utc_naive(end),
+        *_rank_reel_filters(start, end),
     ]
     if not _rank_sees_private_users(viewer):
         better_filters.append(User.owner_private.isnot(True))
@@ -1080,7 +1069,7 @@ def _viewer_rank_entry(
             .join(PublishLog, PublishLog.account_id == InstagramAccount.id)
             .where(*better_filters)
             .group_by(User.id)
-            .having(func.count(PublishLog.id) > my_count)
+            .having(func.count(PublishLog.media_id.distinct()) > my_count)
             .subquery()
         )
     )
