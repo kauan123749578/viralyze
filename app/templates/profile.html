@@ -151,6 +151,29 @@
           <button type="submit" class="btn btn-primary">Atualizar senha</button>
         </form>
       </section>
+      <section class="pf-card" id="trocar-usuario">
+        <div class="pf-sec-head">
+          <div class="pf-sec-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"/></svg>
+          </div>
+          <h3>Trocar usuário</h3>
+        </div>
+        <form method="post" action="/perfil/usuario" class="pf-form" id="pf-username-form">
+          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
+          <div class="pf-fields pf-fields--stack">
+            <label class="pf-field">
+              <span class="pf-field-label">Novo usuário</span>
+              <input type="text" name="username" value="{{ user.username }}" maxlength="30" autocomplete="username" required>
+            </label>
+            <label class="pf-field">
+              <span class="pf-field-label">Senha atual</span>
+              <input type="password" name="current_password" autocomplete="current-password" required>
+            </label>
+          </div>
+          <p class="muted pf-hint">Este @ aparece no ranking e é o usuário do login.</p>
+          <button type="submit" class="btn btn-primary">Salvar usuário</button>
+        </form>
+      </section>
     </div>
 
     {# —— Linha 3: segurança · sessões · preferências —— #}
@@ -218,22 +241,6 @@
           <button type="submit" class="btn btn-primary">Gerar chave 2FA</button>
         </form>
         {% endif %}
-        <form method="post" action="/perfil/usuario" class="pf-form pf-form--username" id="pf-username-form">
-          <input type="hidden" name="csrf_token" value="{{ request.session.get('csrf_token', '') }}">
-          <p class="pf-username-title">Trocar usuário</p>
-          <div class="pf-fields pf-fields--stack">
-            <label class="pf-field">
-              <span class="pf-field-label">Novo usuário</span>
-              <input type="text" name="username" value="{{ user.username }}" maxlength="30" autocomplete="username" required>
-            </label>
-            <label class="pf-field">
-              <span class="pf-field-label">Senha atual</span>
-              <input type="password" name="current_password" autocomplete="current-password" required>
-            </label>
-          </div>
-          <p class="muted pf-hint">Este @ aparece no ranking e é o usuário do login.</p>
-          <button type="submit" class="btn btn-primary">Salvar usuário</button>
-        </form>
       </section>
 
       <section class="pf-card" id="sessoes">
