@@ -1,7 +1,7 @@
 /* Métricas — desenha os cards e gráficos (SVG) e troca período/conta sem recarregar */
 const NS = "http://www.w3.org/2000/svg";
 const TREND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>';
-const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const DONE = '<span class="mx-ok" aria-label="Publicado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>';
 let uid = 0;
 
 function fmt(n) {
@@ -299,7 +299,7 @@ function render(root, data, state) {
   const list = root.querySelector("[data-mx-top]");
   list.innerHTML = data.top.length
     ? data.top.map((r) => {
-        const inner = `<span class="mx-thumb">${PLAY}</span>
+        const inner = `<span class="mx-thumb">${DONE}</span>
           <span class="mx-top__name"><strong>${esc(r.title)}</strong><span>@${esc(r.account)} · ${esc(r.posted)}</span></span>
           <span class="mx-top__num">${r.views === null
             ? `<strong>♥ ${fmt(r.likes)}</strong><span>views a caminho</span>`
