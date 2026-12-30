@@ -7,7 +7,7 @@ import time
 from io import BytesIO
 
 import requests
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 from app.security import decrypt_secret
 from celery_app.config import celery_app
@@ -18,6 +18,7 @@ from core.meta_instagram import (
     fetch_ig_user_metrics,
     fetch_media_permalink,
     fetch_media_stats,
+    fetch_user_media_stats,
 )
 from core.storage import get_storage
 from models.models import InstagramAccount, PublishLog
@@ -32,14 +33,20 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
         return False
     return bool((getattr(app, "config_id", None) or "").strip())
 
-# Views/curtidas: 1 chamada por post (insights metric=views,likes). A Meta pode
-# atrasar os números em até 48h, então posts novos são relidos mais vezes.
+# Views/curtidas: por conta em lotes de 50 posts (1 chamada) e, pro resto, 1
+# chamada por post. A Meta pode atrasar os números em até 48h, então posts
+# novos são relidos mais vezes.
 STATS_DAYS = 14
 FRESH_HOURS = 48
 FRESH_REFRESH_HOURS = 3
 OLD_REFRESH_HOURS = 12
 LOCK_SECONDS = 900
+ROUND_BUDGET_SECONDS = 600
 MAX_LOGS_PER_RUN = 120
+MAX_BATCH_ACCOUNTS_PER_RUN = 400
+BATCH_MAX_PAGES = 6
+BATCH_PAUSE_SECONDS = 0.2
+SKIP_STATUSES = ("banned", "paused", "proxy_down", "needs_login", "expired", "deleted")
 MAX_META_ACCOUNTS_PER_RUN = 40
 MAX_PROFILE_PIC_PER_RUN = 60
 
@@ -82,12 +89,36 @@ def _cache_profile_picture(account_id: int, remote_url: str) -> str | None:
         return url[:1024]
 
 
+def _needs_stats(now: dt.datetime):
+    """Posts Meta publicados nos últimos STATS_DAYS que estão sem números ou velhos."""
+    fresh_after = now - dt.timedelta(hours=FRESH_HOURS)
+    return (
+        InstagramAccount.provider == "meta",
+        InstagramAccount.status.notin_(SKIP_STATUSES),
+        PublishLog.status == "success",
+        PublishLog.media_id.is_not(None),
+        PublishLog.media_id != "",
+        PublishLog.created_at >= now - dt.timedelta(days=STATS_DAYS),
+        or_(
+            PublishLog.insights_fetched_at.is_(None),
+            and_(
+                PublishLog.created_at >= fresh_after,
+                PublishLog.insights_fetched_at < now - dt.timedelta(hours=FRESH_REFRESH_HOURS),
+            ),
+            PublishLog.insights_fetched_at < now - dt.timedelta(hours=OLD_REFRESH_HOURS),
+        ),
+    )
+
+
 @celery_app.task(name="celery_app.tasks.insights.sync_all_views", expires=600)
 def sync_all_views() -> dict:
     """Views, curtidas e link dos posts recentes + seguidores.
 
-    Uma execução por vez (lock Redis): rodadas empilhadas ocupavam todas as vagas
-    do worker-misc e o tick das automações expirava na fila.
+    1) Por conta: lista os posts em lotes de 50 (views+curtidas+link na mesma
+       chamada) — 1 chamada cobre dezenas de posts.
+    2) Por post: só o que sobrou (stories, conta cujo lote falhou).
+    Uma execução por vez (lock Redis) e com orçamento de tempo, pra não ocupar
+    o worker e atrasar o disparo das automações.
     """
     client = None
     try:
@@ -103,63 +134,151 @@ def sync_all_views() -> dict:
         return {"skipped": True, "reason": "no_redis"}
 
     try:
+        started = time.monotonic()
         now = dt.datetime.utcnow()
-        cutoff = now - dt.timedelta(days=STATS_DAYS)
-        fresh_after = now - dt.timedelta(hours=FRESH_HOURS)
-        fresh_stale = now - dt.timedelta(hours=FRESH_REFRESH_HOURS)
-        old_stale = now - dt.timedelta(hours=OLD_REFRESH_HOURS)
+        over_budget = lambda: time.monotonic() - started > ROUND_BUDGET_SECONDS  # noqa: E731
+
+        # 1) lotes por conta (mais posts nunca lidos primeiro)
+        never = func.sum(case((PublishLog.insights_fetched_at.is_(None), 1), else_=0))
+        with session_scope() as db:
+            account_rows = db.execute(
+                select(PublishLog.account_id, func.min(PublishLog.created_at))
+                .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
+                .where(*_needs_stats(now), PublishLog.content_type != "story")
+                .group_by(PublishLog.account_id)
+                .order_by(never.desc(), func.count(PublishLog.id).desc())
+                .limit(MAX_BATCH_ACCOUNTS_PER_RUN)
+            ).all()
+
+        batch_updated = 0
+        batch_accounts = 0
+        failed_accounts: set[int] = set()
+        for account_id, oldest in account_rows:
+            if over_budget():
+                break
+            try:
+                count = _sync_account_batch(int(account_id), oldest, now)
+            except Exception as exc:
+                log.warning("stats lote conta %s: %s", account_id, exc)
+                count = None
+            if count is None:
+                failed_accounts.add(int(account_id))
+            else:
+                batch_updated += count
+                batch_accounts += 1
+            time.sleep(BATCH_PAUSE_SECONDS)
+
+        # 2) post a post: stories e o que os lotes não cobriram
         updated = 0
         errors = 0
-
-        with session_scope() as db:
-            logs = db.scalars(
-                select(PublishLog)
-                .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
-                .where(
-                    InstagramAccount.provider == "meta",
-                    PublishLog.status == "success",
-                    PublishLog.media_id.is_not(None),
-                    PublishLog.created_at >= cutoff,
-                    or_(
-                        PublishLog.insights_fetched_at.is_(None),
-                        and_(
-                            PublishLog.created_at >= fresh_after,
-                            PublishLog.insights_fetched_at < fresh_stale,
-                        ),
-                        PublishLog.insights_fetched_at < old_stale,
-                    ),
-                )
-                .order_by(PublishLog.insights_fetched_at.asc().nullsfirst(), PublishLog.id.desc())
-                .limit(MAX_LOGS_PER_RUN)
-            ).all()
-            log_ids = [(row.id, row.account_id, row.media_id, row.content_type) for row in logs]
-
-        for log_id, account_id, media_id, content_type in log_ids:
-            try:
-                if _sync_one_log(log_id, account_id, media_id, content_type):
-                    updated += 1
-                else:
+        if not over_budget():
+            with session_scope() as db:
+                logs = db.execute(
+                    select(PublishLog.id, PublishLog.account_id, PublishLog.media_id, PublishLog.content_type)
+                    .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
+                    .where(*_needs_stats(now))
+                    .order_by(PublishLog.insights_fetched_at.asc().nullsfirst(), PublishLog.id.desc())
+                    .limit(MAX_LOGS_PER_RUN)
+                ).all()
+            for log_id, account_id, media_id, content_type in logs:
+                if over_budget():
+                    break
+                try:
+                    if _sync_one_log(log_id, account_id, media_id, content_type):
+                        updated += 1
+                    else:
+                        errors += 1
+                except Exception as exc:
+                    log.warning("stats log %s: %s", log_id, exc)
                     errors += 1
-            except Exception as exc:
-                log.warning("stats log %s: %s", log_id, exc)
-                errors += 1
-            time.sleep(0.3)
+                time.sleep(0.3)
 
-        followers_updated = _sync_meta_followers()
+        followers_updated = 0 if over_budget() else _sync_meta_followers()
 
         log.info(
-            "views/curtidas: %d logs atualizados, %d falhas, %d contas followers",
+            "views/curtidas: lote %d posts em %d contas (%d falharam), post a post %d ok %d falhas, %d contas followers, %.0fs",
+            batch_updated,
+            batch_accounts,
+            len(failed_accounts),
             updated,
             errors,
             followers_updated,
+            time.monotonic() - started,
         )
-        return {"updated": updated, "errors": errors, "followers_updated": followers_updated}
+        return {
+            "batch_updated": batch_updated,
+            "batch_accounts": batch_accounts,
+            "batch_failed": len(failed_accounts),
+            "updated": updated,
+            "errors": errors,
+            "followers_updated": followers_updated,
+        }
     finally:
         if client is not None:
             try:
                 client.delete("insights:sync_lock")
             except Exception:
                 pass
+
+
+def _sync_account_batch(account_id: int, oldest: dt.datetime | None, now: dt.datetime) -> int | None:
+    """Atualiza os posts da conta com 1 chamada a cada 50. None = lote falhou."""
+    from sqlalchemy.orm import selectinload
+
+    with session_scope() as db:
+        account = db.scalars(
+            select(InstagramAccount)
+            .options(selectinload(InstagramAccount.meta_app))
+            .where(InstagramAccount.id == account_id)
+        ).first()
+        if not account or account.provider != "meta" or account.status in SKIP_STATUSES:
+            return 0
+        token = decrypt_secret(account.encrypted_meta_access_token)
+        ig_user_id = (account.meta_ig_user_id or "").strip()
+        proxy = (account.proxy or "").strip() or None
+        unified = _account_uses_unified_login(account)
+    if not token or not ig_user_id:
+        return None
+
+    if proxy and not check_proxy(proxy):
+        proxy = None
+
+    try:
+        stats = fetch_user_media_stats(
+            token,
+            ig_user_id,
+            since=(oldest - dt.timedelta(hours=1)) if oldest else None,
+            proxy=proxy,
+            unified=unified,
+            max_pages=BATCH_MAX_PAGES,
+        )
+    except MetaInstagramError as exc:
+        log.info("stats lote conta=%s code=%s: %s", account_id, exc.code, exc)
+        return None
+
+    if not stats:
+        return 0
+    stamp = dt.datetime.utcnow()
+    updated = 0
+    with session_scope() as db:
+        rows = db.scalars(
+            select(PublishLog)
+            .join(InstagramAccount, PublishLog.account_id == InstagramAccount.id)
+            .where(*_needs_stats(now), PublishLog.account_id == account_id)
+        ).all()
+        for row in rows:
+            item = stats.get(str(row.media_id))
+            if item is None:
+                continue
+            if item.get("views") is not None:
+                row.play_count = item["views"]
+            if item.get("likes") is not None:
+                row.like_count = item["likes"]
+            if item.get("permalink") and not row.media_url:
+                row.media_url = item["permalink"][:512]
+            row.insights_fetched_at = stamp
+            updated += 1
+    return updated
 
 
 def _sync_meta_followers() -> int:

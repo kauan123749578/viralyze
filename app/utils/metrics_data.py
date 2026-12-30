@@ -6,7 +6,7 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from models.models import InstagramAccount, PublishLog
@@ -194,11 +194,15 @@ def build_metrics(
                 PublishLog.account_id.in_(ids),
                 PublishLog.status == "success",
                 PublishLog.content_type == "reel",
-                PublishLog.play_count.is_not(None),
+                or_(PublishLog.play_count.is_not(None), PublishLog.like_count.is_not(None)),
                 PublishLog.created_at >= _db_time(begin),
                 PublishLog.created_at < _db_time(finish),
             )
-            .order_by(PublishLog.play_count.desc())
+            # Views primeiro; enquanto a Meta não manda views, vale a curtida.
+            .order_by(
+                func.coalesce(PublishLog.play_count, -1).desc(),
+                func.coalesce(PublishLog.like_count, -1).desc(),
+            )
             .limit(5)
         )
         for log in db.scalars(q).all():
@@ -206,7 +210,7 @@ def build_metrics(
                 {
                     "title": _reel_title(log),
                     "account": names.get(log.account_id, ""),
-                    "views": int(log.play_count or 0),
+                    "views": None if log.play_count is None else int(log.play_count),
                     "likes": int(log.like_count or 0),
                     "url": log.media_url or "",
                     "posted": _as_utc(log.created_at).astimezone(BRT).strftime("%d/%m %H:%M"),

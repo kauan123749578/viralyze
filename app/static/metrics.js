@@ -106,7 +106,10 @@ function drawRing(box, t) {
   const center = document.createElement("div");
   center.className = "mx-ring__center";
   const d = t.views_delta;
-  center.innerHTML = `<strong>${fmt(t.views)}</strong>${d === null ? "" : `<span class="${d < 0 ? "is-down" : ""}">${d >= 0 ? "+" : ""}${String(d).replace(".", ",")}%</span>`}`;
+  const waiting = !t.views && t.reels > 0 && !t.with_views;
+  center.innerHTML = waiting
+    ? `<strong>—</strong><span class="is-wait">views a caminho</span>`
+    : `<strong>${fmt(t.views)}</strong>${d === null ? "" : `<span class="${d < 0 ? "is-down" : ""}">${d >= 0 ? "+" : ""}${String(d).replace(".", ",")}%</span>`}`;
   box.appendChild(center);
 }
 
@@ -298,7 +301,9 @@ function render(root, data, state) {
     ? data.top.map((r) => {
         const inner = `<span class="mx-thumb">${PLAY}</span>
           <span class="mx-top__name"><strong>${esc(r.title)}</strong><span>@${esc(r.account)} · ${esc(r.posted)}</span></span>
-          <span class="mx-top__num"><strong>${fmt(r.views)} views</strong><span>♥ ${fmt(r.likes)}</span></span>`;
+          <span class="mx-top__num">${r.views === null
+            ? `<strong>♥ ${fmt(r.likes)}</strong><span>views a caminho</span>`
+            : `<strong>${fmt(r.views)} views</strong><span>♥ ${fmt(r.likes)}</span>`}</span>`;
         return r.url ? `<li><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${inner}</a></li>` : `<li><div>${inner}</div></li>`;
       }).join("")
     : `<li class="mx-top__empty">Os reels mais vistos aparecem aqui.</li>`;

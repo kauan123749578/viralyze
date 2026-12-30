@@ -1444,6 +1444,77 @@ def fetch_media_stats(
     return {"views": views, "likes": likes}
 
 
+USER_MEDIA_STATS_FIELDS = "id,timestamp,like_count,permalink,insights.metric(views)"
+
+
+def _parse_graph_time(raw: object) -> dt.datetime | None:
+    try:
+        return dt.datetime.strptime(str(raw), "%Y-%m-%dT%H:%M:%S%z")
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_user_media_stats(
+    access_token: str,
+    ig_user_id: str,
+    *,
+    since: dt.datetime | None = None,
+    proxy: str | None = None,
+    unified: bool = False,
+    page_size: int = 50,
+    max_pages: int = 6,
+) -> dict[str, dict]:
+    """Views, curtidas e link dos posts recentes da conta, até 50 por chamada.
+
+    GET /{ig-user-id}/media?fields=...,insights.metric(views) — o edge `insights`
+    vem por expansão de campo. Pagina do mais novo pro mais velho e para quando
+    passa de `since`. Stories não aparecem aqui (ficam no fallback por post).
+    """
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
+    host_arg = host if unified else None
+    since_utc = since.replace(tzinfo=dt.timezone.utc) if since and since.tzinfo is None else since
+    out: dict[str, dict] = {}
+    url = _graph_url(f"{ig_user_id}/media", host=host_arg)
+    params: dict | None = {
+        "fields": USER_MEDIA_STATS_FIELDS,
+        "limit": max(1, min(int(page_size), 100)),
+        "access_token": token,
+    }
+    with meta_proxy_scope(proxy):
+        with meta_graph_host_scope(host_arg):
+            for _ in range(max(1, max_pages)):
+                response = _http("GET", url, params=params, timeout=45)
+                data = _json_or_error(response, "Falha ao listar posts da conta")
+                oldest: dt.datetime | None = None
+                for item in data.get("data") or []:
+                    if not isinstance(item, dict) or not item.get("id"):
+                        continue
+                    insights = item.get("insights")
+                    rows = insights.get("data") if isinstance(insights, dict) else None
+                    parsed = _parse_insights_payload({"data": rows} if isinstance(rows, list) else {})
+                    likes = item.get("like_count")
+                    try:
+                        likes = int(likes) if likes is not None else None
+                    except (TypeError, ValueError):
+                        likes = None
+                    posted = _parse_graph_time(item.get("timestamp"))
+                    if posted and (oldest is None or posted < oldest):
+                        oldest = posted
+                    out[str(item["id"])] = {
+                        "views": _insight_metric(parsed, "views"),
+                        "likes": likes,
+                        "permalink": str(item.get("permalink") or "") or None,
+                    }
+                if since_utc and oldest and oldest < since_utc:
+                    break
+                next_url = (data.get("paging") or {}).get("next") if isinstance(data, dict) else None
+                if not next_url:
+                    break
+                url, params = str(next_url), None
+    return out
+
+
 def _validate_public_media_url(
     url: str,
     *,

@@ -96,6 +96,7 @@ def test_round_picks_new_and_stale_posts_only(env, monkeypatch):
     too_old = _log(scope, account_id, media_id="too_old", age_hours=24 * 20)
     picked = []
     monkeypatch.setattr(insights, "_sync_one_log", lambda log_id, *a: picked.append(log_id) or True)
+    monkeypatch.setattr(insights, "_sync_account_batch", lambda *a: None)  # lote falha → post a post
 
     class FakeRedis:
         def set(self, *a, **k):
@@ -112,3 +113,59 @@ def test_round_picks_new_and_stale_posts_only(env, monkeypatch):
     assert set(picked) == {never, fresh_stale, old_stale}
     assert {fresh_ok, old_ok, too_old}.isdisjoint(picked)
     assert result["updated"] == 3
+
+
+def test_account_batch_updates_many_posts_with_one_listing(env, monkeypatch):
+    scope, account_id = env
+    a = _log(scope, account_id, media_id="111", age_hours=2)
+    b = _log(scope, account_id, media_id="222", age_hours=30, fetched_hours_ago=5)
+    fresh = _log(scope, account_id, media_id="333", age_hours=3, fetched_hours_ago=1)
+    calls = []
+
+    def listing(token, ig_user_id, **kw):
+        calls.append((ig_user_id, kw))
+        return {
+            "111": {"views": 500, "likes": 20, "permalink": "https://www.instagram.com/reel/a/"},
+            "222": {"views": 9000, "likes": None, "permalink": None},
+            "333": {"views": 1, "likes": 1, "permalink": None},
+        }
+
+    monkeypatch.setattr(insights, "fetch_user_media_stats", listing)
+    monkeypatch.setattr(insights, "check_proxy", lambda p: True)
+    assert insights._sync_account_batch(account_id, None, dt.datetime.utcnow()) == 2
+    assert len(calls) == 1 and calls[0][0] == "ig-1"
+    with scope() as db:
+        ra, rb, rf = db.get(PublishLog, a), db.get(PublishLog, b), db.get(PublishLog, fresh)
+        assert (ra.play_count, ra.like_count, ra.media_url) == (500, 20, "https://www.instagram.com/reel/a/")
+        assert (rb.play_count, rb.like_count) == (9000, None)
+        assert rf.play_count is None  # já estava em dia, não entra
+
+
+def test_round_uses_batch_then_skips_covered_posts(env, monkeypatch):
+    scope, account_id = env
+    reel = _log(scope, account_id, media_id="r1", age_hours=2)
+    story = _log(scope, account_id, media_id="s1", age_hours=2, content_type="story")
+    monkeypatch.setattr(
+        insights, "fetch_user_media_stats",
+        lambda *a, **k: {"r1": {"views": 70, "likes": 4, "permalink": None}},
+    )
+    monkeypatch.setattr(insights, "check_proxy", lambda p: True)
+    per_post = []
+    monkeypatch.setattr(insights, "_sync_one_log", lambda log_id, *a: per_post.append(log_id) or True)
+
+    class FakeRedis:
+        def set(self, *a, **k):
+            return True
+
+        def delete(self, *a):
+            return 1
+
+    import redis
+
+    monkeypatch.setattr(redis.Redis, "from_url", classmethod(lambda cls, *a, **k: FakeRedis()))
+    monkeypatch.setattr(insights.time, "sleep", lambda s: None)
+    result = insights.sync_all_views.run()
+    assert result["batch_updated"] == 1 and result["batch_accounts"] == 1
+    assert per_post == [story]  # só o story vai post a post
+    with scope() as db:
+        assert db.get(PublishLog, reel).play_count == 70

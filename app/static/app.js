@@ -4597,7 +4597,7 @@
     unmountMetrics = undefined;
     metricsRoot = next;
     if (!next) return;
-    import("/static/metrics.js?v=1").then(({ mountMetrics }) => {
+    import("/static/metrics.js?v=2").then(({ mountMetrics }) => {
       if (metricsRoot === next && next.isConnected) unmountMetrics = mountMetrics(next);
     }).catch(() => {
       if (metricsRoot === next) metricsRoot = undefined;

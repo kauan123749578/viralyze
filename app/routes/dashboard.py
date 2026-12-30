@@ -1549,7 +1549,13 @@ def api_dashboard_views_diag(
     """Compara a resposta crua da Meta com o que o painel soma. Sem token."""
     from app.security import decrypt_secret
     from celery_app.tasks.insights import _account_uses_unified_login
-    from core.meta_instagram import fetch_ig_user_views, fetch_media_insights, probe_graph_get
+    from core.meta_instagram import (
+        USER_MEDIA_STATS_FIELDS,
+        fetch_ig_user_views,
+        fetch_media_insights,
+        fetch_media_stats,
+        probe_graph_get,
+    )
 
     row = db.execute(
         select(PublishLog, InstagramAccount)
@@ -1601,6 +1607,20 @@ def api_dashboard_views_diag(
                 unified=unified,
             )
     missing = {"ok": False, "error_message": "token ausente"}
+    stats_now = None
+    stats_error = None
+    if token:
+        try:
+            stats_now = fetch_media_stats(token, media_id, content_type="reel", proxy=proxy, unified=unified)
+        except Exception as exc:
+            stats_error = str(exc)[:400].replace(token, "[token]")
+    raw_listing = probe_graph_get(
+        token,
+        f"{ig_user_id}/media",
+        {"fields": USER_MEDIA_STATS_FIELDS, "limit": 5},
+        proxy=proxy,
+        unified=unified,
+    ) if token and ig_user_id else missing
     raw_views = probe_graph_get(
         token,
         f"{media_id}/insights",
@@ -1690,6 +1710,9 @@ def api_dashboard_views_diag(
             "media_id_len": len(media_id),
             "media_id_digits": media_id.isdigit(),
             "media_id_matches_graph": bool(returned_id) and returned_id == media_id,
+            "sync_stats_now": stats_now,
+            "sync_stats_error": stats_error,
+            "raw_listing_batch": raw_listing,
             "stored_play_count": log_row.play_count,
             "stored_like_count": log_row.like_count,
             "insights_fetched": bool(log_row.insights_fetched_at),

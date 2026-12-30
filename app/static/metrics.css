@@ -253,6 +253,7 @@ body:has(.metrics-hub) .sidebar:is(.is-open, .is-pinned, .mobile-open) .nav-link
 .mx-ring__center strong { font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
 .mx-ring__center span { margin-top: 2px; color: var(--mx-green); font-size: 12px; font-weight: 600; }
 .mx-ring__center span.is-down { color: var(--mx-red); }
+.mx-ring__center span.is-wait { color: var(--mx-muted); font-weight: 500; font-size: 10.5px; }
 .mx-reach__stats { display: grid; gap: 14px; }
 .mx-reach__stats dt { display: flex; align-items: center; gap: 6px; color: var(--mx-muted); font-size: 11.5px; }
 .mx-reach__stats dt::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mx-silver); }
