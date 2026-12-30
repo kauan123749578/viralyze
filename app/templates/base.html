@@ -142,6 +142,10 @@
             <i data-lucide="refresh-cw" class="nav-icon"></i>
             <span class="nav-text">Automações</span>
           </a>
+          <a href="/creator" class="nav-link" data-nav="/creator" aria-label="Zayon Creator">
+            <i data-lucide="wand-sparkles" class="nav-icon"></i>
+            <span class="nav-text">Zayon Creator</span>
+          </a>
           <div class="nav-section-label">Relatórios</div>
           <a href="/logs" class="nav-link" data-nav="/logs" aria-label="Logs">
             <i data-lucide="scroll-text" class="nav-icon"></i>
@@ -289,7 +293,8 @@
           <div class="drawer-grid">
             <a href="/membros" data-nav="/membros"><i data-lucide="clapperboard"></i><span>Membros</span></a>
             <a href="/perfil" data-nav="/perfil"><i data-lucide="user-round"></i><span>Perfil</span></a>
-            <a href="/billing/contas-extras" data-nav="/billing/contas-extras"{% if not nav_auth.is_admin %} class="drawer-grid-wide"{% endif %}><i data-lucide="plus-circle"></i><span>Contas extras</span></a>
+            <a href="/creator" data-nav="/creator"{% if nav_auth.is_admin %} class="drawer-grid-wide"{% endif %}><i data-lucide="wand-sparkles"></i><span>Zayon Creator</span></a>
+            <a href="/billing/contas-extras" data-nav="/billing/contas-extras"><i data-lucide="plus-circle"></i><span>Contas extras</span></a>
             {% if nav_auth.is_admin %}
             <a href="/admin" data-nav="/admin"><i data-lucide="shield"></i><span>Admin</span></a>
             {% endif %}

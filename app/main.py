@@ -31,6 +31,7 @@ from app.routes import (
     automations,
     billing,
     camuflagem,
+    creator_info,
     dashboard,
     logs,
     meta_apps,
@@ -400,6 +401,7 @@ def create_app() -> FastAPI:
     app.include_router(reels_editor.router)
     app.include_router(profile.router)
     app.include_router(members.router)
+    app.include_router(creator_info.router)
     app.include_router(admin.router)
     app.include_router(notifications.router)
     app.include_router(authenticator.router)

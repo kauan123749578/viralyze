@@ -63,7 +63,9 @@
         "Publicações em várias contas",
         "Agendamento de publicações",
         "Métricas de desempenho",
-        "Criador de contas Instagram",
+        "Zayon Creator: criador de contas",
+        "Contas com foto, bio, 2FA e perfil pro",
+        "Story com link e destaque automático",
       ],
     },
   ];
@@ -107,7 +109,7 @@
           : "";
       const benefits = p.benefits
         .map((b) => {
-          const hi = /criador de contas|conta extra/i.test(b) ? " lp-plan__list-item--hi" : "";
+          const hi = /criador de contas|conta extra|story com link|foto, bio/i.test(b) ? " lp-plan__list-item--hi" : "";
           return `<li class="${hi.trim()}">${b}</li>`;
         })
         .join("");

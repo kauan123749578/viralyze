@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/landing.css?v=33" />
+  <link rel="stylesheet" href="/static/landing.css?v=34" />
   <link rel="manifest" href="/manifest.webmanifest?v=17" />
   <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -127,6 +127,22 @@
       <h2>Escolha o plano certo</h2>
       <p class="lp-lead">Limites claros. Ativação na hora após o PIX.</p>
       <div class="lp-plans-grid" id="lp-plans-grid"></div>
+      <div class="lp-creator" id="creator">
+        <div class="lp-creator__head">
+          <span class="lp-creator__tag">Exclusivo do plano Creator</span>
+          <h3>Zayon Creator</h3>
+          <p>O criador de contas do ZayonFlow. Cada conta já sai pronta pra postar.</p>
+        </div>
+        <ul class="lp-creator__grid">
+          <li><strong>Foto de perfil e bio</strong><span>A conta nasce com foto e bio, sem abrir uma por uma.</span></li>
+          <li><strong>2FA ativado</strong><span>Dois fatores ligado e a chave salva junto da conta.</span></li>
+          <li><strong>Conta profissional</strong><span>Já vira perfil de Criador de conteúdo.</span></li>
+          <li><strong>Story com link</strong><span>Posta um story com link clicável no fim da criação.</span></li>
+          <li><strong>Destaque automático</strong><span>O story vai direto pro destaque do perfil.</span></li>
+          <li><strong>Várias de uma vez</strong><span>Crie em lote, com vários navegadores ao mesmo tempo.</span></li>
+        </ul>
+        <a class="lp-creator__btn" href="{% if logged_in and current_plan_id == 'creator' %}/creator{% else %}/billing/checkout?plan=creator&amp;cycle=m{% endif %}">{% if logged_in and current_plan_id == 'creator' %}Abrir Zayon Creator{% else %}Assinar Creator{% endif %}</a>
+      </div>
       <div class="lp-trust">
         <span>✦ Pagamento seguro</span>
         <span>✦ Ativação imediata</span>
@@ -149,7 +165,7 @@
         </details>
         <details>
           <summary>Tem criador de contas?</summary>
-          <p>Sim — no plano <strong>Creator</strong>. Nos planos Pro e Master você conecta as contas que já tem.</p>
+          <p>Sim — o <strong>Zayon Creator</strong>, no plano Creator. Ele cria as contas já com foto, bio, 2FA, perfil profissional e story com link no destaque. Nos planos Pro e Master você conecta as contas que já tem.</p>
         </details>
         <details>
           <summary>Posso adicionar contas além do limite do plano?</summary>
@@ -185,6 +201,6 @@
     <span class="zf-wa-float__icon" aria-hidden="true"></span>
   </a>
 
-  <script src="/static/landing.js?v=14" defer></script>
+  <script src="/static/landing.js?v=15" defer></script>
 </body>
 </html>

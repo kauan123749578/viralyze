@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Zayon Creator — ZayonFlow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/creator.css?v=1">
+{% endblock %}
+{% block content %}
+<div class="creator-hub">
+  <header class="ch-hero">
+    <div class="ch-hero__text">
+      <span class="ch-badge"><i data-lucide="crown"></i>Exclusivo do plano Creator</span>
+      <h1>Zayon Creator</h1>
+      <p>O criador de contas do ZayonFlow. Cada conta sai pronta: com foto, bio, 2FA, perfil profissional e até story com link no ar.</p>
+    </div>
+    <div class="ch-status{% if has_creator %} ch-status--on{% endif %}">
+      {% if has_creator %}
+      <p class="ch-status__title"><i data-lucide="check-circle-2"></i>Incluído no seu plano</p>
+      <p class="ch-status__text">Fale com o suporte para receber o Zayon Creator e a sua chave de acesso.</p>
+      {% if creator_support_url %}
+      <a class="ch-btn ch-btn--primary" href="{{ creator_support_url }}" target="_blank" rel="noopener noreferrer"><i data-lucide="message-circle"></i>Receber o Zayon Creator</a>
+      {% endif %}
+      {% else %}
+      <p class="ch-status__title"><i data-lucide="lock"></i>Disponível somente no plano Creator</p>
+      <p class="ch-status__text">Assine o Creator para liberar o criador de contas e 150 contas no ZayonFlow.</p>
+      <div class="ch-status__actions">
+        <a class="ch-btn ch-btn--primary" href="/billing/checkout?plan=creator&cycle=m">Assinar Creator</a>
+        <a class="ch-btn" href="/planos">Ver planos</a>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="ch-section" aria-labelledby="ch-feat-title">
+    <h2 id="ch-feat-title">O que cada conta já ganha</h2>
+    <ul class="ch-grid">
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="image"></i></span>
+        <h3>Foto de perfil e bio</h3>
+        <p>A conta nasce com foto e bio, sem você precisar abrir uma por uma.</p>
+      </li>
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="shield-check"></i></span>
+        <h3>2FA ativado</h3>
+        <p>Autenticação de dois fatores ligada e a chave salva junto com a conta.</p>
+      </li>
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="briefcase"></i></span>
+        <h3>Conta profissional</h3>
+        <p>Já vira perfil profissional de Criador de conteúdo.</p>
+      </li>
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="link"></i></span>
+        <h3>Story com link</h3>
+        <p>No fim da criação, posta um story com link clicável, do jeito que você montou.</p>
+      </li>
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="circle-dot"></i></span>
+        <h3>Destaque automático</h3>
+        <p>O story vai direto para um destaque no perfil, com o nome que você escolher.</p>
+      </li>
+      <li class="ch-card">
+        <span class="ch-icon"><i data-lucide="layers"></i></span>
+        <h3>Várias de uma vez</h3>
+        <p>Crie em lote, com vários navegadores abertos ao mesmo tempo.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="ch-section" aria-labelledby="ch-how-title">
+    <h2 id="ch-how-title">Como funciona</h2>
+    <ol class="ch-steps">
+      <li class="ch-card ch-step">
+        <span class="ch-step__num">01</span>
+        <div>
+          <h3>Monte a conta</h3>
+          <p>Escolha o que cada conta deve ter: foto, bio, 2FA, perfil profissional e o story.</p>
+        </div>
+      </li>
+      <li class="ch-card ch-step">
+        <span class="ch-step__num">02</span>
+        <div>
+          <h3>Aperte criar</h3>
+          <p>Defina quantas contas e quantos navegadores. O resto é automático.</p>
+        </div>
+      </li>
+      <li class="ch-card ch-step">
+        <span class="ch-step__num">03</span>
+        <div>
+          <h3>Contas prontas</h3>
+          <p>Cada conta fica salva com login, senha e 2FA, pronta para usar.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+</div>
+{% endblock %}
