@@ -36,6 +36,7 @@ from app.routes import (
     logs,
     meta_apps,
     members,
+    metrics,
     notifications,
     profile,
     realtime_meta,
@@ -402,6 +403,7 @@ def create_app() -> FastAPI:
     app.include_router(profile.router)
     app.include_router(members.router)
     app.include_router(creator_info.router)
+    app.include_router(metrics.router)
     app.include_router(admin.router)
     app.include_router(notifications.router)
     app.include_router(authenticator.router)

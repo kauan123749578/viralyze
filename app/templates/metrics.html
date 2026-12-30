@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Métricas — ZayonFlow{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/metrics.css?v=1">
+{% endblock %}
+{% block content %}
+<div class="metrics-hub" data-metrics-hub>
+  <header class="mx-head">
+    <div class="mx-head__text">
+      <p class="mx-kicker"><i data-lucide="gauge"></i>Métricas da operação / Inteligência</p>
+      <h1>Análise de Performance &amp; Alcance</h1>
+      <p class="mx-sub">{{ greeting_period() }}, {{ user_display_name(user) }} <span aria-hidden="true">•</span> <span data-mx-updated>Atualizado às {{ metrics.updated_at }}</span> <span aria-hidden="true">•</span> {{ format_date_header() }}</p>
+    </div>
+    <div class="mx-controls">
+      <div class="mx-seg" role="group" aria-label="Período">
+        <button type="button" data-period="hoje">Hoje</button>
+        <button type="button" data-period="7d">7d</button>
+        <button type="button" data-period="30d">30d</button>
+        <button type="button" data-period="90d">90d</button>
+        <button type="button" data-period="custom" aria-haspopup="dialog">Custom</button>
+      </div>
+      <div class="mx-pop mx-custom" data-mx-custom hidden>
+        <label>De <input type="date" data-mx-start></label>
+        <label>Até <input type="date" data-mx-end></label>
+        <button type="button" class="mx-btn mx-btn--blue" data-mx-apply>Aplicar</button>
+      </div>
+      <div class="mx-accounts">
+        <button type="button" class="mx-btn" data-mx-acc-btn aria-haspopup="listbox" aria-expanded="false">
+          <i data-lucide="search"></i><span data-mx-acc-label>Todas as contas</span><i data-lucide="chevron-down"></i>
+        </button>
+        <div class="mx-pop mx-acc-menu" data-mx-acc-menu hidden>
+          <input type="search" placeholder="Buscar conta…" data-mx-acc-search aria-label="Buscar conta">
+          <ul role="listbox" data-mx-acc-list></ul>
+        </div>
+      </div>
+      <button type="button" class="mx-btn mx-btn--ai" data-mx-insights-btn aria-expanded="false"><i data-lucide="sparkles"></i>Insights</button>
+      <a class="mx-btn" data-mx-export href="/metricas/exportar"><i data-lucide="download"></i>Exportar</a>
+      <div class="mx-pop mx-insights" data-mx-insights hidden>
+        <p class="mx-insights__title"><i data-lucide="sparkles"></i>Insights do período</p>
+        <ul data-mx-insights-list></ul>
+      </div>
+    </div>
+  </header>
+
+  <div class="mx-body" data-mx-body>
+    <p class="mx-section">Os grandes números</p>
+    <div class="mx-row1">
+      <article class="mx-card mx-reach">
+        <p class="mx-card__title">Visualizações</p>
+        <div class="mx-reach__body">
+          <div class="mx-ring" data-mx-ring></div>
+          <dl class="mx-reach__stats">
+            <div><dt>Curtidas</dt><dd data-mx="likes">—</dd></div>
+            <div><dt>Taxa de engajamento</dt><dd data-mx="engagement">—</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="mx-card">
+        <div class="mx-card__top">
+          <p class="mx-card__title">Reels publicados</p>
+          <span class="mx-trend" data-mx-trend="reels"></span>
+        </div>
+        <p class="mx-big"><span data-mx="reels">—</span><span class="mx-badge" data-mx-badge="reels_delta"></span></p>
+        <p class="mx-vs" data-mx="reels_vs"></p>
+        <div class="mx-bars" data-mx-bars></div>
+      </article>
+
+      <article class="mx-card">
+        <div class="mx-card__top">
+          <p class="mx-card__title">Engajamento &amp; curtidas</p>
+          <span class="mx-trend" data-mx-trend="likes"></span>
+        </div>
+        <p class="mx-big"><span data-mx="likes_big">—</span><span class="mx-badge" data-mx-badge="likes_delta"></span></p>
+        <p class="mx-vs" data-mx="likes_vs"></p>
+        <dl class="mx-duo">
+          <div><dt>Engajamento</dt><dd data-mx="engagement_duo">—</dd></div>
+          <div><dt>Média por reel</dt><dd data-mx="avg_likes_reel">—</dd></div>
+        </dl>
+        <div class="mx-wave" data-mx-wave></div>
+      </article>
+
+      <article class="mx-card">
+        <div class="mx-card__top">
+          <p class="mx-card__title">Seguidores</p>
+          <span class="mx-trend mx-trend--up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+        </div>
+        <p class="mx-big"><span data-mx="followers">—</span></p>
+        <p class="mx-vs" data-mx="followers_vs"></p>
+        <dl class="mx-duo">
+          <div><dt>Média por conta</dt><dd data-mx="avg_followers">—</dd></div>
+          <div><dt>Contas</dt><dd data-mx="accounts">—</dd></div>
+        </dl>
+        <ul class="mx-fol" data-mx-fol></ul>
+      </article>
+    </div>
+
+    <article class="mx-card mx-timeline">
+      <div class="mx-card__top">
+        <p class="mx-card__title">Linha do tempo &amp; fluxo de views</p>
+        <ul class="mx-legend">
+          <li><i class="mx-dot"></i>Visualizações diárias</li>
+          <li><i class="mx-dash"></i>Curtidas</li>
+        </ul>
+      </div>
+      <div class="mx-chart" data-mx-chart>
+        <div class="mx-tip" data-mx-tip hidden></div>
+      </div>
+      <div class="mx-xaxis" data-mx-xaxis></div>
+    </article>
+
+    <p class="mx-section">Conteúdo &amp; operação</p>
+    <div class="mx-row3">
+      <article class="mx-card mx-matrix">
+        <p class="mx-card__h">Matriz de contas &amp; conversão</p>
+        <div class="mx-table-wrap">
+          <table class="mx-table">
+            <thead><tr><th>Conta</th><th>Posts</th><th>Total views</th><th>Engajamento</th><th><span class="mx-sr">Tendência</span></th></tr></thead>
+            <tbody data-mx-matrix></tbody>
+          </table>
+        </div>
+        <p class="mx-more" data-mx-matrix-more hidden></p>
+      </article>
+      <article class="mx-card mx-top">
+        <p class="mx-card__title">Top performers — ranking de reels</p>
+        <ol class="mx-top__list" data-mx-top></ol>
+      </article>
+    </div>
+  </div>
+  <script type="application/json" data-mx-data>{{ metrics|tojson }}</script>
+</div>
+{% endblock %}

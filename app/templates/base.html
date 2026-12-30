@@ -151,11 +151,10 @@
             <i data-lucide="scroll-text" class="nav-icon"></i>
             <span class="nav-text">Logs</span>
           </a>
-          <span class="nav-link nav-link--soon" role="link" aria-disabled="true" aria-label="Métricas (em breve)" title="Métricas — em breve">
+          <a href="/metricas" class="nav-link" data-nav="/metricas" aria-label="Métricas">
             <i data-lucide="line-chart" class="nav-icon"></i>
             <span class="nav-text">Métricas</span>
-            <span class="nav-soon">Em breve</span>
-          </span>
+          </a>
 
           <div class="nav-section-label">Conta</div>
           <a href="/membros" class="nav-link" data-nav="/membros" aria-label="Área de membros">
@@ -282,12 +281,13 @@
           <div class="drawer-grid">
             <a href="/dashboard" data-nav="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
             <a href="/logs" data-nav="/logs"><i data-lucide="scroll-text"></i><span>Logs</span></a>
+            <a href="/metricas" data-nav="/metricas"><i data-lucide="line-chart"></i><span>Métricas</span></a>
             <a href="/accounts/connected" data-nav="/accounts/connected"><i data-lucide="users"></i><span>Contas</span></a>
             <a href="/accounts" data-nav="/accounts"><i data-lucide="user-plus"></i><span>Adicionar</span></a>
             {% if not request.state.view_as_active %}
             <a href="/accounts/meta-apps" data-nav="/accounts/meta-apps"><i data-lucide="boxes"></i><span>Meus Apps</span></a>
             {% endif %}
-            <a href="/automations" data-nav="/automations"{% if request.state.view_as_active %} class="drawer-grid-wide"{% endif %}><i data-lucide="refresh-cw"></i><span>Automações</span></a>
+            <a href="/automations" data-nav="/automations"{% if not request.state.view_as_active %} class="drawer-grid-wide"{% endif %}><i data-lucide="refresh-cw"></i><span>Automações</span></a>
           </div>
           <div class="drawer-section-label">Ferramentas</div>
           <div class="drawer-grid">
@@ -406,7 +406,7 @@
   <script src="/static/panel-guard.js?v=1"></script>
   {% endif %}
   <script src="/static/dash-chart.js?v=2"></script>
-  <script src="/static/app.js?v=232"></script>
+  <script src="/static/app.js?v=233"></script>
   <script src="/static/new-automation.js?v=3" defer></script>
   <script src="/static/billing-extras.js?v=1" defer></script>
   {% block scripts %}{% endblock %}

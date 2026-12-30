@@ -4588,12 +4588,29 @@
     });
   }
 
+  let metricsRoot;
+  let unmountMetrics;
+  function initMetricsPage(root) {
+    const next = root?.querySelector("[data-metrics-hub]");
+    if (next === metricsRoot) return;
+    unmountMetrics?.();
+    unmountMetrics = undefined;
+    metricsRoot = next;
+    if (!next) return;
+    import("/static/metrics.js?v=1").then(({ mountMetrics }) => {
+      if (metricsRoot === next && next.isConnected) unmountMetrics = mountMetrics(next);
+    }).catch(() => {
+      if (metricsRoot === next) metricsRoot = undefined;
+    });
+  }
+
   function initPage(contentRoot) {
     if (window.__pageInitRaf) cancelAnimationFrame(window.__pageInitRaf);
     window.__pageInitRaf = requestAnimationFrame(() => {
       window.__pageInitRaf = 0;
       const root = contentRoot || document.getElementById("app-content");
       initMembersPage(root);
+      initMetricsPage(root);
       showFlashOkFromStorage();
       initLucide(root);
       initPrivacyBlur();
