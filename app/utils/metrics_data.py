@@ -203,7 +203,7 @@ def build_metrics(
                 func.coalesce(PublishLog.play_count, -1).desc(),
                 func.coalesce(PublishLog.like_count, -1).desc(),
             )
-            .limit(5)
+            .limit(10)
         )
         for log in db.scalars(q).all():
             top_reels.append(

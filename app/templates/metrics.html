@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Métricas — ZayonFlow{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/metrics.css?v=3">
+<link rel="stylesheet" href="/static/metrics.css?v=4">
 {% endblock %}
 {% block content %}
 <div class="metrics-hub" data-metrics-hub>
@@ -123,7 +123,7 @@
       </article>
       <article class="mx-card mx-top">
         <p class="mx-card__title">Top performers — ranking de reels</p>
-        <ol class="mx-top__list" data-mx-top></ol>
+        <div class="mx-top__scroll"><ol class="mx-top__list" data-mx-top></ol></div>
       </article>
     </div>
   </div>

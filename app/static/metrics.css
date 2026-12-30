@@ -337,7 +337,19 @@ body:has(.metrics-hub) .sidebar:is(.is-open, .is-pinned, .mobile-open) .nav-link
 .mx-table td.mx-empty { padding: 26px 12px; color: var(--mx-muted); font-weight: 400; text-align: center; white-space: normal; }
 .mx-more { margin-top: 8px; color: var(--mx-muted); font-size: 11.5px; }
 
-.mx-top__list { display: grid; gap: 8px; margin-top: 12px; }
+/* A lista acompanha a altura da matriz ao lado e rola o que passar. */
+.mx-top { display: flex; flex-direction: column; }
+.mx-top__scroll { position: relative; flex: 1; min-height: 420px; margin-top: 12px; }
+.mx-top__list {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a33 transparent;
+}
 .mx-top__list li > a, .mx-top__list li > div {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -389,6 +401,8 @@ body:has(.metrics-hub) .sidebar:is(.is-open, .is-pinned, .mobile-open) .nav-link
 @media (max-width: 1280px) {
   .mx-row1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mx-row3 { grid-template-columns: minmax(0, 1fr); }
+  .mx-top__scroll { min-height: 0; }
+  .mx-top__list { position: static; overflow: visible; }
 }
 @media (max-width: 760px) {
   body.premium-app .shark-content:has(.metrics-hub) { padding-left: 14px; padding-right: 14px; }
