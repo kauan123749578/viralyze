@@ -1,4 +1,4 @@
-"""Sincroniza visualizações dos Reels publicados."""
+"""Sincroniza views e curtidas dos posts publicados + seguidores das contas Meta."""
 from __future__ import annotations
 
 import datetime as dt
@@ -7,7 +7,7 @@ import time
 from io import BytesIO
 
 import requests
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.security import decrypt_secret
 from celery_app.config import celery_app
@@ -16,8 +16,8 @@ from app.utils.proxy import check_proxy
 from core.meta_instagram import (
     MetaInstagramError,
     fetch_ig_user_metrics,
-    fetch_media_like_count,
     fetch_media_permalink,
+    fetch_media_stats,
 )
 from core.storage import get_storage
 from models.models import InstagramAccount, PublishLog
@@ -32,8 +32,12 @@ def _account_uses_unified_login(account: InstagramAccount) -> bool:
         return False
     return bool((getattr(app, "config_id", None) or "").strip())
 
-LIKES_DAYS = 7
-LIKES_REFRESH_HOURS = 6
+# Views/curtidas: 1 chamada por post (insights metric=views,likes). A Meta pode
+# atrasar os números em até 48h, então posts novos são relidos mais vezes.
+STATS_DAYS = 14
+FRESH_HOURS = 48
+FRESH_REFRESH_HOURS = 3
+OLD_REFRESH_HOURS = 12
 LOCK_SECONDS = 900
 MAX_LOGS_PER_RUN = 120
 MAX_META_ACCOUNTS_PER_RUN = 40
@@ -80,7 +84,7 @@ def _cache_profile_picture(account_id: int, remote_url: str) -> str | None:
 
 @celery_app.task(name="celery_app.tasks.insights.sync_all_views", expires=600)
 def sync_all_views() -> dict:
-    """Curtidas e link dos posts recentes + seguidores. Views saíram do produto.
+    """Views, curtidas e link dos posts recentes + seguidores.
 
     Uma execução por vez (lock Redis): rodadas empilhadas ocupavam todas as vagas
     do worker-misc e o tick das automações expirava na fila.
@@ -100,8 +104,10 @@ def sync_all_views() -> dict:
 
     try:
         now = dt.datetime.utcnow()
-        cutoff = now - dt.timedelta(days=LIKES_DAYS)
-        stale_before = now - dt.timedelta(hours=LIKES_REFRESH_HOURS)
+        cutoff = now - dt.timedelta(days=STATS_DAYS)
+        fresh_after = now - dt.timedelta(hours=FRESH_HOURS)
+        fresh_stale = now - dt.timedelta(hours=FRESH_REFRESH_HOURS)
+        old_stale = now - dt.timedelta(hours=OLD_REFRESH_HOURS)
         updated = 0
         errors = 0
 
@@ -116,29 +122,33 @@ def sync_all_views() -> dict:
                     PublishLog.created_at >= cutoff,
                     or_(
                         PublishLog.insights_fetched_at.is_(None),
-                        PublishLog.insights_fetched_at < stale_before,
+                        and_(
+                            PublishLog.created_at >= fresh_after,
+                            PublishLog.insights_fetched_at < fresh_stale,
+                        ),
+                        PublishLog.insights_fetched_at < old_stale,
                     ),
                 )
                 .order_by(PublishLog.insights_fetched_at.asc().nullsfirst(), PublishLog.id.desc())
                 .limit(MAX_LOGS_PER_RUN)
             ).all()
-            log_ids = [(row.id, row.account_id, row.media_id) for row in logs]
+            log_ids = [(row.id, row.account_id, row.media_id, row.content_type) for row in logs]
 
-        for log_id, account_id, media_id in log_ids:
+        for log_id, account_id, media_id, content_type in log_ids:
             try:
-                if _sync_one_log(log_id, account_id, media_id):
+                if _sync_one_log(log_id, account_id, media_id, content_type):
                     updated += 1
                 else:
                     errors += 1
             except Exception as exc:
-                log.warning("likes log %s: %s", log_id, exc)
+                log.warning("stats log %s: %s", log_id, exc)
                 errors += 1
             time.sleep(0.3)
 
         followers_updated = _sync_meta_followers()
 
         log.info(
-            "likes: %d logs atualizados, %d falhas, %d contas followers",
+            "views/curtidas: %d logs atualizados, %d falhas, %d contas followers",
             updated,
             errors,
             followers_updated,
@@ -294,7 +304,7 @@ def refresh_missing_profile_pics(account_ids: list[int] | None = None) -> dict:
     return {"requested": len(ids), "updated": updated}
 
 
-def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
+def _sync_one_log(log_id: int, account_id: int, media_id: str, content_type: str | None = None) -> bool:
     with session_scope() as db:
         account = db.get(InstagramAccount, account_id)
         log_row = db.get(PublishLog, log_id)
@@ -306,10 +316,12 @@ def _sync_one_log(log_id: int, account_id: int, media_id: str) -> bool:
 
     if provider != "meta":
         return False
-    return _sync_one_log_meta(log_id, account_id, media_id)
+    return _sync_one_log_meta(log_id, account_id, media_id, content_type)
 
 
-def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
+def _sync_one_log_meta(
+    log_id: int, account_id: int, media_id: str, content_type: str | None = None
+) -> bool:
     from sqlalchemy.orm import selectinload
 
     with session_scope() as db:
@@ -344,21 +356,24 @@ def _sync_one_log_meta(log_id: int, account_id: int, media_id: str) -> bool:
             permalink = None
 
     try:
-        likes = fetch_media_like_count(
-            token, media_id, proxy=proxy, unified=unified
+        stats = fetch_media_stats(
+            token, media_id, content_type=content_type, proxy=proxy, unified=unified
         )
     except MetaInstagramError as exc:
-        log.info("likes media=%s code=%s: %s", media_id, exc.code, exc)
-        likes = None
+        log.info("stats media=%s code=%s: %s", media_id, exc.code, exc)
+        stats = {"views": None, "likes": None}
+    views, likes = stats.get("views"), stats.get("likes")
 
     with session_scope() as db:
         log_row = db.get(PublishLog, log_id)
         if not log_row:
             return False
+        if views is not None:
+            log_row.play_count = views
         if likes is not None:
             log_row.like_count = likes
         if permalink and not log_row.media_url:
             log_row.media_url = permalink[:512]
         # Marca mesmo sem resposta: post recusado pela Meta não volta a cada rodada.
         log_row.insights_fetched_at = dt.datetime.utcnow()
-    return likes is not None
+    return views is not None or likes is not None

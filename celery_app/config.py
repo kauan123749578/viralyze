@@ -200,7 +200,7 @@ celery_app.conf.beat_schedule = {
         "task": "celery_app.tasks.health.check_all_accounts",
         "schedule": schedule(run_every=900),
     },
-    # Curtidas + seguidores (views saíram do produto).
+    # Views + curtidas dos posts e seguidores das contas (1 chamada por post).
     "likes-followers-every-15-min": {
         "task": "celery_app.tasks.insights.sync_all_views",
         "schedule": schedule(run_every=900),

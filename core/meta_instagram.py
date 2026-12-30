@@ -1397,6 +1397,53 @@ def fetch_media_like_count(
         return None
 
 
+def fetch_media_stats(
+    access_token: str,
+    media_id: str,
+    *,
+    content_type: str | None = None,
+    proxy: str | None = None,
+    unified: bool = False,
+) -> dict[str, int | None]:
+    """Views e curtidas de um post, numa chamada só (doc oficial de Media Insights).
+
+    GET /{ig-media-id}/insights?metric=views,likes — sem `period` (a Meta fixa
+    lifetime). `plays`, `impressions` e `video_views` foram descontinuadas.
+    Story não tem `likes`. Se a Meta não devolver curtidas (ou recusar insights),
+    cai no campo `like_count` da mídia. Métrica sem dado vem ausente, não 0.
+    """
+    token = (access_token or "").strip()
+    host = _graph_host_for(unified=unified)
+    host_arg = host if unified else None
+    is_story = (content_type or "").strip().lower() == "story"
+    views: int | None = None
+    likes: int | None = None
+    insights_error: MetaInstagramError | None = None
+    with meta_proxy_scope(proxy):
+        with meta_graph_host_scope(host_arg):
+            try:
+                parsed = _request_media_insights(
+                    token,
+                    media_id,
+                    "views" if is_story else "views,likes",
+                    host_arg=host_arg,
+                    period=None,
+                )
+                views = _insight_metric(parsed, "views")
+                likes = _insight_metric(parsed, "likes")
+            except MetaInstagramError as exc:
+                insights_error = exc
+                _log_insights_error("media stats views", media_id, exc)
+            if likes is None and not is_story:
+                try:
+                    likes = fetch_media_like_count(token, media_id, unified=unified)
+                except MetaInstagramError as exc:
+                    if insights_error is not None:
+                        raise insights_error from exc
+                    _log_insights_error("media stats like_count", media_id, exc)
+    return {"views": views, "likes": likes}
+
+
 def _validate_public_media_url(
     url: str,
     *,
