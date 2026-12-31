@@ -82,15 +82,15 @@ def test_session_slides_while_in_use_and_expires_when_idle(monkeypatch):
         _issue_login_session(req, db, user, remember=False)
         login_exp = req.session["auth_expires_at"]
 
-        # Usa o painel a cada 2h por um dia inteiro: nunca cai.
-        for _ in range(12):
-            clock[0] += 2 * 60 * 60
+        # Usa o painel a cada 2 dias por um mês: nunca cai.
+        for _ in range(15):
+            clock[0] += 2 * 24 * 60 * 60
             assert session_ttl_ok(req)
             refresh_session_ttl(req)
             assert session_still_valid(req, db, user)
         assert req.session["auth_expires_at"] > login_exp + SESSION_SHORT_SEC
 
-        # Parado mais de 12h: expira.
+        # Parado mais de 7 dias: expira.
         clock[0] += SESSION_SHORT_SEC + 1
         assert not session_ttl_ok(req)
         assert not session_still_valid(req, db, user)

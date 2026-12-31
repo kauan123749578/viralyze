@@ -1,4 +1,4 @@
-"""TTL da sessão de login: 7 dias (lembrar) ou 12h (padrão), contados do último uso."""
+"""TTL da sessão de login: 7 dias contados do último uso (para todos)."""
 from __future__ import annotations
 
 import time
@@ -6,7 +6,7 @@ import time
 from starlette.requests import Request
 
 SESSION_REMEMBER_SEC = 60 * 60 * 24 * 7  # 7 dias
-SESSION_SHORT_SEC = 60 * 60 * 12  # 12 horas sem "manter conectado"
+SESSION_SHORT_SEC = SESSION_REMEMBER_SEC  # sem a caixa também: 7 dias (12h derrubava demais)
 _PENDING_REMEMBER_KEY = "pending_remember"
 # Renova o prazo no máx. a cada 10 min (evita reescrever o registro em todo request).
 _REFRESH_EVERY_SEC = 10 * 60
