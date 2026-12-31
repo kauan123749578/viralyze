@@ -1,4 +1,4 @@
-"""TTL da sessão de login: 7 dias (lembrar) ou 12h (padrão)."""
+"""TTL da sessão de login: 7 dias (lembrar) ou 12h (padrão), contados do último uso."""
 from __future__ import annotations
 
 import time
@@ -8,6 +8,8 @@ from starlette.requests import Request
 SESSION_REMEMBER_SEC = 60 * 60 * 24 * 7  # 7 dias
 SESSION_SHORT_SEC = 60 * 60 * 12  # 12 horas sem "manter conectado"
 _PENDING_REMEMBER_KEY = "pending_remember"
+# Renova o prazo no máx. a cada 10 min (evita reescrever o registro em todo request).
+_REFRESH_EVERY_SEC = 10 * 60
 
 
 def set_pending_remember(request: Request, remember: bool) -> None:
@@ -34,3 +36,18 @@ def session_ttl_ok(request: Request) -> bool:
         return float(raw) > time.time()
     except (TypeError, ValueError):
         return False
+
+
+def refresh_session_ttl(request: Request) -> None:
+    """Prazo deslizante: enquanto a pessoa usa o painel, a sessão não acaba."""
+    raw = request.session.get("auth_expires_at")
+    if raw is None:
+        return
+    try:
+        current = float(raw)
+    except (TypeError, ValueError):
+        return
+    ttl = SESSION_REMEMBER_SEC if request.session.get("remember_me") else SESSION_SHORT_SEC
+    new_exp = time.time() + ttl
+    if new_exp - current >= _REFRESH_EVERY_SEC:
+        request.session["auth_expires_at"] = new_exp

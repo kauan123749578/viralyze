@@ -54,3 +54,44 @@ def test_relogin_replaces_browser_but_keeps_other_device(allow_multi_session):
         assert not session_still_valid(mobile, db, user)
         assert len(list_active_sessions(db, user.id)) == 1
     engine.dispose()
+
+
+
+def test_session_slides_while_in_use_and_expires_when_idle(monkeypatch):
+    import app.utils.login_sessions as ls_mod
+    import app.utils.session_ttl as ttl_mod
+    from app.utils.session_ttl import SESSION_SHORT_SEC, refresh_session_ttl, session_ttl_ok
+
+    clock = [1_000_000.0]
+
+    class FakeDateTime(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt.datetime.fromtimestamp(clock[0], tz)
+
+    monkeypatch.setattr(ttl_mod.time, "time", lambda: clock[0])
+    monkeypatch.setattr(ls_mod.dt, "datetime", FakeDateTime)
+    engine = create_engine("sqlite://")
+    User.__table__.create(engine)
+    UserLoginSession.__table__.create(engine)
+    with Session(engine) as db:
+        user = User(username="slide-test", password_hash="unused")
+        db.add(user)
+        db.commit()
+        req = browser_request("Windows Chrome/130")
+        _issue_login_session(req, db, user, remember=False)
+        login_exp = req.session["auth_expires_at"]
+
+        # Usa o painel a cada 2h por um dia inteiro: nunca cai.
+        for _ in range(12):
+            clock[0] += 2 * 60 * 60
+            assert session_ttl_ok(req)
+            refresh_session_ttl(req)
+            assert session_still_valid(req, db, user)
+        assert req.session["auth_expires_at"] > login_exp + SESSION_SHORT_SEC
+
+        # Parado mais de 12h: expira.
+        clock[0] += SESSION_SHORT_SEC + 1
+        assert not session_ttl_ok(req)
+        assert not session_still_valid(req, db, user)
+    engine.dispose()

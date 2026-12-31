@@ -180,7 +180,13 @@ def session_still_valid(request: Request, db: Session, user: User) -> bool:
     if row.revoked_at is not None or (row.expires_at and _utc(row.expires_at) <= now):
         return False
     last = row.last_seen_at
-    expires_at = _cookie_expiry(request) if row.expires_at is None else None
+    # Acompanha o prazo deslizante do cookie (renovado em refresh_session_ttl).
+    cookie_exp = _cookie_expiry(request)
+    expires_at = None
+    if cookie_exp is not None and (
+        row.expires_at is None or cookie_exp > _utc(row.expires_at) + dt.timedelta(seconds=60)
+    ):
+        expires_at = cookie_exp
     if expires_at is not None:
         row.expires_at = expires_at
     browser = _browser_token(request) if row.browser_id is None else None
